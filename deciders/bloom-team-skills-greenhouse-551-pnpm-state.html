@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preflight: pnpm skipped install</title>
+<style>
+:root { --bg:#fbfaf7; --fg:#1f2328; --muted:#5b6470; --line:#e3e0d8; --ok:#1a7f37; --warn:#9a6700; --card:#fff; --accent:#0b5cad; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--fg); font:15px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif; }
+main { max-width:860px; margin:0 auto; padding:24px 16px 48px; }
+main > * { min-width:0; }
+h1 { font-size:22px; margin:0 0 6px; font-family:Georgia,serif; }
+h2 { font-size:16px; margin:28px 0 8px; border-bottom:1px solid var(--line); padding-bottom:4px; font-family:Georgia,serif; }
+a { color:var(--accent); }
+.links { display:flex; flex-wrap:wrap; gap:8px 16px; margin:8px 0 4px; font-size:14px; }
+.chips span { display:inline-block; font-size:12px; padding:2px 8px; border-radius:999px; border:1px solid var(--line); margin:4px 6px 0 0; }
+.ok { color:var(--ok); }
+.tw { overflow-x:auto; }
+table { width:100%; border-collapse:collapse; font-size:14px; background:var(--card); }
+th, td { text-align:left; vertical-align:top; padding:6px 8px; border-bottom:1px solid var(--line); }
+th { color:var(--muted); font-weight:600; }
+code { font-size:13px; }
+ul { padding-left:20px; }
+</style>
+</head>
+<body>
+<main>
+<h1>Preflight: pnpm says "Already up to date" after a rebase</h1>
+<p>Preflight finished clean. The PR changes no product code.</p>
+<div class="chips">
+  <!-- pr-state:begin --><span class="chip" data-pr-state="draft">Draft PR</span><!-- pr-state:end -->
+  <span>mergeable</span>
+  <span class="ok">bots quiet</span>
+  <span class="ok">0 decisions waiting</span>
+</div>
+<div class="links">
+  <a href="https://github.com/BloomBooks/bloom-team-skills/pull/12">PR #12</a>
+  <a href="https://github.com/BloomBooks/bloom-team-skills/pull/12/files">Files changed</a>
+  <a href="https://github.com/BloomBooks/bloom-team-skills/pull/12/commits">Commits</a>
+  <a href="https://devinreview.com/BloomBooks/bloom-team-skills/pull/12">Devin review</a>
+</div>
+
+<h2>Problem</h2>
+<p>After a BloomDesktop branch was rebased onto master, whose <code>pnpm-lock.yaml</code> moved <code>bloom-player</code> to a new prerelease, <code>pnpm install</code> printed "Already up to date" and left the old bloom-player installed, even with <code>--frozen-lockfile --force</code>. A test from master then failed on the branch as if the branch had broken it.</p>
+<h2>Cause</h2>
+<p>pnpm 11 turns <code>optimisticRepeatInstall</code> on by default. Before 11.8.0, a repeat install was skipped whenever no <code>package.json</code> had changed since <code>node_modules/.pnpm-workspace-state-v1.json</code> was written, without comparing the lockfile (<a href="https://github.com/pnpm/pnpm/issues/12100">pnpm/pnpm#12100</a>). BloomDesktop pins pnpm 11.5.2 and declares <code>bloom-player</code> as the <code>alpha</code> dist-tag, so a new prerelease changes only the lockfile. Reproduced in a scratch workspace on pnpm 11.5.2. On 11.20.0 the same steps install correctly.</p>
+<h2>Fix</h2>
+<ul>
+  <li><code>windows-agent-gotchas</code> gets a section with the symptom, the cause, the check (compare <code>node_modules/&lt;pkg&gt;/package.json</code> with the lockfile, unless the package is linked) and two fixes: delete the state file, or install once with <code>--config.optimistic-repeat-install=false</code>. Both were seen to work on 11.5.2.</li>
+  <li><code>TEAM-AGENTS.md</code> gets a line in "Tooling traps that look like code bugs".</li>
+  <li>The PAPERCUTS.md entry is deleted.</li>
+</ul>
+
+<h2>Quality gate</h2>
+<ul>
+  <li>Markdown only. No stack's tests reach the diff, so no tests ran locally. CI <code>test</code> passed on <code>ab76717</code>.</li>
+  <li>Test of the change: none. This is a documentation change, which the Papercuts order merges once preflight is clean.</li>
+</ul>
+
+<h2>This run</h2>
+<p>Opened the PR, trimmed the wording after <code>/simplify</code>, and fixed Devin's two flags.</p>
+
+<h2>Reviewers</h2>
+<div class="tw"><table>
+<tr><th>Reviewer</th><th>Outcome</th></tr>
+<tr><td>Local review (light)</td><td class="ok">Clean</td></tr>
+<tr><td>Walkaround</td><td>2 changes, 0 proposals, and <code>/simplify</code> ran. A second pass over Devin's one-line fixes needed no <code>/simplify</code>.</td></tr>
+<tr><td>Devin</td><td class="ok">Complete on <code>ab76717</code>. On <code>eb145fb</code> it found 0 bugs and 2 Investigate flags (the pnpm 10 range, and linked packages). Both were fixed, and their threads were replied to and resolved. Its re-review only repeated those two flags.</td></tr>
+<tr><td>Greptile</td><td>It reviewed <code>10f28de</code> and found no issues. It has not reviewed the current code, whose later commits changed only wording.</td></tr>
+<tr><td>CI</td><td class="ok"><code>test</code> passed</td></tr>
+</table></div>
+</main>
+</body>
+</html>
