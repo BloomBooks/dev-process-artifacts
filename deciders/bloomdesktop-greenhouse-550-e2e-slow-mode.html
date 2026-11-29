@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preflight: BloomE2E slow mode</title>
+<style>
+:root { --bg:#fbfaf7; --fg:#1f2328; --muted:#5b6470; --line:#e3e0d8; --ok:#1a7f37; --warn:#9a6700; --card:#fff; --accent:#0b5cad; }
+@media (prefers-color-scheme: dark) { :root { --bg:#15171a; --fg:#e6e6e6; --muted:#a0a7b0; --line:#30343a; --ok:#3fb950; --warn:#d29922; --card:#1c1f23; --accent:#58a6ff; } }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--fg); font:15px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif; }
+main { max-width:860px; margin:0 auto; padding:24px 16px 48px; }
+h1 { font-size:22px; margin:0 0 6px; }
+h2 { font-size:16px; margin:28px 0 8px; border-bottom:1px solid var(--line); padding-bottom:4px; }
+a { color:var(--accent); }
+.links { display:flex; flex-wrap:wrap; gap:8px 16px; margin:8px 0 4px; font-size:14px; }
+.chips span { display:inline-block; font-size:12px; padding:2px 8px; border-radius:999px; border:1px solid var(--line); margin:4px 6px 0 0; }
+.ok { color:var(--ok); } .warn { color:var(--warn); }
+table { width:100%; border-collapse:collapse; font-size:14px; background:var(--card); }
+th, td { text-align:left; vertical-align:top; padding:6px 8px; border-bottom:1px solid var(--line); }
+th { color:var(--muted); font-weight:600; }
+code { font-size:13px; }
+ul { padding-left:20px; }
+</style>
+</head>
+<body>
+<main>
+<h1>Preflight: BloomE2E slow mode (a spec under CPU load)</h1>
+<div class="links">
+  <a href="https://github.com/BloomBooks/BloomDesktop/pull/8865">PR #8865</a>
+  <a href="https://github.com/BloomBooks/BloomDesktop/pull/8865/files">Files</a>
+  <a href="https://app.devin.ai/review/BloomBooks/BloomDesktop/pull/8865">Devin review</a>
+</div>
+<div class="chips">
+  <span>branch greenhouse-550-e2e-slow-mode</span>
+  <span>head 76a99ba</span>
+  <span>ready for review</span>
+  <span class="ok">no decisions waiting</span>
+</div>
+
+<h2>Purpose</h2>
+<p>The nightly runner is a busy machine, and the races it loses every few nights are never lost on an idle developer box. So "it passes 10 times locally" got reported with more confidence than it earned. Throttling the renderer with CDP was no substitute: it slowed the controls a test drives as much as the work under test, and runs died before they reached the step that raced. This PR gives <code>src/BloomE2E</code> a way to run a spec under contention, and pays down the AUTOMATION-DEBT.md entry "Nothing reproduces a loaded-runner race on a developer machine".</p>
+<h2>What the PR does</h2>
+<ul>
+  <li><code>scripts/run-under-load.mjs</code> runs one spec N times while spinning threads keep every core busy (or none, as a control). Each run gets its own output folder and log, and a folder that already holds anything is refused. A run counts as passed only when a test passed and none failed.</li>
+  <li><code>BLOOM_E2E_SLOW</code> multiplies the config's test, <code>expect</code>, action and navigation timeouts: <code>1</code> triples them, and any other number from 1 to 20 is the multiplier. Unset or <code>0</code> changes nothing. <code>--slow 0</code> keeps the runner's own deadlines, for chasing a failure that was a timeout.</li>
+  <li>The README section "Running on a busy machine" and the nightly-fix skill say when to use it.</li>
+  <li>The debt entry is replaced by a narrower one: helpers' own deadlines (over 1,100 waits) do not stretch under load.</li>
+</ul>
+
+<h2>Reviewers</h2>
+<table>
+<tr><th>Reviewer</th><th>Outcome</th></tr>
+<tr><td>Local review (light)</td><td class="ok">Clean</td></tr>
+<tr><td>Walkaround</td><td>The first pass made 7 changes and had 0 proposals; <code>/simplify</code> ran. The later passes covered the review fixes and needed no <code>/simplify</code>.</td></tr>
+<tr><td>Devin</td><td class="ok">Complete on <code>76a99ba</code>. Its 1 bug is marked resolved, and 5 Investigate flags were all fixed, each with its own resolved thread. Its last review repeats those flags; it found nothing new.</td></tr>
+<tr><td>Greptile</td><td>It reviewed only the first commit, and has not reviewed the current code. Its one finding (reruns erase evidence) was fixed in <code>fca6c22</code>, and its thread is resolved.</td></tr>
+<tr><td>CI</td><td class="ok">pr-automation passed. no-dependency-changes was skipped.</td></tr>
+<tr><td>Repo check: e2e specs at the nightly's window size</td><td>Did not apply: no <code>tests/*.spec.ts</code> was added or changed.</td></tr>
+</table>
+
+<h2>Checks</h2>
+<ul>
+  <li><code>pnpm typecheck</code> (BloomE2E) passes, and Prettier is clean.</li>
+  <li>With <code>BLOOM_E2E_SLOW</code> unset or <code>0</code>, the test timeout is 180000 ms; <code>1</code> gives 540000 ms and <code>2.5</code> gives 450000 ms. A bad value fails at config load.</li>
+  <li><code>tests/workspace-tabs.spec.ts</code> through the script: idle (<code>--load 0</code>), 7 of 7 passed in 11–23 s, the last on the final script at <code>76a99ba</code>. Under load (12 busy threads, <code>BLOOM_E2E_SLOW=1</code>), 2 of 6 passed. All four failures were at the same step, leaving the Edit tab for the Collection tab: once a click went unanswered for 90 s, and three times the helper <code>waitForBloomToHavePageAsItIs</code> ran out its own 15 s deadline, the gap the new debt entry records. Each failure's teardown then ran past the test timeout.</li>
+  <li>The C# and front-end suites did not run, because no C#, no front-end code and no shipped content changed.</li>
+</ul>
+</main>
+</body>
+</html>
