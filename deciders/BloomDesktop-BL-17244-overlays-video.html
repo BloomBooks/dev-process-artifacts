@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preflight BL-17244</title>
+<style>
+:root { --ground:#faf7f2; --card:#fff; --line:#e4ddd2; --ink:#2b2a28; --muted:#6b665e; --accent:#2f6f5e; }
+* { box-sizing:border-box; margin:0; padding:0; }
+body { background:var(--ground); color:var(--ink); font:15px/1.55 -apple-system,"Segoe UI",Roboto,sans-serif; padding:24px 16px; }
+h1,h2,h3 { font-family:Georgia,"Times New Roman",serif; font-weight:600; }
+h1 { font-size:24px; margin-bottom:6px; }
+h2 { font-size:18px; margin-bottom:10px; }
+h3 { font-size:15px; margin:12px 0 4px; }
+p, li { margin-bottom:6px; }
+ul { padding-left:20px; }
+a { color:var(--accent); }
+.wrap { max-width:1150px; margin:0 auto; }
+.chips { display:flex; flex-wrap:wrap; gap:8px; margin:10px 0; }
+.chip { border:1px solid var(--line); background:var(--card); border-radius:14px; padding:2px 10px; font-size:13px; }
+.grid { display:grid; grid-template-columns:2fr 1fr; gap:16px; margin-top:16px; }
+.grid > * { min-width:0; }
+.card { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:16px; margin-bottom:16px; }
+table { border-collapse:collapse; width:100%; font-size:14px; }
+td, th { border-bottom:1px solid var(--line); padding:6px 8px; text-align:left; vertical-align:top; }
+.numeral { font-family:Consolas,monospace; font-variant-numeric:tabular-nums; }
+code { font-family:Consolas,monospace; font-size:13px; }
+@media (max-width:800px) { .grid { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Preflight: BL-17244 video helper waits for the page rebuild</h1>
+<p>Preflight is clean. This is a test-only PR, and nothing waits on a person.</p>
+<div class="chips">
+<!-- pr-state:begin --><span class="chip" data-pr-state="draft">Draft PR</span><!-- pr-state:end -->
+<span class="chip">Mergeable</span><span class="chip">Bots quiet</span><span class="chip">0 decisions waiting</span>
+</div>
+<div class="chips">
+<a class="chip" target="_blank" rel="noopener" href="https://github.com/BloomBooks/BloomDesktop/pull/8894">PR #8894</a>
+<a class="chip" target="_blank" rel="noopener" href="https://github.com/BloomBooks/BloomDesktop/pull/8894/files">Files changed</a>
+<a class="chip" target="_blank" rel="noopener" href="https://github.com/BloomBooks/BloomDesktop/pull/8894/commits">Commits</a>
+<a class="chip" target="_blank" rel="noopener" href="https://issues.bloomlibrary.org/youtrack/issue/BL-17244">BL-17244</a>
+<a class="chip" target="_blank" rel="noopener" href="https://devinreview.com/BloomBooks/BloomDesktop/pull/8894">Devin review</a>
+</div>
+<div class="grid">
+<div>
+<div class="card">
+<h2>What this PR is about</h2>
+<h3>Problem</h3>
+<p>The nightly e2e test <code>image-description-keeps-overlays.spec.ts</code> [Test Case ID 749] failed now and then. In the 2026-11-30 run it found that the video overlay's source was <code>video/&lt;id&gt;.mp4</code> where it expected <code>video/&lt;id&gt;.mp4?bloomVideoTransientTimestamp=…</code>.</p>
+<h3>Cause</h3>
+<p>After "Choose Video from your Computer…", Bloom puts the video in the box with a cache-busting timestamp on its source. It then saves the page, leaving that timestamp out, and rebuilds the page. Bloom is right to do this. The test helper returned the first source it saw. On a slower machine that was sometimes the source from before the rebuild, which no longer matches the rebuilt page.</p>
+<h3>What the PR does</h3>
+<ul>
+<li><code>chooseVideoFileFromCanvasMenu</code> waits for Bloom to replace the page and for the Edit tab to settle, then returns the source that the rebuilt page shows. This also closes the gap behind BL-17230, where the draggable-videos test lost the page during the rebuild.</li>
+<li><code>canvas-sign-language-video.spec.ts</code> no longer waits for the rebuild itself, so one of its assertions is looser. The PR description gives the reason, and a second agent reviewed that reason and agreed.</li>
+</ul>
+</div>
+<div class="card">
+<h2>Quality gate</h2>
+<table>
+<tr><th>Check</th><th>Result</th></tr>
+<tr><td>Typecheck (BloomE2E)</td><td>pass</td></tr>
+<tr><td>Prettier</td><td>pass</td></tr>
+<tr><td>Merge with master</td><td>already up to date, mergeable</td></tr>
+<tr><td>E2E specs that use the helper, at the nightly window size</td><td><span class="numeral">14 passed</span> across 5 specs; <code>image-description-keeps-overlays</code> <span class="numeral">10/10</span> in a row</td></tr>
+<tr><td>TypeScript unit tests (vitest)</td><td>not run: no product code in the diff</td></tr>
+<tr><td>C# tests</td><td>not run: no C# in the diff</td></tr>
+</table>
+</div>
+<div class="card">
+<h2>What changed this run</h2>
+<p>This run wrote the helper fix, applied the walkaround's cleanups (reuse <code>getShownPageId</code>, drop a redundant wait, drop the sign-language spec's own reload wait), and opened the PR. See the <a target="_blank" rel="noopener" href="https://github.com/BloomBooks/BloomDesktop/pull/8894/commits">commits</a>.</p>
+</div>
+<div class="card">
+<h2>Reviewer outcomes</h2>
+<table>
+<tr><td>Local review</td><td>Light sub-agent pass: clean, no findings.</td></tr>
+<tr><td>Walkaround</td><td>/simplify ran: 4 changes, 0 proposals.</td></tr>
+<tr><td>Devin</td><td>Complete: 0 bugs, 1 Investigate flag (weaker coverage of video persistence). It was not an issue; the flag is <a target="_blank" rel="noopener" href="https://github.com/BloomBooks/BloomDesktop/pull/8894#discussion_r4747161123">answered and resolved</a>.</td></tr>
+<tr><td>Greptile</td><td>Complete: no findings.</td></tr>
+<tr><td>CI</td><td>pr-automation passed; no-dependency-changes was skipped.</td></tr>
+<tr><td>Repo check: e2e specs at the nightly size</td><td>Passed: <code>canvas-sign-language-video.spec.ts</code> passed at the nightly window size.</td></tr>
+</table>
+</div>
+</div>
+<div>
+<div class="card">
+<h2>Decisions</h2>
+<p>None. The PR changes only tests, so the order lets the Greenhouse Worker merge it.</p>
+</div>
+</div>
+</div>
+</div>
+</body>
+</html>
