@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Decisions</title>
+<style>
+:root{--ground:#FAF9F5;--card:#FFFFFF;--line:#E8E4DA;--ink:#2F2F2F;--muted:#6B6760;--accent:#D97757;--accent-strong:#B4532F;--accent-tint:#FBEEE8}
+*{box-sizing:border-box}
+body{margin:0;background:var(--ground);color:var(--ink);font:15px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif}
+::selection{background:var(--accent-tint)}
+main{max-width:760px;margin:0 auto;padding:24px 16px 64px}
+h2{font:600 19px/1.3 Georgia,"Times New Roman",serif;margin:0 0 8px}
+.ctx,.q{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px 18px;margin-bottom:18px}
+.ctx p,.q p{margin:0 0 10px}
+.ctx p:last-child{margin:0}
+a{color:var(--accent-strong)}
+code{font:13px ui-monospace,Consolas,monospace;background:#F3F0E8;padding:1px 4px;border-radius:4px}
+label.opt{display:flex;gap:10px;align-items:flex-start;padding:9px 10px;border:1px solid transparent;border-radius:8px;margin:4px 0;cursor:pointer}
+label.opt.rec{background:var(--accent-tint)}
+label.opt.chosen{outline:1px solid var(--accent)}
+label.opt input{margin-top:4px}
+.tag{display:inline-block;font-size:12px;font-weight:600;color:var(--accent-strong);background:var(--accent-tint);border:1px solid var(--accent);border-radius:999px;padding:0 8px;margin-left:6px}
+.eff{color:var(--muted);font-size:13.5px}
+.row{display:flex;gap:8px 16px;align-items:center;flex-wrap:wrap}
+.row label.opt{margin:0}
+.row .comment{margin-left:auto;display:flex;gap:6px;align-items:center;cursor:pointer;padding:0 10px}
+input[type=radio],input[type=checkbox]{accent-color:var(--accent-strong)}
+input:focus-visible,textarea:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+textarea.notes{width:100%;min-height:54px;margin-top:8px;border:1px solid var(--line);border-radius:8px;padding:8px;font:inherit;background:var(--ground);color:var(--ink)}
+.count{text-align:right;color:var(--muted);font-size:13.5px;min-height:20px}
+.bar{display:flex;align-items:center;gap:10px}
+.status{flex:1;color:var(--muted);font-size:13.5px}
+button{font:inherit;padding:8px 14px;border-radius:8px;border:1px solid var(--accent-strong);cursor:pointer}
+button.secondary{background:var(--card);color:var(--accent-strong)}
+button.primary{background:var(--accent-strong);color:#fff}
+button:disabled{opacity:.5;cursor:default}
+button svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;vertical-align:-3px}
+button.done svg{margin-right:6px}
+#copy:not(.done){padding:8px 10px}
+#out{width:100%;min-height:200px;margin-top:10px;font:13px ui-monospace,Consolas,monospace}
+</style>
+<!-- build-form.mjs puts the form's JSON here; see SKILL.md, "The form's JSON". -->
+<script type="application/json" id="decider-form">{"date":"2026-11-30","about":"Preflight report: BloomBooks/BloomDesktop, branch JohnThomson/BL-17118-copyright-false-overflow, PR #8887 at a3e7f9de78","url":"https://bloombooks.github.io/dev-process-artifacts/deciders/bloomdesktop-johnthomson-bl-17118-copyright-false-overflow.html","context":["<p><!-- pr-state:begin --><span class=\"chip\" data-pr-state=\"draft\"><a href=\"https://github.com/BloomBooks/BloomDesktop/pull/8887\" target=\"_blank\" rel=\"noopener\">Draft PR<\/a><\/span><!-- pr-state:end --> · Mergeable · Greptile clean · Devin: 2 bugs, 2 investigate · 5 decisions waiting<\/p>","<p><a href=\"https://github.com/BloomBooks/BloomDesktop/pull/8887\" target=\"_blank\" rel=\"noopener\">PR #8887<\/a> · <a href=\"https://github.com/BloomBooks/BloomDesktop/pull/8887/files\" target=\"_blank\" rel=\"noopener\">Files changed<\/a> · <a href=\"https://github.com/BloomBooks/BloomDesktop/pull/8887/commits\" target=\"_blank\" rel=\"noopener\">Commits<\/a> · <a href=\"https://issues.bloomlibrary.org/youtrack/issue/BL-17118\" target=\"_blank\" rel=\"noopener\">BL-17118<\/a> · <a href=\"https://devinreview.com/BloomBooks/BloomDesktop/pull/8887\" target=\"_blank\" rel=\"noopener\">Devin review<\/a><\/p>","<h3>Problem<\/h3><p>At Windows display scaling above 100%, unlocking the original copyright &amp; license sentence on a derivative's credits page turned it red with \"This box has more text than will fit\", although the text fit. It happened when the sentence took two lines.<\/p>","<h3>Cause<\/h3><p>The box sizes itself to its two lines exactly (2 × 18.667px = 37.33px), but the overflow checker compared whole-pixel numbers: <code>clientHeight<\/code> rounds down to 37, <code>scrollHeight<\/code> rounds up. <code>scrollHeight<\/code> also includes the font's declared descent, which Chromium snaps to whole device pixels at 1.25× (5.6px in the page against MeasureText's 4.3px), so the correction fell 1.3px short: 39 against 37.<\/p>","<h3>What the PR does<\/h3><ul><li>Compares unrounded computed heights: the box's, and that of a hidden copy given the same width and an automatic height (<a href=\"https://github.com/BloomBooks/BloomDesktop/blob/a3e7f9de7876604ce77d0f7dd62de8c2d5b3d75a/src/BloomBrowserUI/bookEdit/OverflowChecker/OverflowChecker.ts#L328\" target=\"_blank\" rel=\"noopener\">measureContentHeightsTogether<\/a>).<\/li><li>Accounts for ink below the last line box as <code>actualDescent − layoutDescent<\/code> (<a href=\"https://github.com/BloomBooks/BloomDesktop/blob/a3e7f9de7876604ce77d0f7dd62de8c2d5b3d75a/src/BloomBrowserUI/bookEdit/OverflowChecker/OverflowChecker.ts#L229\" target=\"_blank\" rel=\"noopener\">OverflowChecker.ts:229<\/a>), the quantity <code>bloom-padForOverflow<\/code> already uses.<\/li><li>Textareas keep the whole-pixel comparison; MeasureText no longer returns the unused <code>fontDescent<\/code>.<\/li><\/ul>","<h3>Quality gate<\/h3><table><tr><td>Typecheck<\/td><td>pass<\/td><\/tr><tr><td>Lint<\/td><td>pass (no errors)<\/td><\/tr><tr><td>TypeScript tests (vitest, related)<\/td><td><span class=\"numeral\">53 files · 925 passed<\/span><\/td><\/tr><tr><td>C# tests<\/td><td>not run — no C# in the diff<\/td><\/tr><tr><td>E2E specs (repo check)<\/td><td>did not apply — no e2e spec in the diff<\/td><\/tr><tr><td>Merge with master<\/td><td>clean (fast-forward)<\/td><\/tr><\/table>","<h3>What changed this run<\/h3><p>Folded in the light review (two fixes: canvas boxes' important min-height, textareas) and the walkaround's /simplify (measure computed heights directly, drop the helpers and fontDescent), merged master, opened the draft PR, and corrected the PR's Ecosystem Impact after Devin. One commit: <a href=\"https://github.com/BloomBooks/BloomDesktop/commit/a3e7f9de7876604ce77d0f7dd62de8c2d5b3d75a\" target=\"_blank\" rel=\"noopener\">a3e7f9d<\/a>.<\/p>","<h3>Reviewers<\/h3><table><tr><td>Local review<\/td><td>light sub-agent pass: 3 raised, 2 fixed, 1 dismissed (the descent approximation has the same error as before the change).<\/td><\/tr><tr><td>Walkaround<\/td><td>7 changes after /simplify, 0 proposals.<\/td><\/tr><tr><td>Devin<\/td><td>complete: 2 bugs (<a href=\"https://github.com/BloomBooks/BloomDesktop/pull/8887#discussion_r4742768658\" target=\"_blank\" rel=\"noopener\">image<\/a>, <a href=\"https://github.com/BloomBooks/BloomDesktop/pull/8887#discussion_r4742768963\" target=\"_blank\" rel=\"noopener\">tight spacing<\/a>) and 1 investigate (<a href=\"https://github.com/BloomBooks/BloomDesktop/pull/8887#discussion_r4742769278\" target=\"_blank\" rel=\"noopener\">125% recheck<\/a>) open below; 1 investigate (<a href=\"https://github.com/BloomBooks/BloomDesktop/pull/8887#discussion_r4742769454\" target=\"_blank\" rel=\"noopener\">off-screen processing<\/a>) answered and resolved.<\/td><\/tr><tr><td>Greptile<\/td><td>complete: no findings.<\/td><\/tr><tr><td>CI<\/td><td>complete: pr-automation and Greptile pass.<\/td><\/tr><tr><td>Repo check: e2e at nightly size<\/td><td>did not apply: no e2e spec in the diff.<\/td><\/tr><\/table>","<h3>Worth knowing<\/h3><ul><li>The final code has not been seen at 125%: the real-monitor check ran before the walkaround's refactor, and monitor 1 was back at 100% afterwards. CDP's device-scale emulation does not reproduce the bug.<\/li><li>Canvas text box heights change slightly with unusual line spacing, also in the off-screen page layout update that saves books; the canvas e2e and visual-regression suites have not been run.<\/li><\/ul>"],"questions":[{"title":"Apply the descender correction at the last line of text, not at the bottom of everything in the box?","context":["<p>The checker now measures how tall the box's content is (a hidden copy with automatic height) and then adds how far the letters' tails are drawn below the last line box (<code>actualDescent − layoutDescent<\/code>). That assumes the bottom of the content <i>is<\/i> the bottom of the last line box. Devin found two cases where it isn't:<\/p>","<ul><li><b>A picture docked below the text<\/b> (<a href=\"https://github.com/BloomBooks/BloomDesktop/pull/8887#discussion_r4742768658\" target=\"_blank\" rel=\"noopener\">thread<\/a>). The content ends at the picture's bottom, and with generous line spacing the (negative) correction can subtract more than the picture overruns, so a picture cut off by a shrunken box goes unreported. The old code subtracted at most the font's descent, so this is worse than before.<\/li><li><b>Line spacing below 1.0<\/b> (<a href=\"https://github.com/BloomBooks/BloomDesktop/pull/8887#discussion_r4742768963\" target=\"_blank\" rel=\"noopener\">thread<\/a>). Every paragraph has <code>min-height: 1em<\/code> (basePage.less), so at 0.7 spacing the last paragraph is taller than its line box and already holds the tails; adding the (positive) correction counts them twice and reports overflow in a box that fits. The Format dialog offers 0.7.<\/li><\/ul>","<p>Both come from applying the correction to the wrong edge. The fix is to find where the last line of text actually is in the copy: put a zero-height marker after the last character, read its position (the baseline), and take the content's bottom as the lower of the tails' bottom (baseline + <code>actualDescent<\/code>) and the bottom of any non-text content after it.<\/p>"],"options":[{"label":"Measure the last line's baseline in the copy and use the lower of ink and non-text content","recommended":true,"why":"Recommended because it fixes both cases at their shared cause and drops layoutDescent from the overflow test entirely: the tails' bottom is measured where they are.","effort":"~40 lines in OverflowChecker.ts plus two browser-spec fixture cases; moderate risk: positions come from getBoundingClientRect, so it must divide by the page's zoom and cope with rotated canvas elements (whose rects are rotated)","instruction":"In BloomDesktop worktree C:\\Users\\JohnThomson\\orca\\workspaces\\BloomDesktop\\BL-17118-copyright-false-overflow (branch JohnThomson/BL-17118-copyright-false-overflow, PR #8887), change OverflowChecker so the descender correction applies at the last line of text: in makeContentHeightClone put a zero-height inline-block after the last non-empty text node of the clone; in measureContentHeightsTogether read the marker's baseline and the bottoms of in-flow content after it, in the clone's own coordinates (unscaled; handle a rotated canvas element ancestor); content bottom = max(baseline + actualDescent, bottom of non-text content) + bottom padding/border. Add OverflowChecker.browser.spec.ts fixture cases for 0.7 line spacing with min-height paragraphs (should not overflow) and for a bottom-docked inline image overrunning a shrunken box (should overflow). Re-run preflight."},{"label":"Narrow fix: use the old correction's limits","why":"Smaller, but keeps the mismatch for line spacing below 1.0 in a milder form.","effort":"~5 lines; low risk","instruction":"In the same worktree and PR, clamp descentBelowLineBox in OverflowChecker.getSelfOverflowAmounts to between -(fontDescent - actualDescent) and 0 when the box's last in-flow child is not a text paragraph whose height equals its line boxes; restore fontDescent in MeasureText's results for this. Re-run preflight."}],"leaveAsIs":"a picture docked below text can overrun a shrunken box unreported, and line spacing below 1.0 can report false overflow.","codeComment":true},{"title":"Test of the change","context":["<p>No automated test reproduces the original bug: it needs real Windows display scaling. vitest's browser runs at 1×, and CDP's device-scale emulation lays the page out at 1× too (checked: the box stays 37.34px with scrollHeight 38). The existing 36 fixture cases still pass and check that boxes that fit are not marked and boxes that overflow are.<\/p>"],"options":[{"label":"No test for the 125% case; add fixture cases with the fix for the first question","recommended":true,"why":"Recommended because the 125% behaviour can't be produced in any suite we run, and the cases Devin found can, so they are where a test earns its place.","effort":"no extra work beyond the first question's option 1","instruction":"In PR #8887's description (BloomBooks/BloomDesktop), set the Automated Tests line to: 'Test of the change: none — developer's decision: the bug needs real Windows display scaling, which neither vitest's browser nor CDP emulation reproduces; the new fixture cases cover the measurement this PR changes.' (and add those cases if the first question's fix is made)."},{"label":"No test needed","why":"The 36 existing fixture cases cover the overflow decision at 1×.","effort":"no code","instruction":"In PR #8887's description (BloomBooks/BloomDesktop), set the Automated Tests line to: 'Test of the change: none — developer's decision: the bug needs real Windows display scaling, which no suite we run reproduces; existing fixture cases cover the overflow decision at 1×.'"}],"leaveAsIs":"the PR's test line stays 'awaiting the developer's decision', and the PR can't be promoted yet."},{"title":"Recheck the final code at 125%?","context":["<p>The real-monitor check (no overflow at 125%, overflow before the fix) ran before the walkaround's refactor. The refactor gives the same arithmetic for this box, but the final commit has only been run at 100%, because monitor 1 had gone back to 100%. Devin flagged this (<a href=\"https://github.com/BloomBooks/BloomDesktop/pull/8887#discussion_r4742769278\" target=\"_blank\" rel=\"noopener\">thread<\/a>).<\/p>"],"options":[{"label":"I'll set monitor 1 (the leftmost, 1920×1200) to 125%; rerun the repro","recommended":true,"why":"Recommended because it is the one check of the actual bug on the code that will merge, and takes a minute.","effort":"no code; ~1 min of e2e run","instruction":"Monitor 1 is at 125%. In worktree C:\\Users\\JohnThomson\\orca\\workspaces\\BloomDesktop\\BL-17118-copyright-false-overflow, recreate the temporary e2e repro (derivatives of Immunisations and Moon and Cap in a French collection, unlock the original copyright sentence, read .overflow) with BLOOM_AUTOMATION_MONITOR=1, run it against the current build:ui, confirm devicePixelRatio 1.25 and no box marked, delete the temporary spec, record the live check with the commit sha in the PR's E2E Coverage, and reply on and resolve Devin's 125% thread."}],"leaveAsIs":"the final code is unverified at 125%; the Devin thread stays open.","codeComment":false},{"title":"Run the canvas e2e tests and the visual-regression suite?","context":["<p>Canvas text boxes (speech bubbles, captions) size themselves from the same measurement, and the off-screen page layout update saves those sizes into books. With ordinary line spacing the change is hundredths of a pixel; with very wide or tight spacing a box can be a few pixels shorter or taller. Neither suite has been run (preflight runs neither by default; the nightly runs both).<\/p>"],"options":[{"label":"Run both now","recommended":true,"why":"Recommended because canvas box heights are the one place users could see a difference, and the suites would show it before review rather than in the nightly.","effort":"no code; ~15 min of runs","instruction":"In worktree C:\\Users\\JohnThomson\\orca\\workspaces\\BloomDesktop\\BL-17118-copyright-false-overflow, run the canvas e2e specs (bloom-canvas-e2e-testing skill) and the visual-regression suite headless against the current build; report any failure or baseline difference with before/after images, and add the results to PR #8887's E2E Coverage."},{"label":"Leave it to the nightly","why":"Saves the time; a difference would show up after merge.","effort":"none","instruction":"Do not run the canvas e2e or visual-regression suites for PR #8887; the nightly covers them after merge."}],"leaveAsIs":"neither suite runs before review."},{"title":"Next step","context":["<p>What should happen after these answers?<\/p>"],"options":[{"label":"Do my choices, then run preflight again","recommended":true,"why":"Recommended because the first question's fix changes the code, which needs the reviewers again.","effort":"one more preflight run","instruction":"Carry out the decisions above in worktree C:\\Users\\JohnThomson\\orca\\workspaces\\BloomDesktop\\BL-17118-copyright-false-overflow, then run /preflight again on PR #8887."},{"label":"Discuss first","why":"If the measurement approach itself needs talking through.","effort":"none","instruction":"Make no changes to PR #8887 yet; summarize the open questions and wait for discussion."}],"leaveAsIs":"nothing happens until asked."}]}</script>
+</head>
+<body>
+<main>
+<div id="questions"></div>
+<div id="copyback">
+<div class="count" id="count"></div>
+<div class="bar">
+<div class="status" id="status"></div>
+<button class="secondary" id="copy" type="button" title="Copy answers" aria-label="Copy answers"></button>
+<button class="primary" id="send" type="button" disabled>Send to Claude</button>
+</div>
+<textarea id="out" readonly hidden></textarea>
+</div>
+</main>
+<script>
+(async () => {
+const FORM = JSON.parse(document.getElementById("decider-form").textContent);
+const Q = FORM.questions;
+let sending = false;
+let sent = false;   // the answers as they stand went to Claude; any change to them clears it
+const CHECK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
+const COPY = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg>';
+const host = document.getElementById("questions");
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+
+if (FORM.context && FORM.context.length) {
+  const block = document.createElement("section");
+  block.className = "ctx";
+  block.innerHTML = FORM.context.map(p => `<p>${p}</p>`).join("");
+  host.appendChild(block);
+}
+
+// Context paragraphs are HTML that the agent wrote; labels and the rest are plain text.
+Q.forEach((q, qi) => {
+  const card = document.createElement("section");
+  card.className = "q";
+  const name = "q" + qi;
+  let h = `<h2>${esc(q.title)}</h2>` + (q.context || []).map(p => `<p>${p}</p>`).join("");
+  if (q.leaveAsIsRecommended) h += `<p>${q.leaveAsIsRecommended}</p>`;
+  (q.options || []).forEach((o, i) => {
+    h += `<label class="opt${o.recommended ? " rec" : ""}"><input type="radio" name="${name}" value="${i}" data-q="${qi}">` +
+      `<span>${esc(o.label)}${o.recommended ? '<span class="tag">Recommended</span>' : ""}` +
+      `${o.why ? " " + esc(o.why) : ""}${o.effort ? ` <span class="eff">(${esc(o.effort)})</span>` : ""}</span></label>`;
+  });
+  h += `<div class="row"><label class="opt${q.leaveAsIsRecommended ? " rec" : ""}"><input type="radio" name="${name}" value="leave" data-q="${qi}">` +
+    `<span>Leave as is${q.leaveAsIsRecommended ? '<span class="tag">Recommended</span>' : ""}</span></label>` +
+    `<label class="opt"><input type="radio" name="${name}" value="other" data-q="${qi}"><span>Other:</span></label>`;
+  if (q.codeComment) h += `<label class="comment"><input type="checkbox" data-q="${qi}" data-kind="comment"> Leave comment</label>`;
+  h += `</div><textarea class="notes" data-q="${qi}" data-kind="notes" placeholder="Notes"></textarea>`;
+  card.innerHTML = h;
+  host.appendChild(card);
+});
+
+const chosen = qi => { const r = document.querySelector(`input[name="q${qi}"]:checked`); return r ? r.value : null; };
+const notes = qi => document.querySelector(`textarea[data-q="${qi}"]`).value.trim();
+const answered = qi => { const c = chosen(qi); return c !== null && !(c === "other" && !notes(qi)); };
+
+function serialize() {
+  const lines = ["Decisions from a decider form", `About: ${FORM.about}`, `Date: ${FORM.date}`];
+  if (FORM.url) lines.push(`Form: ${FORM.url}`);
+  lines.push("");
+  Q.forEach((q, qi) => {
+    lines.push(q.title);
+    const c = chosen(qi), n = notes(qi);
+    if (!answered(qi)) {
+      lines.push(`No decision yet — ask again later about: ${q.title}`);
+      if (n) lines.push(`Notes: ${n}`);
+    } else if (c === "other") {
+      lines.push(`Other: ${n}`);
+    } else {
+      lines.push(c === "leave" ? `Leave as is — take no action on: ${q.leaveAsIs}` : q.options[+c].instruction);
+      if (n) lines.push(`Notes: ${n}`);
+    }
+    const cb = document.querySelector(`input[data-kind="comment"][data-q="${qi}"]`);
+    if (cb && cb.checked) lines.push("Also record this decision as a code comment near the code it concerns.");
+    lines.push("");
+  });
+  return lines.join("\n").trim();
+}
+
+const statusEl = document.getElementById("status");
+const countEl = document.getElementById("count");
+const sendBtn = document.getElementById("send");
+function refresh() {
+  const left = Q.filter((_, qi) => !answered(qi)).length;
+  countEl.textContent = left ? `${left} unanswered` : "";
+  sendBtn.disabled = sending || (!sent && Q.every((_, qi) => chosen(qi) === null));
+  document.querySelectorAll("label.opt").forEach(l => l.classList.toggle("chosen", l.querySelector("input").checked));
+}
+// After a copy or a send, the buttons say so ("Copied", an outlined "Sent") until the answers
+// change, when they go back to copying and sending the new answers.
+const copyBtn = document.getElementById("copy");
+function showCopy(done) {
+  copyBtn.classList.toggle("done", done);
+  copyBtn.innerHTML = done ? CHECK + "Copied" : COPY;
+}
+function showSent(done) {
+  sent = done;
+  sendBtn.className = done ? "secondary done" : "primary";
+  sendBtn.innerHTML = done ? CHECK + "Sent" : "Send to Claude";
+}
+function answersChanged() {
+  showCopy(false);
+  if (sent) showSent(false);
+}
+showCopy(false);
+document.addEventListener("change", e => {
+  answersChanged();
+  const t = e.target;
+  if (t.type !== "radio") { refresh(); return; }
+  const ta = document.querySelector(`textarea[data-q="${t.dataset.q}"]`);
+  ta.placeholder = t.value === "other" ? "What should happen instead?" : "Notes";
+  if (t.value === "other") ta.focus();
+  refresh();
+});
+document.addEventListener("input", e => { if (e.target.id !== "out") answersChanged(); refresh(); });
+
+document.getElementById("copy").addEventListener("click", async () => {
+  try {
+    const out = document.getElementById("out");
+    out.value = serialize();
+    out.hidden = false;
+    out.select();
+    try { await navigator.clipboard.writeText(out.value); statusEl.textContent = ""; showCopy(true); return; } catch {}
+    out.select();
+    if (document.execCommand("copy")) { statusEl.textContent = ""; showCopy(true); return; }
+    statusEl.textContent = "Couldn't copy automatically — the text is selected below; press Ctrl+C (⌘C on Mac).";
+  } catch {
+    statusEl.textContent = "Couldn't copy automatically — select the text below and copy it.";
+  }
+});
+
+// Two ways back to the session: claude-decider.mjs's endpoint when it serves the page, or the
+// Artifact comments capability when the page is a published Artifact. Neither: Copy only.
+const endpoint = window.DECIDER_ENDPOINT;
+let comments = null;
+if (!endpoint) { try { comments = await window.claude?.use?.("comments"); } catch {} }
+if (!endpoint && !comments) sendBtn.hidden = true;
+const COMMENT_ERRORS = {
+  consent_required: "This page hasn't been allowed to comment yet.",
+  forbidden: "This page may not post comments.",
+  claude_unavailable: "Claude couldn't be reached, and nothing was posted.",
+};
+const UNAVAILABLE = {
+  writers_only: "Only an editor of this page can send to Claude.",
+  no_session: "No Claude session is watching this page.",
+  off: "Sending to Claude is turned off for this page.",
+};
+
+sendBtn.addEventListener("click", async () => {
+  if (sent) return;
+  const text = serialize();
+  sending = true;
+  sendBtn.disabled = true;
+  sendBtn.textContent = "Sending…";
+  statusEl.textContent = "Sending your answers to Claude…";
+  try {
+    if (endpoint) {
+      const r = await fetch(endpoint, { method: "POST", headers: { "content-type": "text/plain; charset=utf-8" }, body: text });
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      statusEl.textContent = "";
+      showSent(true);
+    } else {
+      const bytes = new TextEncoder().encode(text).length;
+      if (bytes > 4096) { statusEl.textContent = `The answers are ${bytes} bytes, over the 4096 a comment holds. Shorten your notes, or use the copy button.`; return; }
+      const state = await comments.canSendToClaude();
+      if (state !== "available") { statusEl.textContent = `${UNAVAILABLE[state] || "Can't send: " + state + "."} Use the copy button.`; return; }
+      const anchor = await comments.anchorFor(document.getElementById("copyback"));
+      await comments.sendToClaude({ anchor, text });
+      statusEl.textContent = "Claude's reply will appear in the comment on this section.";
+      showSent(true);
+    }
+  } catch (e) {
+    if (e && e.code === "forbidden") sendBtn.hidden = true;
+    statusEl.textContent = `${(e && COMMENT_ERRORS[e.code]) || "Couldn't send (" + ((e && (e.code || e.message)) || e) + ")."} Use the copy button.`;
+  } finally {
+    sending = false;
+    if (!sent) showSent(false);
+    refresh();
+  }
+});
+refresh();
+})();
+</script>
+</body>
+</html>
