@@ -1,0 +1,398 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BL-16916 Alt-Tab Preflight</title>
+<style>
+:root {
+  --ground: #f6f5f1; --card: #ffffff; --ink: #23262b; --muted: #5d636d; --line: #dcdad3;
+  --accent: #2f5d8a; --accent-strong: #2f5d8a; --accent-tint: #e8eff6; --good: #2e7d4f;
+  --serif: Georgia, "Iowan Old Style", "Palatino Linotype", serif;
+  --sans: -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--ground); color: var(--ink); font: 15px/1.55 var(--sans);
+  padding-block: 28px 48px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.wrap { max-width: 1280px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
+h1, h2, h3 { font-family: var(--serif); font-weight: 600; text-wrap: balance; margin: 0; }
+h1 { font-size: 26px; }
+h2 { font-size: 19px; margin-bottom: 10px; }
+h3 { font-size: 15px; font-family: var(--sans); font-weight: 650; margin: 14px 0 4px; }
+p { margin: 0 0 8px; }
+a { color: var(--accent); }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { display: inline-block; padding: 3px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); font-size: 13px; color: var(--ink); text-decoration: none; }
+.chip.ok { border-color: #b9d8c4; color: var(--good); }
+.chip.wait { border-color: #e2c48c; color: #8a5a00; }
+a.chip:hover, a.chip:focus-visible { border-color: var(--accent); outline: none; }
+.grid { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+.grid > * { min-width: 0; display: flex; flex-direction: column; gap: 20px; }
+@media (max-width: 860px) { .grid { grid-template-columns: minmax(0, 1fr); } }
+.card, .q, .ctx { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 18px 20px; }
+.q, .ctx { margin-bottom: 16px; }
+.q p, .ctx p { margin: 0 0 10px; }
+.card ul { margin: 4px 0 8px; padding-left: 20px; }
+.card li { margin-bottom: 4px; }
+.tablewrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-weight: 600; color: var(--muted); font-size: 13px; }
+.pass { color: var(--good); font-weight: 600; }
+.na { color: var(--muted); }
+.numeral { font-family: var(--mono); font-variant-numeric: tabular-nums; font-size: 13px; }
+code { font-family: var(--mono); font-size: 13px; }
+.muted { color: var(--muted); }
+label.opt{display:flex;gap:10px;align-items:flex-start;padding:9px 10px;border:1px solid transparent;border-radius:8px;margin:4px 0;cursor:pointer}
+label.opt.rec{background:var(--accent-tint)}
+label.opt.chosen{outline:1px solid var(--accent)}
+label.opt input{margin-top:4px}
+.tag{display:inline-block;font-size:12px;font-weight:600;color:var(--accent-strong);background:var(--accent-tint);border:1px solid var(--accent);border-radius:999px;padding:0 8px;margin-left:6px}
+.eff{color:var(--muted);font-size:13.5px}
+.row{display:flex;gap:8px 16px;align-items:center;flex-wrap:wrap}
+.row label.opt{margin:0}
+.row .comment{margin-left:auto;display:flex;gap:6px;align-items:center;cursor:pointer;padding:0 10px}
+input[type=radio],input[type=checkbox]{accent-color:var(--accent-strong)}
+textarea.notes{width:100%;min-height:54px;margin-top:8px;border:1px solid var(--line);border-radius:8px;padding:8px;font:inherit;background:var(--ground);color:var(--ink)}
+.count{text-align:right;color:var(--muted);font-size:13.5px;min-height:20px}
+.bar{display:flex;align-items:center;gap:10px}
+.status{flex:1;color:var(--muted);font-size:13.5px}
+button{font:inherit;padding:8px 14px;border-radius:8px;border:1px solid var(--accent-strong);cursor:pointer}
+button.secondary{background:var(--card);color:var(--accent-strong)}
+button.primary{background:var(--accent-strong);color:#fff}
+button:disabled{opacity:.5;cursor:default}
+button svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;vertical-align:-3px}
+button.done svg{margin-right:6px}
+#copy:not(.done){padding:8px 10px}
+#out{width:100%;min-height:200px;margin-top:10px;font:13px ui-monospace,Consolas,monospace}
+</style>
+<script type="application/json" id="decider-form">
+{
+  "about": "BloomBooks/BloomDesktop PR #8901 (branch BL-16916-alt-tab-caret), preflight report for BL-16916",
+  "url": "https://bloombooks.github.io/dev-process-artifacts/deciders/bloomdesktop-bl-16916-alt-tab-caret.html",
+  "date": "2026-12-01",
+  "questions": [
+    {
+      "title": "Refresh CKEditor's saved selection just before it locks it, for every way a box gets rewritten?",
+      "context": [
+        "The fix refreshes CKEditor's copy of the selection at the end of the reader tools' bookmark restore (<code>EditableDivUtils.restoreSelectionFromCkEditorBookmarks</code>), which runs just before CKEditor locks that copy when the window loses the focus.",
+        "Other code also rewrites a box and puts the caret back without this refresh: the clean-up of non-breaking spaces after typing, and Talking Book's markup, both through <code>markupSelectionPreservation.ts</code>. There the restore moves the browser's selection, CKEditor notices and refreshes its copy a moment later, so the jump would need the window to lose the focus within that moment. Nobody has seen it.",
+        "The walkaround's review suggested one listener that refreshes the copy just before CKEditor locks it (on <code>DOMFocusOut</code>, in the capture phase), covering every path; the call in the restore could then go."
+      ],
+      "options": [
+        {
+          "label": "Move the refresh to one listener that runs just before CKEditor locks the selection",
+          "effort": "~15 lines in BloomField.ts or bloomEditing.ts, then the caret tests again; moderate risk: relies on DOMFocusOut always following every focusout handler",
+          "instruction": "In BloomBooks/BloomDesktop, branch BL-16916-alt-tab-caret (PR #8901): add one capture-phase DOMFocusOut listener per edit page (in src/BloomBrowserUI/bookEdit/bloomField/BloomField.ts or bookEdit/js/bloomEditing.ts) that calls the box's bloomCkEditor.selectionChange(true) when the document's selection is inside that box, so CKEditor's saved selection is fresh whenever it locks it; remove the selectionChange(true) call from EditableDivUtils.restoreSelectionFromCkEditorBookmarks; run src/BloomE2E/tests/reader-tool-keeps-caret.spec.ts, then re-run preflight."
+        }
+      ],
+      "leaveAsIs": "CKEditor's saved selection is refreshed only after the reader tools' bookmark restore.",
+      "leaveAsIsRecommended": "Leaving it is recommended: the remaining window is a moment after a markup pass and no case has been seen, and the targeted fix sits right next to the rewrite that makes the copy stale, where a reader of that code will find it. A page-wide listener would be one more thing depending on the order browsers fire their old focus events.",
+      "codeComment": true
+    },
+    {
+      "title": "File a follow-up card to stop the reader tools rewriting the live text box when it loses the focus?",
+      "context": [
+        "The root of this bug, and of earlier ones (the orphaned filling character of BL-16490, the split text nodes of BL-16717), is that the reader tools' markup pass writes CKEditor's version of the text back into the live box (<code>doCkEditorCleanup</code>).",
+        "Since BL-16558 the reader markup only paints highlights over the text and no longer changes it, and saving reads CKEditor's version without touching the box, so that rewrite may no longer be needed. Dropping it means checking that the reader statistics come out the same from the box as from CKEditor's version, which is why <code>pageEditingMarkup.ts</code> says it uses the latter. That is bigger than this card."
+      ],
+      "options": [
+        {
+          "label": "File a follow-up card",
+          "recommended": true,
+          "why": "Recommended because the same rewrite has caused three caret and text bugs, and a card keeps the idea from being lost.",
+          "effort": "no code now; one YouTrack card",
+          "instruction": "Create a YouTrack card in the BL project (youtrack-create-issue skill) titled \"Stop the reader tools writing CKEditor's data back into the live text box\", explaining that EditableDivUtils.doCkEditorCleanup (called from readerToolsModel.doMarkup) replaces a box's innerHTML with CKEditor's getData() whenever they differ, that this has caused BL-16916 (Alt+Tab caret), BL-16490 and BL-16717, and that since BL-16558 the markup only paints ::highlight() so the rewrite may be unnecessary if the reader statistics read from the live box match those from getData(). Link BL-16916 and post the card link back in this session."
+        }
+      ],
+      "leaveAsIs": "no follow-up card about the reader tools' rewrite."
+    },
+    {
+      "title": "Next step",
+      "context": ["Everything else is done: the PR is a draft, the gates and reviewers are green, and the card has the PR link and updated test ideas."],
+      "options": [
+        {
+          "label": "Carry out my answers above, then stop for my own review",
+          "recommended": true,
+          "why": "Recommended: neither answer holds the PR back.",
+          "effort": "minutes",
+          "instruction": "Carry out the answers above for PR #8901 (BloomBooks/BloomDesktop, branch BL-16916-alt-tab-caret), recording each decision as preflight's 'Processing the user's decisions' says, then stop so the developer can review the PR and run request-peer-review."
+        }
+      ],
+      "leaveAsIs": "nothing further from Claude for now."
+    }
+  ]
+}
+</script>
+</head>
+<body>
+<div class="wrap">
+  <header style="display:flex;flex-direction:column;gap:10px">
+    <h1>BL-16916: the caret jumping after switching programs with a reader tool open</h1>
+    <p class="muted">Preflight run on 2026-12-01 at <a href="https://github.com/BloomBooks/BloomDesktop/commit/fb6976006371c7d4333fe3e6883df9aacc12ce17" target="_blank" rel="noopener"><code>fb69760</code></a>: gates and reviewers green, two optional decisions waiting on you.</p>
+    <div class="chips">
+      <!-- pr-state:begin --><span class="chip" data-pr-state="draft">Draft PR</span><!-- pr-state:end -->
+      <span class="chip ok">Mergeable</span>
+      <span class="chip ok">Bots quiet</span>
+      <span class="chip wait">2 decisions waiting</span>
+    </div>
+    <div class="chips">
+      <a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/8901" target="_blank" rel="noopener">PR #8901</a>
+      <a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/8901/files" target="_blank" rel="noopener">Files changed</a>
+      <a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/8901/commits" target="_blank" rel="noopener">Commits</a>
+      <a class="chip" href="https://issues.bloomlibrary.org/youtrack/issue/BL-16916" target="_blank" rel="noopener">BL-16916</a>
+      <a class="chip" href="https://devinreview.com/BloomBooks/BloomDesktop/pull/8901" target="_blank" rel="noopener">Devin review</a>
+    </div>
+  </header>
+
+  <div class="grid">
+    <main>
+      <section class="card">
+        <h2>What this PR is about</h2>
+        <h3>Problem</h3>
+        <p>With the Leveled (or Decodable) Reader open, a user puts the caret in the middle of a paragraph, switches to another program (Alt+Tab) and back without clicking, and finds the caret at the end of that paragraph. It happens only sometimes; 6.4 and 6.5 keep the caret in place.</p>
+        <h3>Cause</h3>
+        <p>When the window loses the focus, the reader tool marks up the box inside a CKEditor bookmark save-and-restore, and that pass replaces the box's whole content whenever CKEditor's version of the text differs from the page's, as an empty paragraph makes it (<code>&lt;p&gt;&lt;br&gt;&lt;/p&gt;</code> against <code>&lt;p&gt;&amp;nbsp;&lt;/p&gt;</code>). Right after, CKEditor locks the copy of the selection it saved <em>before</em> the pass, which names text nodes that are gone, and putting it back lands at the end of the paragraph.</p>
+        <h3>What the PR does</h3>
+        <ul>
+          <li>After restoring the bookmarks, <a href="https://github.com/BloomBooks/BloomDesktop/blob/fb6976006371c7d4333fe3e6883df9aacc12ce17/src/BloomBrowserUI/bookEdit/js/editableDivUtils.ts#L872" target="_blank" rel="noopener"><code>restoreSelectionFromCkEditorBookmarks</code></a> has the box's CKEditor take a fresh copy of the selection, so the copy it locks is the restored one.</li>
+          <li>A new e2e test types the card's text (with its blank line), leaves the window and comes back, and checks the caret; the caret tests now share the reader-tool setup helpers.</li>
+        </ul>
+      </section>
+
+      <section class="card">
+        <h2>Quality gate</h2>
+        <div class="tablewrap">
+        <table>
+          <tr><th>Check</th><th>Result</th></tr>
+          <tr><td>Typecheck (front end, and the e2e project)</td><td class="pass">passed</td></tr>
+          <tr><td>Lint (changed front-end file)</td><td class="pass">passed <span class="muted">(only warnings that were already there; the e2e project has no linter)</span></td></tr>
+          <tr><td>Merge with master</td><td class="pass">clean, no conflicts</td></tr>
+          <tr><td>TypeScript tests related to the change (vitest)</td><td class="pass">passed <span class="numeral">1105 tests · 63 files</span> <span class="muted">(vitest also reported it could not open a local port, an environment problem, not a test)</span></td></tr>
+          <tr><td>C# tests (dotnet test)</td><td class="na">not run: there is no C# in the diff</td></tr>
+          <tr><td>Repo check: changed e2e specs at the nightly window size</td><td class="pass">passed <span class="numeral">3 of 3</span> on the code at HEAD; the new test fails without the fix (caret at <span class="numeral">95</span>, not <span class="numeral">30</span>)</td></tr>
+        </table>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>What changed this run</h2>
+        <p>The fix and its test were committed, master was merged in, and one follow-up commit made the test check that leaving the window really replaces the caret's text, as Devin asked. See the <a href="https://github.com/BloomBooks/BloomDesktop/pull/8901/commits" target="_blank" rel="noopener">commit list</a>.</p>
+      </section>
+
+      <section class="card">
+        <h2>Reviewers</h2>
+        <div class="tablewrap">
+        <table>
+          <tr><th>Reviewer</th><th>Outcome</th></tr>
+          <tr><td>Local review</td><td>Light pass by a read-only sub-agent: clean, no findings.</td></tr>
+          <tr><td>Walkaround</td><td>Tidied the test (shared setup and stat helpers, one focus helper instead of two copies, shorter comments); two proposals, both in the decisions.</td></tr>
+          <tr><td><a href="https://devinreview.com/BloomBooks/BloomDesktop/pull/8901" target="_blank" rel="noopener">Devin</a></td><td>Complete for HEAD. One Investigate flag on the first commit, <a href="https://github.com/BloomBooks/BloomDesktop/pull/8901#discussion_r4758858788" target="_blank" rel="noopener">fixed and resolved</a>; Devin marks it resolved. No bugs.</td></tr>
+          <tr><td>Greptile</td><td>Reviewed the first commit: "safe to merge", no inline comments. It has not reviewed the small test-only follow-up.</td></tr>
+          <tr><td>CI</td><td>Complete: pr-automation passed; the dependency check skipped as no dependencies changed. (Reviewable waits on your own review.)</td></tr>
+          <tr><td>Repo check</td><td>Passed: the changed spec at the nightly window size, 3 of 3.</td></tr>
+        </table>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Worth knowing</h2>
+        <ul>
+          <li>The test imitates the switch between programs (Playwright makes the page always count as focused), using the events a real Alt+Tab produced in a running Bloom. The fix itself has not been tried with a real Alt+Tab; that is first in the test ideas on the card.</li>
+          <li>Why 6.5 did not show the bug is unexplained: the bookmark code on this path is the same there.</li>
+        </ul>
+      </section>
+    </main>
+
+    <aside>
+      <section>
+        <h2>Decisions</h2>
+        <div id="questions"></div>
+        <div id="copyback" class="card">
+          <div class="count" id="count"></div>
+          <div class="bar">
+            <div class="status" id="status"></div>
+            <button class="secondary" id="copy" type="button" title="Copy answers" aria-label="Copy answers"></button>
+            <button class="primary" id="send" type="button" disabled>Send to Claude</button>
+          </div>
+          <textarea id="out" readonly hidden></textarea>
+        </div>
+      </section>
+    </aside>
+  </div>
+</div>
+<script>
+(async () => {
+const FORM = JSON.parse(document.getElementById("decider-form").textContent);
+const Q = FORM.questions;
+let sending = false;
+let sent = false;   // the answers as they stand went to Claude; any change to them clears it
+const CHECK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
+const COPY = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg>';
+const host = document.getElementById("questions");
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+
+if (FORM.context && FORM.context.length) {
+  const block = document.createElement("section");
+  block.className = "ctx";
+  block.innerHTML = FORM.context.map(p => `<p>${p}</p>`).join("");
+  host.appendChild(block);
+}
+
+// Context paragraphs are HTML that the agent wrote; labels and the rest are plain text.
+Q.forEach((q, qi) => {
+  const card = document.createElement("section");
+  card.className = "q";
+  const name = "q" + qi;
+  let h = `<h2>${esc(q.title)}</h2>` + (q.context || []).map(p => `<p>${p}</p>`).join("");
+  if (q.leaveAsIsRecommended) h += `<p>${q.leaveAsIsRecommended}</p>`;
+  (q.options || []).forEach((o, i) => {
+    h += `<label class="opt${o.recommended ? " rec" : ""}"><input type="radio" name="${name}" value="${i}" data-q="${qi}">` +
+      `<span>${esc(o.label)}${o.recommended ? '<span class="tag">Recommended</span>' : ""}` +
+      `${o.why ? " " + esc(o.why) : ""}${o.effort ? ` <span class="eff">(${esc(o.effort)})</span>` : ""}</span></label>`;
+  });
+  h += `<div class="row"><label class="opt${q.leaveAsIsRecommended ? " rec" : ""}"><input type="radio" name="${name}" value="leave" data-q="${qi}">` +
+    `<span>Leave as is${q.leaveAsIsRecommended ? '<span class="tag">Recommended</span>' : ""}</span></label>` +
+    `<label class="opt"><input type="radio" name="${name}" value="other" data-q="${qi}"><span>Other:</span></label>`;
+  if (q.codeComment) h += `<label class="comment"><input type="checkbox" data-q="${qi}" data-kind="comment"> Leave comment</label>`;
+  h += `</div><textarea class="notes" data-q="${qi}" data-kind="notes" placeholder="Notes"></textarea>`;
+  card.innerHTML = h;
+  host.appendChild(card);
+});
+
+const chosen = qi => { const r = document.querySelector(`input[name="q${qi}"]:checked`); return r ? r.value : null; };
+const notes = qi => document.querySelector(`textarea[data-q="${qi}"]`).value.trim();
+const answered = qi => { const c = chosen(qi); return c !== null && !(c === "other" && !notes(qi)); };
+
+function serialize() {
+  const lines = ["Decisions from a decider form", `About: ${FORM.about}`, `Date: ${FORM.date}`];
+  if (FORM.url) lines.push(`Form: ${FORM.url}`);
+  lines.push("");
+  Q.forEach((q, qi) => {
+    lines.push(q.title);
+    const c = chosen(qi), n = notes(qi);
+    if (!answered(qi)) {
+      lines.push(`No decision yet â€” ask again later about: ${q.title}`);
+      if (n) lines.push(`Notes: ${n}`);
+    } else if (c === "other") {
+      lines.push(`Other: ${n}`);
+    } else {
+      lines.push(c === "leave" ? `Leave as is â€” take no action on: ${q.leaveAsIs}` : q.options[+c].instruction);
+      if (n) lines.push(`Notes: ${n}`);
+    }
+    const cb = document.querySelector(`input[data-kind="comment"][data-q="${qi}"]`);
+    if (cb && cb.checked) lines.push("Also record this decision as a code comment near the code it concerns.");
+    lines.push("");
+  });
+  return lines.join("\n").trim();
+}
+
+const statusEl = document.getElementById("status");
+const countEl = document.getElementById("count");
+const sendBtn = document.getElementById("send");
+function refresh() {
+  const left = Q.filter((_, qi) => !answered(qi)).length;
+  countEl.textContent = left ? `${left} unanswered` : "";
+  sendBtn.disabled = sending || (!sent && Q.every((_, qi) => chosen(qi) === null));
+  document.querySelectorAll("label.opt").forEach(l => l.classList.toggle("chosen", l.querySelector("input").checked));
+}
+// After a copy or a send, the buttons say so ("Copied", an outlined "Sent") until the answers
+// change, when they go back to copying and sending the new answers.
+const copyBtn = document.getElementById("copy");
+function showCopy(done) {
+  copyBtn.classList.toggle("done", done);
+  copyBtn.innerHTML = done ? CHECK + "Copied" : COPY;
+}
+function showSent(done) {
+  sent = done;
+  sendBtn.className = done ? "secondary done" : "primary";
+  sendBtn.innerHTML = done ? CHECK + "Sent" : "Send to Claude";
+}
+function answersChanged() {
+  showCopy(false);
+  if (sent) showSent(false);
+}
+showCopy(false);
+document.addEventListener("change", e => {
+  answersChanged();
+  const t = e.target;
+  if (t.type !== "radio") { refresh(); return; }
+  const ta = document.querySelector(`textarea[data-q="${t.dataset.q}"]`);
+  ta.placeholder = t.value === "other" ? "What should happen instead?" : "Notes";
+  if (t.value === "other") ta.focus();
+  refresh();
+});
+document.addEventListener("input", e => { if (e.target.id !== "out") answersChanged(); refresh(); });
+
+document.getElementById("copy").addEventListener("click", async () => {
+  try {
+    const out = document.getElementById("out");
+    out.value = serialize();
+    out.hidden = false;
+    out.select();
+    try { await navigator.clipboard.writeText(out.value); statusEl.textContent = ""; showCopy(true); return; } catch {}
+    out.select();
+    if (document.execCommand("copy")) { statusEl.textContent = ""; showCopy(true); return; }
+    statusEl.textContent = "Couldn't copy automatically â€” the text is selected below; press Ctrl+C (âŒ˜C on Mac).";
+  } catch {
+    statusEl.textContent = "Couldn't copy automatically â€” select the text below and copy it.";
+  }
+});
+
+// Two ways back to the session: claude-decider.mjs's endpoint when it serves the page, or the
+// Artifact comments capability when the page is a published Artifact. Neither: Copy only.
+const endpoint = window.DECIDER_ENDPOINT;
+let comments = null;
+if (!endpoint) { try { comments = await window.claude?.use?.("comments"); } catch {} }
+if (!endpoint && !comments) sendBtn.hidden = true;
+const COMMENT_ERRORS = {
+  consent_required: "This page hasn't been allowed to comment yet.",
+  forbidden: "This page may not post comments.",
+  claude_unavailable: "Claude couldn't be reached, and nothing was posted.",
+};
+const UNAVAILABLE = {
+  writers_only: "Only an editor of this page can send to Claude.",
+  no_session: "No Claude session is watching this page.",
+  off: "Sending to Claude is turned off for this page.",
+};
+
+sendBtn.addEventListener("click", async () => {
+  if (sent) return;
+  const text = serialize();
+  sending = true;
+  sendBtn.disabled = true;
+  sendBtn.textContent = "Sendingâ€¦";
+  statusEl.textContent = "Sending your answers to Claudeâ€¦";
+  try {
+    if (endpoint) {
+      const r = await fetch(endpoint, { method: "POST", headers: { "content-type": "text/plain; charset=utf-8" }, body: text });
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      statusEl.textContent = "";
+      showSent(true);
+    } else {
+      const bytes = new TextEncoder().encode(text).length;
+      if (bytes > 4096) { statusEl.textContent = `The answers are ${bytes} bytes, over the 4096 a comment holds. Shorten your notes, or use the copy button.`; return; }
+      const state = await comments.canSendToClaude();
+      if (state !== "available") { statusEl.textContent = `${UNAVAILABLE[state] || "Can't send: " + state + "."} Use the copy button.`; return; }
+      const anchor = await comments.anchorFor(document.getElementById("copyback"));
+      await comments.sendToClaude({ anchor, text });
+      statusEl.textContent = "Claude's reply will appear in the comment on this section.";
+      showSent(true);
+    }
+  } catch (e) {
+    if (e && e.code === "forbidden") sendBtn.hidden = true;
+    statusEl.textContent = `${(e && COMMENT_ERRORS[e.code]) || "Couldn't send (" + ((e && (e.code || e.message)) || e) + ")."} Use the copy button.`;
+  } finally {
+    sending = false;
+    if (!sent) showSent(false);
+    refresh();
+  }
+});
+refresh();
+})();
+</script>
+</body>
+</html>
