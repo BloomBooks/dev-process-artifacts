@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BL-17265 Preflight Report</title>
+<style>
+/* VOICE work
+   IDEA a flight checklist sheet: findings first, then the gauges
+   PICTURE the two-problem narrative card, then the gate table
+   COLOUR white, ink #101418, yellow slab #ffd84a on the status, slate
+   TYPE Manrope-like system sans throughout
+   LAYOUT two columns (report | decisions) on wide screens, one on phones */
+:root{color-scheme:light;--bg:#ffffff;--ink:#101418;--muted:#5b6470;--line:#dde1e6;--card:#ffffff;--accent:#1d4ed8;--ok:#13795b;--slab:#ffd84a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(24px,4vw,48px);padding-left:max(5vw,16px);padding-right:max(5vw,16px);max-width:1240px;margin:0 auto}
+h1{font-size:clamp(28px,4vw,40px);line-height:1.1;letter-spacing:-.02em;margin:0 0 8px}
+h2{font-size:21px;margin:0 0 12px;letter-spacing:-.01em}
+h3{font-size:17px;margin:18px 0 6px}
+p{margin:0 0 10px}
+a{color:var(--accent)}
+.sum{color:var(--muted);margin-bottom:14px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.chip{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:3px 12px;font-size:14px;text-decoration:none;color:var(--ink);background:#fff}
+.chip.good{border-color:var(--ok);color:var(--ok)}
+.chip.slab{background:var(--slab);border-color:var(--slab)}
+a.chip{color:var(--accent)}
+.grid{display:grid;gap:24px}
+@media(min-width:900px){.grid{grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);align-items:start}}
+.grid>*{min-width:0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:20px;margin-bottom:20px}
+.label{font-weight:700;margin:14px 0 4px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;color:var(--muted)}
+.numeral{font-variant-numeric:tabular-nums;font-family:ui-monospace,Consolas,monospace;font-size:14px}
+.pass{color:var(--ok);font-weight:600}
+ul{margin:0 0 10px;padding-left:20px}
+li{margin-bottom:4px}
+blockquote{margin:6px 0 10px;padding:6px 12px;border-left:3px solid var(--line);color:var(--muted)}
+.empty{font-size:17px}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}}
+</style>
+</head>
+<body>
+<div class="band">
+  <h1>BL-17265 preflight: two noisy Sentry errors</h1>
+  <p class="sum">Run of 2026-12-01 on <code>BL-17265-sentry-noise</code> at <span class="numeral">9d3895ae</span>. Every gate and reviewer is clean. Nothing is waiting on you.</p>
+  <div class="chips">
+    <!-- pr-state:begin --><span class="chip" data-pr-state="draft">Draft PR</span><!-- pr-state:end -->
+    <span class="chip good">Mergeable</span>
+    <span class="chip good">Bots quiet</span>
+    <span class="chip slab">0 decisions waiting</span>
+  </div>
+  <div class="chips">
+    <a class="chip" href="https://github.com/BloomBooks/BloomLibrary2/pull/631" target="_blank" rel="noopener">PR #631</a>
+    <a class="chip" href="https://github.com/BloomBooks/BloomLibrary2/pull/631/files" target="_blank" rel="noopener">Files changed</a>
+    <a class="chip" href="https://github.com/BloomBooks/BloomLibrary2/pull/631/commits" target="_blank" rel="noopener">Commits</a>
+    <a class="chip" href="https://issues.bloomlibrary.org/youtrack/issue/BL-17265" target="_blank" rel="noopener">BL-17265</a>
+    <a class="chip" href="https://devinreview.com/BloomBooks/BloomLibrary2/pull/631" target="_blank" rel="noopener">Devin review</a>
+  </div>
+
+  <div class="grid">
+    <main>
+      <section class="card">
+        <h2>What this PR is about</h2>
+        <p>Two errors make up most of Bloom Library's Sentry volume and hide real new issues. The PR stops both, in two separate commits.</p>
+
+        <h3>(1/2) Harmless ResizeObserver errors flood Sentry</h3>
+        <div class="label">Problem</div>
+        <p>Browsers report "ResizeObserver loop completed with undelivered notifications" (older Chrome: "ResizeObserver loop limit exceeded") when a resize callback changes layout within one frame. Because the error has no stack trace, Sentry splits it into over 100 issues, about 56,000 events so far.</p>
+        <div class="label">Why it is safe to drop</div>
+        <ul>
+          <li>It is reported, not thrown. The <a href="https://drafts.csswg.org/resize-observer/#deliver-resize-error" target="_blank" rel="noopener">Resize Observer spec, §3.4.6</a> says to create an <code>ErrorEvent</code> with that message and "report the exception event", after every callback has run. No script is interrupted.</li>
+          <li>Nothing is lost. <a href="https://developer.mozilla.org/en-US/docs/Web/API/ResizeObserver#observation_errors" target="_blank" rel="noopener">MDN</a> says the skipped resize events "are deferred to the next paint", and that "resize observer will settle and produce a stable, likely correct, layout".</li>
+          <li>MDN's one caveat is a possible one-frame "flash of broken layout". That is cosmetic, and a stack-less Sentry event couldn't help us find its cause anyway.</li>
+        </ul>
+        <p>Neither source uses the words "safely ignored". The PR cites both and says so.</p>
+        <div class="label">Fix</div>
+        <p>Both messages are added to <code>ignoreErrors</code> in <a href="https://github.com/BloomBooks/BloomLibrary2/blob/9d3895aee3b92878d0ed770689cec7df62e3bb69/src/index.tsx#L64" target="_blank" rel="noopener">src/index.tsx:64</a>. Sentry 6 matches them as substrings. Nothing else in the Sentry setup changes.</p>
+
+        <h3>(2/2) Leaving the reader on iPhone/iPad throws "e.unlock is not a function"</h3>
+        <div class="label">Problem</div>
+        <p>On iOS Safari, closing a book threw this error (Sentry BLOOMLIBRARY-1J5, about 61,000 events from 4,900 users).</p>
+        <div class="label">Cause</div>
+        <p>iOS has <code>screen.orientation</code> but no <code>unlock</code> method. Because that call came first, the throw also skipped the rest of the close-down. When the reader's back arrow was tapped, the error was caught and logged, so the page never navigated back to the book. Fullscreen exit and closing analytics were skipped too. This was found by reading the code, not reproduced on a device.</p>
+        <div class="label">Fix</div>
+        <p>The call goes through <code>unlockScreenOrientation()</code> (<a href="https://github.com/BloomBooks/BloomLibrary2/blob/9d3895aee3b92878d0ed770689cec7df62e3bb69/src/components/screenOrientation.ts" target="_blank" rel="noopener">screenOrientation.ts</a>, called at <a href="https://github.com/BloomBooks/BloomLibrary2/blob/9d3895aee3b92878d0ed770689cec7df62e3bb69/src/components/ReadBookPage.tsx#L481" target="_blank" rel="noopener">ReadBookPage.tsx:481</a>). It calls <code>unlock</code> only where it exists and ignores a failure. Browsers that support it unlock as before. The matching <code>lock()</code> call already checks that <code>lock</code> exists and sits inside a promise chain that swallows failures, so it is unchanged.</p>
+      </section>
+
+      <section class="card">
+        <h2>Quality gate</h2>
+        <div class="scroll"><table>
+          <tr><th>Check</th><th>Result</th></tr>
+          <tr><td>Typecheck (tsc --noEmit)</td><td><span class="pass">No errors in changed files.</span> 22 errors were already there in untouched files; the repo's build doesn't run tsc.</td></tr>
+          <tr><td>Lint (eslint, plus the pre-commit hook)</td><td><span class="pass">Pass</span></td></tr>
+          <tr><td>TypeScript tests (vitest)</td><td><span class="pass">Pass</span>: <span class="numeral">242 passed / 20 files</span>; the changed test re-ran after the last edit: <span class="numeral">4 passed</span></td></tr>
+          <tr><td>C# / other stacks</td><td>N/A: none in this repo</td></tr>
+          <tr><td>Merge with master</td><td><span class="pass">Already up to date</span></td></tr>
+          <tr><td>Repo checks</td><td>None declared</td></tr>
+        </table></div>
+      </section>
+
+      <section class="card">
+        <h2>What changed this run</h2>
+        <p>Made the two separate commits (<a href="https://github.com/BloomBooks/BloomLibrary2/commit/1d785bf4" target="_blank" rel="noopener">1d785bf4</a> Sentry, <a href="https://github.com/BloomBooks/BloomLibrary2/commit/9d3895ae" target="_blank" rel="noopener">9d3895ae</a> unlock), simplified the unlock helper to one guarded call, opened the draft PR, and linked it and the test ideas on the card.</p>
+      </section>
+
+      <section class="card">
+        <h2>Reviewer outcomes</h2>
+        <div class="scroll"><table>
+          <tr><th>Reviewer</th><th>Outcome</th></tr>
+          <tr><td>Local review</td><td>Light sub-agent pass: clean, no findings.</td></tr>
+          <tr><td>Walkaround + /simplify</td><td>One change: the unlock guard was collapsed into a single <code>?.</code> call inside the try/catch. A suggestion to track a "locked" flag instead was not taken, because the brief asked for this guard.</td></tr>
+          <tr><td><a href="https://devinreview.com/BloomBooks/BloomLibrary2/pull/631" target="_blank" rel="noopener">Devin</a></td><td>Complete: no bugs, no Investigate flags. One informational note, which led to the iOS back-arrow finding above.</td></tr>
+          <tr><td>Greptile</td><td>Complete: "no actionable issues".</td></tr>
+          <tr><td>CI</td><td>Complete: the only check (Greptile) passed.</td></tr>
+        </table></div>
+      </section>
+
+      <section class="card">
+        <h2>Worth knowing</h2>
+        <ul>
+          <li>The iOS back-arrow fix hasn't been tried on a real iPhone or iPad. It is the first checkbox in the test ideas on the card.</li>
+          <li>Expect the reader's closing analytics count to rise after release, now that iPhones and iPads send it.</li>
+          <li>After release, the existing ResizeObserver issues in Sentry can be resolved (this needs your own Sentry login). Bloom Desktop has its own copy of the error (BLOOM-DESKTOP-70Y, 242 events), which this PR does not touch.</li>
+        </ul>
+      </section>
+    </main>
+
+    <aside>
+      <section class="card">
+        <h2>Decisions</h2>
+        <p class="empty">Nothing is waiting on you. The PR is ready for your own review, and stays a draft until you hand it on.</p>
+      </section>
+    </aside>
+  </div>
+</div>
+</body>
+</html>
