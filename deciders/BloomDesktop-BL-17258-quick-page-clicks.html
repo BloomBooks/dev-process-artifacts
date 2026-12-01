@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BL-17258 Preflight Report</title>
+<style>
+/* VOICE work — a reviewer's one-page status
+   IDEA a review checklist sheet: finding first, then gates and reviewers
+   PICTURE the gate table and reviewer rows
+   COLOUR white ground, near-black ink, one sober blue, green for passes
+   TYPE system serif headings + system sans body
+   LAYOUT two columns on wide screens (narrative | gates and reviewers), one column on phones */
+:root{--bg:#ffffff;--ink:#14181d;--muted:#56606b;--line:#dde2e7;--blue:#0b57d0;--pass:#0f7b3f;--chip:#f2f5f8}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 -apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;overflow-x:clip}
+.band{max-width:1240px;margin:0 auto;padding-block:28px;padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+h1,h2{font-family:Georgia,"Times New Roman",serif;line-height:1.1;letter-spacing:-.01em;margin:0 0 12px}
+h1{font-size:clamp(28px,4vw,40px)}
+h2{font-size:22px;margin-top:4px}
+h3{font-size:16px;margin:14px 0 4px}
+p{margin:0 0 10px}
+a{color:var(--blue)}
+.summary{color:var(--muted);margin-bottom:14px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.chip{display:inline-block;background:var(--chip);border:1px solid var(--line);border-radius:999px;padding:3px 12px;font-size:14px;white-space:nowrap}
+.chip.ok{color:var(--pass);border-color:color-mix(in srgb,var(--pass) 40%,var(--line))}
+.links a{font-size:14px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr);gap:20px}
+@media(min-width:900px){.grid{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}}
+.card{border:1px solid var(--line);border-radius:8px;padding:18px 20px;margin-bottom:20px}
+ul{margin:0 0 10px;padding-left:20px}
+li{margin-bottom:6px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600}
+.numeral{font-variant-numeric:tabular-nums;white-space:nowrap}
+.pass{color:var(--pass);font-weight:600}
+code{font-size:13px;overflow-wrap:anywhere}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}}
+</style>
+</head>
+<body>
+<div class="band">
+<h1>BL-17258: a page clicked while another loads now opens</h1>
+<p class="summary">Preflight on <code>BL-17258-quick-page-clicks</code> at <a href="https://github.com/BloomBooks/BloomDesktop/commit/e47e38d9f19ab2ecc60cb502be3d37b857033d0f" target="_blank" rel="noopener">e47e38d9f1</a>. Every gate and reviewer finished clean. Nothing waits on you.</p>
+<div class="chips">
+<!-- pr-state:begin --><span class="chip" data-pr-state="draft">Draft PR</span><!-- pr-state:end -->
+<span class="chip ok">Mergeable</span>
+<span class="chip ok">Bots quiet</span>
+<span class="chip ok">0 decisions waiting</span>
+</div>
+<div class="chips links">
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/8898" target="_blank" rel="noopener">PR #8898</a>
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/8898/files" target="_blank" rel="noopener">Files changed</a>
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/8898/commits" target="_blank" rel="noopener">Commits</a>
+<a class="chip" href="https://issues.bloomlibrary.org/youtrack/issue/BL-17258" target="_blank" rel="noopener">BL-17258</a>
+<a class="chip" href="https://devinreview.com/BloomBooks/BloomDesktop/pull/8898" target="_blank" rel="noopener">Devin review</a>
+</div>
+</div>
+
+<div class="band grid" style="padding-top:0">
+<div>
+<section class="card">
+<h2>What this PR is about</h2>
+<h3>Problem</h3>
+<p>Clicking quickly through the pages in the Edit tab's page list (or the All Pages grid), Bloom sometimes ended on the page before the one clicked last: the last click did nothing. The nightly's "clicking quickly through ten pages" e2e test caught it.</p>
+<h3>Cause</h3>
+<p>Leaving a page means saving it first, and the Edit tab declines a save while a page is still loading. A click that reached Bloom before the previously clicked page had finished loading was therefore declined and dropped.</p>
+<h3>What the PR does</h3>
+<ul>
+<li>A page click that arrives while another page is still loading loads the clicked page in its place (<code>EditingModel.TryGoToPageInsteadOfTheOneLoading</code>). Nothing of the abandoned page can be lost: the browser sends nothing of a page to save until Bloom has answered its load report, and that late report is ignored.</li>
+<li>Clicks are numbered on the workspace's root window, which the page list and the grid share, and Bloom ignores a click numbered below one it already acted on in the same session, since its API lock does not admit waiting requests in order (<code>PageClickOrder</code>).</li>
+<li>The page frame's load handler removes itself even when its page change was superseded.</li>
+</ul>
+</section>
+<section class="card">
+<h2>What changed this run</h2>
+<p>Wrote the fix, then reworked it twice on review: the walkaround replaced "hold the click until the page loads" with loading the clicked page at once, and Devin's findings added click ordering (first by time, then by number when the clock proved unsafe) and a test of the shared count. <a href="https://github.com/BloomBooks/BloomDesktop/pull/8898/commits" target="_blank" rel="noopener">Commits</a>.</p>
+</section>
+</div>
+<div>
+<section class="card">
+<h2>Quality gate</h2>
+<div class="scroll"><table>
+<thead><tr><th>Check</th><th>Result</th></tr></thead>
+<tbody>
+<tr><td>TypeScript typecheck</td><td><span class="pass">pass</span>: e2e project clean; BloomBrowserUI adds no errors (its 86 are in existing test files)</td></tr>
+<tr><td>Lint and formatting</td><td><span class="pass">pass</span>: eslint, prettier, csharpier</td></tr>
+<tr><td>Merge with master</td><td><span class="pass">up to date</span></td></tr>
+<tr><td>C# tests (dotnet test)</td><td><span class="pass">pass</span> <span class="numeral">44/44</span>: EditingStateMachineTests, PageListApiTests, PageClickOrderTests</td></tr>
+<tr><td>TypeScript tests (vitest)</td><td><span class="pass">pass</span> <span class="numeral">931/931</span> related, plus the new <code>workspaceFrames.test.ts</code> <span class="numeral">3/3</span></td></tr>
+<tr><td>E2E at nightly size (repo check)</td><td><span class="pass">pass</span>: new spec, <code>all-pages-typing-after-a-page-change</code>, <code>late-page-click-after-leaving-edit</code></td></tr>
+</tbody></table></div>
+</section>
+<section class="card">
+<h2>Reviewer outcomes</h2>
+<div class="scroll"><table>
+<thead><tr><th>Reviewer</th><th>Outcome</th></tr></thead>
+<tbody>
+<tr><td>Local review (light sub-agent pass)</td><td>Clean, no findings.</td></tr>
+<tr><td>Walkaround and /simplify</td><td>Three passes; changed the fix to load the clicked page at once, and tidied the ordering code. No proposals left.</td></tr>
+<tr><td>Devin</td><td>Complete. One bug and four flags across the PR, all fixed, each answered and resolved in its own thread; the last review raised nothing new.</td></tr>
+<tr><td>Greptile</td><td>Complete on the latest code: no actionable issues.</td></tr>
+<tr><td>CI</td><td>Complete: pr-automation passed.</td></tr>
+</tbody></table></div>
+</section>
+</div>
+</div>
+</body>
+</html>
