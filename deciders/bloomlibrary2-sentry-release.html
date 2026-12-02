@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preflight: Sentry release</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#faf8f4;color:#2b2a27;font:15px/1.55 -apple-system,"Segoe UI",Roboto,sans-serif;padding:24px 16px}
+main{max-width:1100px;margin:0 auto}
+h1,h2,h3{font-family:Georgia,"Times New Roman",serif;font-weight:600}
+h1{font-size:24px;margin-bottom:6px}
+h2{font-size:18px;margin-bottom:10px}
+h3{font-size:15px;margin:12px 0 4px}
+p,li{margin-bottom:6px}
+ul{padding-left:20px}
+a{color:#1d5fa8}
+code,.numeral{font-family:Consolas,Menlo,monospace;font-size:13px;font-variant-numeric:tabular-nums}
+.summary{color:#5a5750;margin-bottom:10px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.chip{display:inline-block;border:1px solid #d9d4c8;background:#fff;border-radius:999px;padding:2px 10px;font-size:13px;text-decoration:none;color:#2b2a27}
+.chip.ok{border-color:#9cc5a1;background:#f0f8f1}
+a.chip{color:#1d5fa8}
+.grid{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:16px;margin-top:16px}
+.grid>*{min-width:0}
+.card{background:#fff;border:1px solid #e3ded3;border-radius:8px;padding:16px;margin-bottom:16px}
+table{border-collapse:collapse;width:100%}
+th,td{text-align:left;border-bottom:1px solid #eee8dc;padding:6px 8px;vertical-align:top}
+th{font-weight:600;font-size:13px;color:#5a5750}
+.tw{overflow-x:auto}
+@media (max-width:800px){.grid{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<main>
+<h1>Tag Sentry events with the commit that was built</h1>
+<p class="summary">Preflight run on 2026-12-02 for BloomLibrary2 branch <code>sentry-release</code> at <code>c044b820</code>: gates green, Devin and Greptile clean, nothing waiting on you.</p>
+<div class="chips">
+<!-- pr-state:begin --><span class="chip" data-pr-state="draft">Draft PR</span><!-- pr-state:end -->
+<span class="chip ok">Mergeable</span>
+<span class="chip ok">Bots quiet</span>
+<span class="chip ok">0 decisions waiting</span>
+<span class="chip">Board: in progress, ready for your review</span>
+</div>
+<div class="chips">
+<a class="chip" href="https://github.com/BloomBooks/BloomLibrary2/pull/634" target="_blank" rel="noopener">PR #634</a>
+<a class="chip" href="https://github.com/BloomBooks/BloomLibrary2/pull/634/files" target="_blank" rel="noopener">Files changed</a>
+<a class="chip" href="https://github.com/BloomBooks/BloomLibrary2/pull/634/commits" target="_blank" rel="noopener">Commits</a>
+<a class="chip" href="https://devinreview.com/BloomBooks/BloomLibrary2/pull/634" target="_blank" rel="noopener">Devin review</a>
+</div>
+
+<div class="grid">
+<div>
+<section class="card">
+<h2>What this PR is about</h2>
+<h3>Purpose</h3>
+<p>Bloom Library sends no release to Sentry, so every event has an empty release. Sentry's "Resolve in the next release" can't work, and a page still open in a browser tab from before a deploy reopens issues the live site has already fixed. On 2026-12-02 one iPhone tab running the build from before the BL-17265 deploy reopened <a href="https://bloom-app.sentry.io/issues/7415541306/" target="_blank" rel="noopener">BLOOMLIBRARY-1J5</a> with 10 events. With a release on each event, such reports can be told apart from the live build, and resolving "in the next release" keeps them from reopening the issue.</p>
+<h3>What the PR does</h3>
+<ul>
+<li>The build tags every Sentry event with the commit it was built from, as release <code>bloomlibrary@&lt;commit&gt;</code>. GitHub Actions already provides the commit, so the deploy workflow is unchanged. Alpha builds get master's commit; production builds get release's.</li>
+<li>Local builds have no commit and send no release, as before.</li>
+<li>The release name is made in one small function (<a href="https://github.com/BloomBooks/BloomLibrary2/blob/c044b820295bf5fde63feafe2d8ba695cd386ec5/src/sentryRelease.ts#L3" target="_blank" rel="noopener">src/sentryRelease.ts:3</a>), which <a href="https://github.com/BloomBooks/BloomLibrary2/blob/c044b820295bf5fde63feafe2d8ba695cd386ec5/vite.config.ts#L15" target="_blank" rel="noopener">vite.config.ts:15</a> calls at build time and <a href="https://github.com/BloomBooks/BloomLibrary2/blob/c044b820295bf5fde63feafe2d8ba695cd386ec5/src/index.tsx#L61" target="_blank" rel="noopener">index.tsx:61</a> passes to Sentry.</li>
+</ul>
+</section>
+
+<section class="card">
+<h2>Quality gate</h2>
+<div class="tw"><table>
+<tr><th>Check</th><th>Result</th></tr>
+<tr><td>Typecheck (tsc)</td><td>No errors in the changed files. The repo has <span class="numeral">22</span> errors elsewhere, the same number as on master.</td></tr>
+<tr><td>Lint (eslint)</td><td>Pass, also in the pre-commit hook</td></tr>
+<tr><td>TypeScript tests (vitest)</td><td><span class="numeral">2 passed</span> in <code>src/sentryRelease.test.ts</code>, the only tests the change reaches (no test loads <code>vite.config.ts</code> or <code>index.tsx</code>)</td></tr>
+<tr><td>Other stacks</td><td>N/A: none in this repo</td></tr>
+<tr><td>Build</td><td>A production build with a commit set puts <code>release:"bloomlibrary@&lt;sha&gt;"</code> in <code>Sentry.init</code>; without one, <code>release:void 0</code></td></tr>
+<tr><td>Merge with master</td><td>Merged cleanly; checks re-run after the merge</td></tr>
+</table></div>
+</section>
+
+<section class="card">
+<h2>What changed this run</h2>
+<p>Added the unit test, moved the release name into one small function at the walkaround's suggestion, merged master, and opened the draft PR. See the <a href="https://github.com/BloomBooks/BloomLibrary2/pull/634/commits" target="_blank" rel="noopener">commits</a>.</p>
+</section>
+
+<section class="card">
+<h2>Reviewer outcomes</h2>
+<div class="tw"><table>
+<tr><th>Reviewer</th><th>Outcome</th></tr>
+<tr><td>Local review (light sub-agent pass)</td><td>Clean, no findings.</td></tr>
+<tr><td>Walkaround (with /simplify)</td><td>3 changes kept: the release name moved into its own tested function, the test no longer loads the whole Vite config, and the build constant's declaration moved to <code>custom.d.ts</code>. No proposals.</td></tr>
+<tr><td>Devin</td><td>Complete for <code>c044b820</code>: no bugs, no flags. <a href="https://github.com/BloomBooks/BloomLibrary2/pull/634#issuecomment-7359996237" target="_blank" rel="noopener">Consultation logged</a>.</td></tr>
+<tr><td>Greptile</td><td>Complete for <code>c044b820</code>: "Low impact, appears safe to merge", no comments.</td></tr>
+<tr><td>CI</td><td>This repo runs no checks on pull requests; its build runs on pushes to master and release.</td></tr>
+<tr><td>Repo checks</td><td>None declared.</td></tr>
+</table></div>
+</section>
+
+<section class="card">
+<h2>Worth knowing</h2>
+<ul>
+<li>No YouTrack card: the branch has no <code>BL-</code> id, so the PR link and test-ideas comment were skipped. <code>request-peer-review</code> and <code>merge-without-peer-review</code> expect a card.</li>
+<li>Uploading source maps to Sentry, and upgrading <code>@sentry/browser</code> from 6.13.3, are left for later. Newer Sentry versions need newer browsers than the Chrome 54 support work targets.</li>
+</ul>
+</section>
+</div>
+
+<div>
+<section class="card">
+<h2>Decisions</h2>
+<p>None open.</p>
+</section>
+</div>
+</div>
+</main>
+</body>
+</html>
