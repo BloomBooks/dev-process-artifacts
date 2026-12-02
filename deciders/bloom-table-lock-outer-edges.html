@@ -62,18 +62,16 @@ th{color:var(--muted);font-weight:600}
 td.pass{color:#2E6B2E}
 .numeral{font-variant-numeric:tabular-nums}
 </style>
-<!-- build-form.mjs puts the form's JSON here; see SKILL.md, "The form's JSON". -->
-<script type="application/json" id="decider-form">{"date":"2026-12-02","about":"BloomBooks/bloom-table PR #11, branch lock-outer-edges (for BloomDesktop BL-17166)","url":"https://bloombooks.github.io/dev-process-artifacts/deciders/bloom-table-lock-outer-edges.html","questions":[{"title":"In a table with both Grow and Hug columns, a dragged line can stall","context":["Take a table whose columns are Grow, then a fixed width, then Hug. Drag the line after the fixed column to the right. The browser's grid gives a Hug column its content's width before a Grow column gets any space, so the fixed column's extra width comes out of the Grow column <b>before<\/b> the line: the line between the first two columns moves left, and the line you grabbed stays put until the Grow column reaches its minimum. Devin raised it (<a href=\"https://github.com/BloomBooks/bloom-table/pull/11#discussion_r4773972542\" target=\"_blank\" rel=\"noopener\">thread<\/a>).","It only happens when a Grow column sits before the line and a Hug column after it. A drag can't make a Hug column give way first without changing what Hug means."],"leaveAsIsRecommended":"Leaving it is recommended for now: it needs a Grow column before the line and a Hug column after it, and the only full fix changes the Grow columns' behaviour.","options":[{"label":"When a drag starts, fix the Grow and Hug tracks before the line at their drawn sizes","effort":"~15 lines plus tests; moderate — those tracks stop growing with the container","instruction":"In C:\\github\\bloom-table (branch lock-outer-edges, PR #11), in startResize in src/drag-to-resize.ts, when any track before the dragged line is \"fill\" or \"hug\", write each such track's measured size as a fixed size in the same history entry as the drag, so only tracks after the line can give way; add unit tests; reply on Devin's thread 'Drag limit stalls the grabbed divider' and resolve it."}],"leaveAsIs":"in a table with a Grow column before a dragged line and a Hug column after it, the earlier Grow column gives way first.","codeComment":true},{"title":"Rows can't be dragged taller where the container sets no height","context":["A drag now stops where the table is full. Where a table's container gives it no set height (bloom-table's test harness does this; Bloom never does), the table is exactly as tall as its rows, so it is always \"full\": a row can be dragged shorter but not taller, and the last row's bottom snaps to \"fill\" when dragged down if every other row is fixed.","There is no reliable way to tell, from the table, whether its height comes from its container or from its rows. So a fix means the host saying so."],"leaveAsIsRecommended":"Leaving it is recommended: every table Bloom shows sits in a container with a set height (a canvas element or an origami pane), so Bloom users never meet this.","options":[{"label":"Add an option for hosts whose tables grow with their rows","effort":"~15 lines plus a test; a new public setting","instruction":"In C:\\github\\bloom-table (branch lock-outer-edges, PR #11), add a library setting (e.g. setRowsGrowTable(true)) that makes growthLimit in src/drag-to-resize.ts return Infinity for rows and disables the snap to fill for rows; add a unit test; document it in the README."}],"leaveAsIs":"where a table's container sets no height, rows can't be dragged taller."},{"title":"Double-clicking the outline sets the last column or row to Hug","context":["Double-clicking any line between rows or columns sets the track before it to Hug (fit its content). Now that the outline is a line you can drag, double-clicking it does the same to the last column or row. In a table whose last column was Grow, that column then shrinks to its content and the table stops filling its width; Undo brings it back."],"leaveAsIsRecommended":"Leaving it is recommended: the outline then behaves like every other line, which is the rule you chose for dragging.","options":[{"label":"Make double-clicks on the outline do nothing","effort":"~5 lines plus a test","instruction":"In C:\\github\\bloom-table (branch lock-outer-edges, PR #11), make handleDoubleClick in src/drag-to-resize.ts ignore an edge that lies on a top-level table's own outline (the last column's right edge or the last row's bottom); add a unit test."}],"leaveAsIs":"double-clicking the outline sets the last column or row to Hug.","codeComment":true},{"title":"Should nested tables share their space by the same rule?","context":["A nested table (a table in a cell) still uses the old sizing: no floors, and its fixed rows and columns exactly as stored. If they add up to more than the host cell, the host cell clips them, so the nested table's last row or column is cut off. A drag can no longer cause that (drags in a nested table stop where it is full), but shrinking the host cell still can.","Applying the new rule to nested tables too, keeping their zero floors, would make their fixed tracks shrink in proportion to fit the cell instead."],"options":[{"label":"Apply the same rule to nested tables, with zero floors","recommended":true,"why":"Recommended because a nested table's fixed tracks would then never be cut off when its host cell shrinks, and one rule would cover every table.","effort":"~5 lines in table-renderer.ts; changes nested tables' templates and two template tests; low risk","instruction":"In C:\\github\\bloom-table (branch lock-outer-edges, PR #11), make buildTrackTemplate in src/table-renderer.ts apply the fixed-track sharing and the floor rule to nested tables too, with a standard minimum of 0 for nested tables instead of the separate nested branch; update the nested-table template tests and say in the PR description that nested tables now follow the rule."}],"leaveAsIs":"a nested table's fixed tracks that outgrow its host cell are clipped by the cell.","codeComment":true},{"title":"A drag that starts while the fixed tracks are already shrunk","context":["When the container has shrunk so that the fixed rows or columns are drawn smaller than their stored sizes, a drag starts from the dragged track's drawn size, but the other fixed tracks keep their larger stored sizes. As soon as the drag writes a new size, the table shares the space again, so the line can drift away from the pointer for that drag. It only happens after the container has shrunk below what the fixed tracks ask for.","The walkaround's altitude review suggested writing every fixed track's drawn size when such a drag starts. The line would then stay exactly under the pointer, but the other tracks would lose their larger stored sizes, so they would no longer grow back if the container grew again."],"leaveAsIsRecommended":"Leaving it is recommended: it is a rare case, and keeping the stored sizes is what lets a table recover when its container grows again.","options":[{"label":"Write every fixed track's drawn size when such a drag starts","effort":"~20 lines plus tests; moderate, the drag then changes tracks it does not touch","instruction":"In C:\\github\\bloom-table (branch lock-outer-edges, PR #11), in startResize in src/drag-to-resize.ts, when the fixed tracks on the drag's axis add up to more than the table, write each fixed track's measured size into the sizes attribute as part of the same history entry, so stored equals drawn; add unit tests."}],"leaveAsIs":"a drag that starts while the fixed tracks are shrunk can let the line drift from the pointer for that drag."},{"title":"A gap set only through the --gap CSS variable is not counted when the table is drawn","context":["The renderer shares out the table less the gaps the library applies from <code>data-gap-x<\/code> / <code>data-gap-y<\/code>. A gap set only through the <code>--gap<\/code> CSS variable (some bloom-table demo pages do; Bloom never does) is not known to the renderer, so there the tracks can still overflow by the gaps. (A drag does count it, since it measures the gap as laid out.)","Counting it would mean writing <code>var(--gap, 0px)<\/code> into every template, and a page that sets <code>--gap: 0<\/code> without a unit would then make every template invalid."],"leaveAsIsRecommended":"Leaving it is recommended: Bloom does not use --gap, and counting it would let one unitless value break every table on a page.","options":[{"label":"Count --gap too","effort":"~3 lines in table-renderer.ts; risk: a unitless --gap value breaks the table's layout","instruction":"In C:\\github\\bloom-table (branch lock-outer-edges, PR #11), make buildTrackTemplate in src/table-renderer.ts fall back to var(--gap, 0px) when there is no data-gap value, update the template tests, and note in bloom-table.css that --gap needs a unit."}],"leaveAsIs":"a gap set only through --gap is not counted when the table is drawn."},{"title":"Next step","context":["Bloom picks this up only through a new <code>dist-v*<\/code> tag of bloom-table. There is no BloomDesktop PR yet, because Bloom itself has no changes: only the local link to this build, which is not committed."],"options":[{"label":"Make the chosen fixes, then merge, release and open the Bloom PR","recommended":true,"why":"Recommended once you've tried the drag changes in Bloom and are happy with them.","effort":"release workflow plus a one-line BloomDesktop change","instruction":"After making the fixes chosen above and re-running preflight on C:\\github\\bloom-table PR #11: merge PR #11, run bloom-table's Release workflow (patch) to publish the next dist-v tag, then in C:\\Users\\JohnThomson\\orca\\workspaces\\BloomDesktop\\BL-17166-table-outline-mismatch revert the local pnpm link changes (pnpm-lock.yaml, pnpm-workspace.yaml), point src/BloomBrowserUI/package.json's bloom-table at the new tag, install, and open a BloomDesktop PR for BL-17166 with preflight."},{"label":"Make the chosen fixes and stop; I'll keep testing in Bloom","effort":"no release yet","instruction":"Make the fixes chosen above on C:\\github\\bloom-table PR #11, re-run preflight, rebuild bloom-table (pnpm run build) so the linked Bloom picks them up, and stop there."}],"leaveAsIs":"nothing more is done for now."}]}</script>
 </head>
 <body>
-<div class="layout"><section class="report"><header class="rhead">
+<div class="layout" style="grid-template-columns:minmax(0,1fr);max-width:900px"><section class="report"><header class="rhead">
 <h1>Preflight: bloom-table PR #11</h1>
-<p class="sum">Tables stay inside their container, and dragging a line no longer jumps or pushes anything past the edge. This run added your drag changes and fixed what the reviews found; six questions wait on you.</p>
+<p class="sum">Tables stay inside their container, and dragging a line no longer jumps or pushes anything past the edge. This run applied your answers: nested tables now follow the same rule, and the decided items are recorded. Nothing waits on you; next is merge, release and the Bloom PR.</p>
 <div class="chips">
 <!-- pr-state:begin --><span class="chip" data-pr-state="draft">Draft PR</span><!-- pr-state:end -->
 <span class="chip ok">Mergeable, up to date with master</span>
-<span class="chip ok">Devin complete for 7eeaff0</span>
-<span class="chip warn">6 decisions waiting</span>
+<span class="chip ok">Devin complete for 1de6d0a</span>
+<span class="chip ok">No decisions waiting</span>
 </div>
 <div class="links">
 <a class="chip link" href="https://github.com/BloomBooks/bloom-table/pull/11" target="_blank" rel="noopener">PR #11</a>
@@ -100,7 +98,7 @@ td.pass{color:#2E6B2E}
 <li><b>Drags start where the line is drawn</b>, in CSS pixels, with the zoom taken out.</li>
 <li><b>A line takes space only from what lies after it</b>, and stops where the table is full. So nothing jumps and no other line moves except where a later Grow or Hug track gives way.</li>
 <li><b>The outline can be dragged inward only.</b> Dragging the last track to the edge, when all the others are fixed, makes it Grow, so it stays attached to the edge.</li>
-<li><b>Nested tables:</b> a nested table's edge moves the outer table's line, even inside a thick host border, and where two tables' lines meet, the inner one wins.</li>
+<li><b>Nested tables</b> share their host cell by the same rule, with no minimum for Grow and Hug tracks. A nested table's outer edge lies on its host cell's edge, so dragging it moves the outer table's line. Where a nested column divider ends on that edge, a press at the junction resizes the nested column.</li><li><b>A column drag follows the pointer one for one</b>; it used to move twice as far inside nested tables.</li>
 </ul>
 </section>
 
@@ -111,7 +109,7 @@ td.pass{color:#2E6B2E}
 <tr><td>Typecheck (<code>tsc --noEmit</code>)</td><td class="pass">pass</td></tr>
 <tr><td>Lint</td><td>N/A: no lint step in this project</td></tr>
 <tr><td>TypeScript unit tests (vitest)</td><td class="pass"><span class="numeral">643 passed</span>, the whole suite</td></tr>
-<tr><td>Playwright e2e, the 6 specs that drag edges or render nested tables</td><td><span class="numeral">21 passed · 2 failed · 1 skipped</span>. The 2 failures are screenshot comparisons that fail the same way on master.</td></tr>
+<tr><td>Playwright e2e, the 7 specs that drag edges or render nested tables</td><td><span class="numeral">23 passed · 2 failed · 1 skipped</span>. The 2 failures are screenshot comparisons that fail the same way on master.</td></tr>
 <tr><td>Other stacks</td><td>N/A: none in this repo</td></tr>
 <tr><td>Merge with master</td><td class="pass">up to date, no merge needed</td></tr>
 </table></div>
@@ -120,10 +118,8 @@ td.pass{color:#2E6B2E}
 <section class="card">
 <h2>What changed this run</h2>
 <ul>
-<li>Your drag changes: stop at the edge, the outline is draggable inward, and the snap to Grow.</li>
-<li>Fixed the zoom jump, and with it the drag-lag finding from the last report.</li>
-<li>Fixed four bugs the reviews found in those changes. The biggest was that a line could take space from a track before it.</li>
-<li>Row and column drags now share one code path.</li>
+<li>Applied your answers: nested tables share their cell by the same rule (with no minimum for Grow and Hug tracks); a table whose container sets no height is documented as having known problems; the other items stay as they are and are recorded on their threads.</li>
+<li>Fixed an older bug the review found: column drags inside nested tables moved twice as far as the pointer. One test changed, with a reviewing agent's agreement (see the PR's Automated Tests section).</li>
 </ul>
 <p><a href="https://github.com/BloomBooks/bloom-table/pull/11/commits" target="_blank" rel="noopener">Commits</a></p>
 </section>
@@ -132,21 +128,9 @@ td.pass{color:#2E6B2E}
 <h2>Reviewer outcomes</h2>
 <div class="tw"><table>
 <tr><th>Reviewer</th><th>Outcome</th></tr>
-<tr><td>Local review (light sub-agent pass)</td><td>3 raised:
-  <ul>
-  <li>Fixed: a wiggle at a full outline turned the last column into Grow.</li>
-  <li>To your decision: rows can't grow when the container sets no height.</li>
-  <li>To your decision: double-clicking the outline now sets Hug.</li>
-  </ul></td></tr>
-<tr><td>Walkaround (two passes, each with <code>/simplify</code>)</td><td>
-  <ul>
-  <li>One preview path and one commit path for rows and columns.</li>
-  <li>Shared helpers (<code>isFlexibleSize</code>, <code>getSpan</code>, <code>getRowAndColumn</code>).</li>
-  <li>Both drag bounds kept together.</li>
-  <li>The "take space only from after the line" rule replaced an outline special case.</li>
-  </ul>
-  One proposal (a drag starting on an over-full table) is a decision →</td></tr>
-<tr><td><a href="https://devinreview.com/BloomBooks/bloom-table/pull/11" target="_blank" rel="noopener">Devin</a></td><td>Complete for <code>7eeaff0</code>. This run it found four bugs in the new drag code; all are fixed and marked resolved by Devin (<a href="https://github.com/BloomBooks/bloom-table/pull/11#discussion_r4773742832" target="_blank" rel="noopener">outline steals space</a>, <a href="https://github.com/BloomBooks/bloom-table/pull/11#discussion_r4773743112" target="_blank" rel="noopener">narrow columns</a>, and the two nested ones). Two are open for your decision: <a href="https://github.com/BloomBooks/bloom-table/pull/11#discussion_r4773742561" target="_blank" rel="noopener">auto-height rows</a> and <a href="https://github.com/BloomBooks/bloom-table/pull/11#discussion_r4773972542" target="_blank" rel="noopener">a stalled line with Grow and Hug columns</a>. It also repeats the row-lag finding about code that no longer exists.</td></tr>
+<tr><td>Local review (light sub-agent pass)</td><td>Clean for this run's change; it also pointed at the older doubled-drag bug in nested tables, now fixed.</td></tr>
+<tr><td>Walkaround (<code>/simplify</code>: reuse, simplification, efficiency, altitude)</td><td>One <code>trackFloorPx</code> now gives the floor to both the renderer and the drag limit; stale comments about nested tables restated. Two proposals to drop nested tables' zero floor were not taken: that floor is your choice.</td></tr>
+<tr><td><a href="https://devinreview.com/BloomBooks/bloom-table/pull/11" target="_blank" rel="noopener">Devin</a></td><td>Complete for <code>1de6d0a</code>. Everything is resolved apart from <a href="https://github.com/BloomBooks/bloom-table/pull/11#discussion_r4773972542" target="_blank" rel="noopener">the stalled line with Grow and Hug columns</a>, which you decided to leave.</td></tr>
 <tr><td>Other review bots</td><td>None on this repo.</td></tr>
 <tr><td>CI</td><td>None: this repo has no PR workflow, only Release.</td></tr>
 </table></div>
@@ -160,187 +144,6 @@ td.pass{color:#2E6B2E}
 <li>There is no BloomDesktop PR yet: Bloom has no changes until it points at a new <code>dist-v*</code> tag.</li>
 </ul>
 </section>
-</section><main>
-<div id="questions"></div>
-<div id="copyback">
-<div class="count" id="count"></div>
-<div class="bar">
-<div class="status" id="status"></div>
-<button class="secondary" id="copy" type="button" title="Copy answers" aria-label="Copy answers"></button>
-<button class="primary" id="send" type="button" disabled>Send to Claude</button>
-</div>
-<textarea id="out" readonly hidden></textarea>
-</div>
-</main></div>
-<script>
-(async () => {
-const FORM = JSON.parse(document.getElementById("decider-form").textContent);
-const Q = FORM.questions;
-let sending = false;
-let sent = false;   // the answers as they stand went to Claude; any change to them clears it
-const CHECK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
-const COPY = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg>';
-const host = document.getElementById("questions");
-const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-
-if (FORM.context && FORM.context.length) {
-  const block = document.createElement("section");
-  block.className = "ctx";
-  block.innerHTML = FORM.context.map(p => `<p>${p}</p>`).join("");
-  host.appendChild(block);
-}
-
-// Context paragraphs are HTML that the agent wrote; labels and the rest are plain text.
-Q.forEach((q, qi) => {
-  const card = document.createElement("section");
-  card.className = "q";
-  const name = "q" + qi;
-  let h = `<h2>${esc(q.title)}</h2>` + (q.context || []).map(p => `<p>${p}</p>`).join("");
-  if (q.leaveAsIsRecommended) h += `<p>${q.leaveAsIsRecommended}</p>`;
-  (q.options || []).forEach((o, i) => {
-    h += `<label class="opt${o.recommended ? " rec" : ""}"><input type="radio" name="${name}" value="${i}" data-q="${qi}">` +
-      `<span>${esc(o.label)}${o.recommended ? '<span class="tag">Recommended</span>' : ""}` +
-      `${o.why ? " " + esc(o.why) : ""}${o.effort ? ` <span class="eff">(${esc(o.effort)})</span>` : ""}</span></label>`;
-  });
-  h += `<div class="row"><label class="opt${q.leaveAsIsRecommended ? " rec" : ""}"><input type="radio" name="${name}" value="leave" data-q="${qi}">` +
-    `<span>Leave as is${q.leaveAsIsRecommended ? '<span class="tag">Recommended</span>' : ""}</span></label>` +
-    `<label class="opt"><input type="radio" name="${name}" value="other" data-q="${qi}"><span>Other:</span></label>`;
-  if (q.codeComment) h += `<label class="comment"><input type="checkbox" data-q="${qi}" data-kind="comment"> Leave comment</label>`;
-  h += `</div><textarea class="notes" data-q="${qi}" data-kind="notes" placeholder="Notes"></textarea>`;
-  card.innerHTML = h;
-  host.appendChild(card);
-});
-
-const chosen = qi => { const r = document.querySelector(`input[name="q${qi}"]:checked`); return r ? r.value : null; };
-const notes = qi => document.querySelector(`textarea[data-q="${qi}"]`).value.trim();
-const answered = qi => { const c = chosen(qi); return c !== null && !(c === "other" && !notes(qi)); };
-
-function serialize() {
-  const lines = ["Decisions from a decider form", `About: ${FORM.about}`, `Date: ${FORM.date}`];
-  if (FORM.url) lines.push(`Form: ${FORM.url}`);
-  lines.push("");
-  Q.forEach((q, qi) => {
-    lines.push(q.title);
-    const c = chosen(qi), n = notes(qi);
-    if (!answered(qi)) {
-      lines.push(`No decision yet — ask again later about: ${q.title}`);
-      if (n) lines.push(`Notes: ${n}`);
-    } else if (c === "other") {
-      lines.push(`Other: ${n}`);
-    } else {
-      lines.push(c === "leave" ? `Leave as is — take no action on: ${q.leaveAsIs}` : q.options[+c].instruction);
-      if (n) lines.push(`Notes: ${n}`);
-    }
-    const cb = document.querySelector(`input[data-kind="comment"][data-q="${qi}"]`);
-    if (cb && cb.checked) lines.push("Also record this decision as a code comment near the code it concerns.");
-    lines.push("");
-  });
-  return lines.join("\n").trim();
-}
-
-const statusEl = document.getElementById("status");
-const countEl = document.getElementById("count");
-const sendBtn = document.getElementById("send");
-function refresh() {
-  const left = Q.filter((_, qi) => !answered(qi)).length;
-  countEl.textContent = left ? `${left} unanswered` : "";
-  sendBtn.disabled = sending || (!sent && Q.every((_, qi) => chosen(qi) === null));
-  document.querySelectorAll("label.opt").forEach(l => l.classList.toggle("chosen", l.querySelector("input").checked));
-}
-// After a copy or a send, the buttons say so ("Copied", an outlined "Sent") until the answers
-// change, when they go back to copying and sending the new answers.
-const copyBtn = document.getElementById("copy");
-function showCopy(done) {
-  copyBtn.classList.toggle("done", done);
-  copyBtn.innerHTML = done ? CHECK + "Copied" : COPY;
-}
-function showSent(done) {
-  sent = done;
-  sendBtn.className = done ? "secondary done" : "primary";
-  sendBtn.innerHTML = done ? CHECK + "Sent" : "Send to Claude";
-}
-function answersChanged() {
-  showCopy(false);
-  if (sent) showSent(false);
-}
-showCopy(false);
-document.addEventListener("change", e => {
-  answersChanged();
-  const t = e.target;
-  if (t.type !== "radio") { refresh(); return; }
-  const ta = document.querySelector(`textarea[data-q="${t.dataset.q}"]`);
-  ta.placeholder = t.value === "other" ? "What should happen instead?" : "Notes";
-  if (t.value === "other") ta.focus();
-  refresh();
-});
-document.addEventListener("input", e => { if (e.target.id !== "out") answersChanged(); refresh(); });
-
-document.getElementById("copy").addEventListener("click", async () => {
-  try {
-    const out = document.getElementById("out");
-    out.value = serialize();
-    out.hidden = false;
-    out.select();
-    try { await navigator.clipboard.writeText(out.value); statusEl.textContent = ""; showCopy(true); return; } catch {}
-    out.select();
-    if (document.execCommand("copy")) { statusEl.textContent = ""; showCopy(true); return; }
-    statusEl.textContent = "Couldn't copy automatically — the text is selected below; press Ctrl+C (⌘C on Mac).";
-  } catch {
-    statusEl.textContent = "Couldn't copy automatically — select the text below and copy it.";
-  }
-});
-
-// Two ways back to the session: claude-decider.mjs's endpoint when it serves the page, or the
-// Artifact comments capability when the page is a published Artifact. Neither: Copy only.
-const endpoint = window.DECIDER_ENDPOINT;
-let comments = null;
-if (!endpoint) { try { comments = await window.claude?.use?.("comments"); } catch {} }
-if (!endpoint && !comments) sendBtn.hidden = true;
-const COMMENT_ERRORS = {
-  consent_required: "This page hasn't been allowed to comment yet.",
-  forbidden: "This page may not post comments.",
-  claude_unavailable: "Claude couldn't be reached, and nothing was posted.",
-};
-const UNAVAILABLE = {
-  writers_only: "Only an editor of this page can send to Claude.",
-  no_session: "No Claude session is watching this page.",
-  off: "Sending to Claude is turned off for this page.",
-};
-
-sendBtn.addEventListener("click", async () => {
-  if (sent) return;
-  const text = serialize();
-  sending = true;
-  sendBtn.disabled = true;
-  sendBtn.textContent = "Sending…";
-  statusEl.textContent = "Sending your answers to Claude…";
-  try {
-    if (endpoint) {
-      const r = await fetch(endpoint, { method: "POST", headers: { "content-type": "text/plain; charset=utf-8" }, body: text });
-      if (!r.ok) throw new Error(`HTTP ${r.status}`);
-      statusEl.textContent = "";
-      showSent(true);
-    } else {
-      const bytes = new TextEncoder().encode(text).length;
-      if (bytes > 4096) { statusEl.textContent = `The answers are ${bytes} bytes, over the 4096 a comment holds. Shorten your notes, or use the copy button.`; return; }
-      const state = await comments.canSendToClaude();
-      if (state !== "available") { statusEl.textContent = `${UNAVAILABLE[state] || "Can't send: " + state + "."} Use the copy button.`; return; }
-      const anchor = await comments.anchorFor(document.getElementById("copyback"));
-      await comments.sendToClaude({ anchor, text });
-      statusEl.textContent = "Claude's reply will appear in the comment on this section.";
-      showSent(true);
-    }
-  } catch (e) {
-    if (e && e.code === "forbidden") sendBtn.hidden = true;
-    statusEl.textContent = `${(e && COMMENT_ERRORS[e.code]) || "Couldn't send (" + ((e && (e.code || e.message)) || e) + ")."} Use the copy button.`;
-  } finally {
-    sending = false;
-    if (!sent) showSent(false);
-    refresh();
-  }
-});
-refresh();
-})();
-</script>
+</section></div>
 </body>
 </html>
