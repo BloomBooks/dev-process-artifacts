@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preflight BL-17213</title>
+<style>
+:root{--bg:#faf8f4;--card:#fff;--line:#e4dfd6;--ink:#2a2723;--muted:#6b645a;--accent:#2f6b5a;--ok:#2f6b3a}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif;padding:24px 16px}
+h1,h2,h3{font-family:Georgia,"Times New Roman",serif;font-weight:600}
+h1{font-size:1.5rem;margin-bottom:6px}
+h2{font-size:1.15rem;margin-bottom:10px}
+h3{font-size:.95rem;margin:12px 0 4px;color:var(--accent)}
+a{color:var(--accent)}
+p,li{margin-bottom:6px}
+ul{padding-left:20px}
+.wrap{max-width:1180px;margin:0 auto}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.chip{display:inline-block;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:3px 12px;font-size:.85rem}
+.chip.ok{border-color:#b8d4bd;background:#eef6ef;color:var(--ok)}
+.grid{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:20px;margin-top:16px}
+.grid>*{min-width:0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:16px 18px;margin-bottom:16px}
+table{width:100%;border-collapse:collapse;font-size:.9rem}
+td,th{border-top:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+th{color:var(--muted);font-weight:600}
+.numeral{font-family:ui-monospace,Consolas,monospace;font-variant-numeric:tabular-nums}
+.muted{color:var(--muted)}
+@media (max-width:800px){.grid{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Preflight: BL-17213 Motion preview save error</h1>
+<p class="muted">Preflight finished cleanly: every gate and reviewer is clean, and nothing is waiting on a person's decision.</p>
+<div class="chips">
+<!-- pr-state:begin --><span class="chip" data-pr-state="draft">Draft PR</span><!-- pr-state:end -->
+<span class="chip ok">Mergeable</span>
+<span class="chip ok">Bots quiet</span>
+<span class="chip ok">0 decisions waiting</span>
+</div>
+<div class="chips">
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/8907" target="_blank" rel="noopener">PR #8907</a>
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/8907/files" target="_blank" rel="noopener">Files changed</a>
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/8907/commits" target="_blank" rel="noopener">Commits</a>
+<a class="chip" href="https://issues.bloomlibrary.org/youtrack/issue/BL-17213" target="_blank" rel="noopener">BL-17213</a>
+<a class="chip" href="https://devinreview.com/BloomBooks/BloomDesktop/pull/8907" target="_blank" rel="noopener">Devin review</a>
+</div>
+
+<div class="grid">
+<div>
+<div class="card">
+<h2>What this PR is about</h2>
+<h3>Problem</h3>
+<p>With the Motion tool open on a page with a picture, playing Preview made Bloom report "A JavaScript error occurred": <em>Bloom could not keep track of your changes to this page: prepareCloneOfPageForSave(): the clone has 1 bloom-canvases but the live page has 2.</em> The save that hit it was dropped, so Bloom kept the page as it last had it.</p>
+<h3>Cause</h3>
+<p>The preview shows a copy of the page's bloom-canvas, class and all, in a black box at the top of the page's body, outside the <code>.bloom-page</code>. Bloom keeps saving the page while the preview plays. Each save cleans a clone of the <code>.bloom-page</code>, and <code>prepareCloneOfPageForSave</code> counted every bloom-canvas in the whole document, the preview's copy included, against those in that clone, so it threw. Canvas-element editing stays on under the Motion tool, so this step runs.</p>
+<h3>What the PR does</h3>
+<ul>
+<li><code>prepareCloneOfPageForSave</code> now takes the live <code>.bloom-page</code> that was cloned and pairs the bloom-canvases inside it with those in the clone (<a href="https://github.com/BloomBooks/BloomDesktop/blob/c3c5f826412718b07f3e07596292fe6a7fdea9a1/src/BloomBrowserUI/bookEdit/js/canvasElementManager/CanvasElementManager.ts#L2670" target="_blank" rel="noopener">CanvasElementManager.ts:2670</a>), so the preview's copy no longer counts.</li>
+<li>A comment that listed the Motion tool among the tools that suspend canvas-element editing is corrected.</li>
+<li>A unit test and an e2e test check the fix. The e2e test fails without the fix with the card's exact error.</li>
+</ul>
+</div>
+
+<div class="card">
+<h2>Quality gate</h2>
+<table>
+<tr><th>Check</th><th>Result</th></tr>
+<tr><td>Typecheck (front end, BloomE2E)</td><td>passed</td></tr>
+<tr><td>Lint (eslint, prettier)</td><td>passed</td></tr>
+<tr><td>TypeScript tests (vitest, related)</td><td>passed <span class="numeral">190 / 190</span> in 20 files</td></tr>
+<tr><td>E2E repo check (changed specs, nightly window size, headless)</td><td>passed: motion-preview-saves-page; spreadsheet-motion skipped under --dont-disturb (only its comment changed)</td></tr>
+<tr><td>C# tests</td><td>not run: no C# in the diff</td></tr>
+<tr><td>Merge with master</td><td>already up to date</td></tr>
+</table>
+</div>
+
+<div class="card">
+<h2>What changed this run</h2>
+<p>First run: committed the fix with its tests as <a href="https://github.com/BloomBooks/BloomDesktop/commit/c3c5f826412718b07f3e07596292fe6a7fdea9a1" target="_blank" rel="noopener">c3c5f82641</a> and opened the draft PR.</p>
+</div>
+
+<div class="card">
+<h2>Reviewer outcomes</h2>
+<table>
+<tr><th>Reviewer</th><th>Outcome</th></tr>
+<tr><td>Local review</td><td>Light sub-agent pass: no correctness problems; one stale comment fixed.</td></tr>
+<tr><td>Walkaround</td><td>/simplify ran: four simplifications to the new tests kept, no proposals.</td></tr>
+<tr><td>Devin</td><td>Complete: no bugs, no flags.</td></tr>
+<tr><td>Greptile</td><td>Complete: "no actionable issues were found".</td></tr>
+<tr><td>CI</td><td>Complete: pr-automation passed; no other checks run on this PR.</td></tr>
+<tr><td>Repo check</td><td>Passed (see the quality gate).</td></tr>
+</table>
+</div>
+
+<div class="card">
+<h2>Worth knowing</h2>
+<ul>
+<li>Two other lookups also search the whole document for bloom-canvases (<code>getAllBloomCanvasesOnPage</code>, and the Motion tool's <code>getBloomCanvasToAnimate</code>) and would see the preview's copy if they ran during a preview. No test or run shows a fault from either, so the PR leaves them alone.</li>
+</ul>
+</div>
+</div>
+
+<div>
+<div class="card">
+<h2>Decisions</h2>
+<p>None: nothing is waiting on a person.</p>
+</div>
+</div>
+</div>
+</div>
+</body>
+</html>
