@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preflight BL-17180</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#faf8f4;color:#2a2722;font:15px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif;padding:24px 16px}
+main{max-width:1100px;margin:0 auto}
+h1,h2,h3{font-family:Georgia,"Times New Roman",serif;font-weight:600}
+h1{font-size:24px;margin-bottom:6px}
+h2{font-size:18px;margin-bottom:10px}
+h3{font-size:15px;margin:12px 0 4px}
+p,li{margin-bottom:6px}
+ul{padding-left:20px}
+a{color:#1d6f7a}
+.card{background:#fff;border:1px solid #e4dfd5;border-radius:8px;padding:16px 18px;margin-bottom:16px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.chip{display:inline-block;border:1px solid #d8d1c3;border-radius:999px;padding:2px 10px;font-size:13px;background:#fff}
+.chip.ok{border-color:#9cc8a4;background:#eef7f0}
+.grid{display:grid;grid-template-columns:2fr 1fr;gap:16px;margin-top:16px}
+.grid>*{min-width:0}
+table{width:100%;border-collapse:collapse;font-size:14px}
+td,th{border-bottom:1px solid #eee8dd;padding:6px 4px;text-align:left;vertical-align:top}
+.numeral{font-variant-numeric:tabular-nums;font-family:ui-monospace,Consolas,monospace;font-size:13px}
+code{font-family:ui-monospace,Consolas,monospace;font-size:13px}
+@media (max-width:800px){.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<main>
+<h1>Preflight: BL-17180 Motion tool keeps its rectangles</h1>
+<p>Run complete; nothing waits on a person's decision. The PR is ready for a person's code review.</p>
+<div class="chips">
+<!-- pr-state:begin --><span class="chip" data-pr-state="ready"><a href="https://github.com/BloomBooks/BloomDesktop/pull/8909" target="_blank" rel="noopener">Ready for review</a></span><!-- pr-state:end -->
+<span class="chip ok">Mergeable</span>
+<span class="chip ok">Bots quiet</span>
+<span class="chip ok">0 decisions waiting</span>
+</div>
+<div class="chips">
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/8909" target="_blank" rel="noopener">PR #8909</a>
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/8909/files" target="_blank" rel="noopener">Files changed</a>
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/8909/commits" target="_blank" rel="noopener">Commits</a>
+<a class="chip" href="https://issues.bloomlibrary.org/youtrack/issue/BL-17180" target="_blank" rel="noopener">BL-17180</a>
+<a class="chip" href="https://devinreview.com/BloomBooks/BloomDesktop/pull/8909" target="_blank" rel="noopener">Devin review</a>
+</div>
+
+<div class="grid">
+<div>
+<section class="card">
+<h2>What this PR is about</h2>
+<h3>Problem</h3>
+<p>When the Motion tool opens on a page, a drag or resize of rectangle 1 or 2 started in the first ~600 ms is dropped: the rectangle is replaced under the mouse. A Preview clicked in that time is stopped a moment later. People rarely act that fast, but the end-to-end tests of manual Test Cases 542 and 546–549 do, and have nothing they can wait for.</p>
+<h3>Cause</h3>
+<p>The toolbox calls every tool's <code>newPageReady()</code> a second time 600 ms after the first, and expects tools not to repeat work. The Motion tool rebuilt both rectangles each time, and first aborted any preview in progress.</p>
+<h3>What the PR does</h3>
+<ul>
+<li>The repeat call now does nothing when the page is already set up: a preview is playing, or both rectangles are still in the canvas and the canvas size and page zoom are what they were made for. A new page, a missing rectangle, a resized canvas or a changed zoom still rebuilds them.</li>
+<li>The first question about whether the subscription allows Motion is asked once, so two late answers cannot each make the rectangles.</li>
+<li>Changing the picture, resizing it and ticking Motion still rebuild the rectangles through their own paths.</li>
+</ul>
+</section>
+
+<section class="card">
+<h2>Quality gate</h2>
+<table>
+<tr><th>Check</th><th>Result</th></tr>
+<tr><td>Typecheck</td><td>passed</td></tr>
+<tr><td>Lint</td><td>passed <span class="numeral">0 errors</span> (warnings only, in code this PR did not write)</td></tr>
+<tr><td>TypeScript tests (vitest, related to the change)</td><td>passed <span class="numeral">6 / 6</span></td></tr>
+<tr><td>C# tests</td><td>not run — no C# in the diff</td></tr>
+<tr><td>End-to-end specs at the nightly's window size</td><td>did not apply — the diff changes no e2e spec</td></tr>
+<tr><td>Merge with master</td><td>clean, up to date</td></tr>
+</table>
+</section>
+
+<section class="card">
+<h2>What changed this run</h2>
+<p>Wrote the fix and its test, then fixed Greptile's four findings (a late subscription answer, a zoom change, a resize test, comments on test helpers). See the <a href="https://github.com/BloomBooks/BloomDesktop/pull/8909/commits" target="_blank" rel="noopener">commits</a>.</p>
+</section>
+
+<section class="card">
+<h2>Reviewer outcomes</h2>
+<table>
+<tr><td>Local review (light sub-agent pass)</td><td>Clean: no findings; one inaccurate comment corrected.</td></tr>
+<tr><td>Walkaround</td><td>Two passes with <code>/simplify</code>: shared the canvas size check, let go of the page on detach, one field for the subscription question, shared test helpers. No proposals.</td></tr>
+<tr><td>Devin</td><td>Complete on the final commit: no bugs, no flags.</td></tr>
+<tr><td>Greptile</td><td>Reviewed the first commit and raised four findings, all fixed and their threads resolved; has not reviewed the current code.</td></tr>
+<tr><td>CI</td><td>Complete: pr-automation passed.</td></tr>
+</table>
+</section>
+</div>
+<div>
+<section class="card">
+<h2>Decisions</h2>
+<p>None. Nothing in this PR waits on a person's decision.</p>
+</section>
+</div>
+</div>
+</main>
+</body>
+</html>
