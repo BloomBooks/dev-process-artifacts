@@ -66,11 +66,11 @@ td.pass{color:#2E6B2E}
 <body>
 <div class="layout" style="grid-template-columns:minmax(0,1fr);max-width:900px"><section class="report"><header class="rhead">
 <h1>Preflight: bloom-table PR #11</h1>
-<p class="sum">Tables stay inside their container, and dragging a line no longer jumps or pushes anything past the edge. This run made Fixed keep a track at the size it is drawn. Nothing waits on you; next is merge, release and the Bloom PR.</p>
+<p class="sum">Tables stay inside their container, and dragging a line no longer jumps or pushes anything past the edge. This run fixed drags on over-full tables, where every other line used to move instead of the grabbed one. Nothing waits on you; next is merge, release and the Bloom PR, and the merge needs you (the auto-mode classifier refuses <code>gh pr merge</code>).</p>
 <div class="chips">
 <!-- pr-state:begin --><span class="chip" data-pr-state="draft">Draft PR</span><!-- pr-state:end -->
 <span class="chip ok">Mergeable, up to date with master</span>
-<span class="chip ok">Devin complete for 41db95f</span>
+<span class="chip ok">Devin complete for 97ea1af</span>
 <span class="chip ok">No decisions waiting</span>
 </div>
 <div class="links">
@@ -98,7 +98,7 @@ td.pass{color:#2E6B2E}
 <li><b>Drags start where the line is drawn</b>, in CSS pixels, with the zoom taken out.</li>
 <li><b>A line takes space only from what lies after it</b>, and stops where the table is full. So nothing jumps and no other line moves except where a later Grow or Hug track gives way.</li>
 <li><b>The outline can be dragged inward only.</b> Dragging the last track to the edge, when all the others are fixed, makes it Grow, so it stays attached to the edge.</li>
-<li><b>Nested tables</b> share their host cell by the same rule, with no minimum for Grow and Hug tracks. A nested table's outer edge lies on its host cell's edge, so dragging it moves the outer table's line. Where a nested column divider ends on that edge, a press at the junction resizes the nested column.</li><li><b>Fixed keeps a column or row at the size it is drawn</b>, instead of a 10mm placeholder.</li><li><b>A column drag follows the pointer one for one</b>; it used to move twice as far inside nested tables.</li>
+<li><b>Nested tables</b> share their host cell by the same rule, with no minimum for Grow and Hug tracks. A nested table's outer edge lies on its host cell's edge, so dragging it moves the outer table's line. Where a nested column divider ends on that edge, a press at the junction resizes the nested column.</li><li><b>Dragging a line of an over-full table moves only that line.</b> The fixed tracks are stored at their drawn sizes as the drag starts; one undo puts them back.</li><li><b>Fixed keeps a column or row at the size it is drawn</b>, instead of a 10mm placeholder.</li><li><b>A column drag follows the pointer one for one</b>; it used to move twice as far inside nested tables.</li>
 </ul>
 </section>
 
@@ -108,8 +108,8 @@ td.pass{color:#2E6B2E}
 <tr><th>Check</th><th>Result</th></tr>
 <tr><td>Typecheck (<code>tsc --noEmit</code>)</td><td class="pass">pass</td></tr>
 <tr><td>Lint</td><td>N/A: no lint step in this project</td></tr>
-<tr><td>TypeScript unit tests (vitest)</td><td class="pass"><span class="numeral">645 passed</span>, the whole suite</td></tr>
-<tr><td>Playwright e2e, the 7 specs that drag edges or render nested tables</td><td><span class="numeral">23 passed · 2 failed · 1 skipped</span>. The 2 failures are screenshot comparisons that fail the same way on master.</td></tr>
+<tr><td>TypeScript unit tests (vitest)</td><td class="pass"><span class="numeral">649 passed</span>, the whole suite</td></tr>
+<tr><td>Playwright e2e, the 7 specs that drag edges or render nested tables</td><td><span class="numeral">25 passed · 2 failed · 1 skipped</span>. The 2 failures are screenshot comparisons that fail the same way on master.</td></tr>
 <tr><td>Other stacks</td><td>N/A: none in this repo</td></tr>
 <tr><td>Merge with master</td><td class="pass">up to date, no merge needed</td></tr>
 </table></div>
@@ -118,8 +118,8 @@ td.pass{color:#2E6B2E}
 <section class="card">
 <h2>What changed this run</h2>
 <ul>
-<li>Fixed (in the menus and the React panels) now stores the drawn size: columns in px, rows in mm rounded up so they never come out shorter than their text. The measuring code moved into <code>track-measure.ts</code>, shared with the drag; one <code>isFixedSize</code> decides what counts as fixed; the dead slider code is gone.</li>
-<li>Comments now say plainly where a nested table's lines coincide and where they cross.</li>
+<li>On an axis whose fixed tracks add up to more than the table (top table on page 9), a drag now first stores every fixed track at its drawn size, so the grabbed line moves and the others stay put, and the last column can be dragged back to the edge to fill. One undo restores the whole axis.</li>
+<li>A press that never becomes a drag, or an outward pull the outline cannot follow, writes nothing (one found by the local review, one by Devin).</li>
 </ul>
 <p><a href="https://github.com/BloomBooks/bloom-table/pull/11/commits" target="_blank" rel="noopener">Commits</a></p>
 </section>
@@ -128,9 +128,9 @@ td.pass{color:#2E6B2E}
 <h2>Reviewer outcomes</h2>
 <div class="tw"><table>
 <tr><th>Reviewer</th><th>Outcome</th></tr>
-<tr><td>Local review (light sub-agent pass)</td><td>Clean; it pointed out that rows stored in mm could round a fraction of a pixel short of their text, now rounded up.</td></tr>
-<tr><td>Walkaround (<code>/simplify</code>: reuse, simplification, efficiency, altitude)</td><td>One <code>isFixedSize</code> for the Fixed button and the three size controls; the commented-out sliders removed. Altitude agreed the change sits at the right depth.</td></tr>
-<tr><td><a href="https://devinreview.com/BloomBooks/bloom-table/pull/11" target="_blank" rel="noopener">Devin</a></td><td>Complete for <code>41db95f</code>. One new finding, <a href="https://github.com/BloomBooks/bloom-table/pull/11#discussion_r4777250740" target="_blank" rel="noopener">a merged cell across Hug and Grow columns</a>, which you decided to leave while tables are experimental. Everything else is resolved or decided.</td></tr>
+<tr><td>Local review (light sub-agent pass)</td><td>One finding: a press that moved under 3px left the drawn sizes behind with no undo entry. Fixed, with a test.</td></tr>
+<tr><td>Walkaround (<code>/simplify</code>: reuse, simplification, efficiency, altitude)</td><td>Removed a helper that duplicated <code>trackSizes</code> and a redundant drag-state field; added <code>sizesAttribute</code> / <code>restoreSizes</code> helpers and shared test setup. Altitude agreed normalizing at the drag is the right depth.</td></tr>
+<tr><td><a href="https://devinreview.com/BloomBooks/bloom-table/pull/11" target="_blank" rel="noopener">Devin</a></td><td>Complete for <code>97ea1af</code> with nothing new. The previous commit's one finding, <a href="https://github.com/BloomBooks/bloom-table/pull/11#discussion_r4789604122" target="_blank" rel="noopener">blocked outline drags overwriting fixed sizes</a>, is fixed and resolved. Everything else is resolved or decided.</td></tr>
 <tr><td>Other review bots</td><td>None on this repo.</td></tr>
 <tr><td>CI</td><td>None: this repo has no PR workflow, only Release.</td></tr>
 </table></div>
@@ -139,7 +139,7 @@ td.pass{color:#2E6B2E}
 <section class="card">
 <h2>Worth knowing</h2>
 <ul>
-<li>None of this round's drag changes has been tried by hand in Bloom yet. The linked build in your BL-17166 worktree is current: change pages or reload the Edit tab to get it.</li>
+<li>The over-full drag fix has not been tried by hand in Bloom yet. Bloom has been restarted on the new build (Vite port 55571), so page 9's top table is ready to try.</li>
 <li>Saved books carry the inline grid templates, so once Bloom takes a release with this, published books lay tables out with the new templates.</li>
 <li>There is no BloomDesktop PR yet: Bloom has no changes until it points at a new <code>dist-v*</code> tag.</li>
 </ul>
