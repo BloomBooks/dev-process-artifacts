@@ -70,10 +70,10 @@ td.ok{color:#2E6B3A}
 <body>
 <main><div class="layout"><div class="report"><header class="rhead">
 <h1>Preflight: handle missing and failing translation files; one Sentry issue per endpoint</h1>
-<p class="sum">BloomBooks/BloomLibrary2 · branch <code>missing-translation-files</code> · HEAD <a target="_blank" rel="noopener" href="https://github.com/BloomBooks/BloomLibrary2/commit/37c7b766485ecb0a437dc5911c6c9274f833e445"><code>37c7b766</code></a> · 2026-12-03</p>
+<p class="sum">BloomBooks/BloomLibrary2 · branch <code>missing-translation-files</code> · HEAD <a target="_blank" rel="noopener" href="https://github.com/BloomBooks/BloomLibrary2/commit/486363d9a6f4251ed70d2b1484a0d3a288be16b1"><code>486363d9</code></a> · 2026-12-03</p>
 <div class="chips">
 <!-- pr-state:begin --><span class="chip" data-pr-state="draft">Draft PR</span><!-- pr-state:end -->
-<span class="chip ok">Mergeable</span><span class="chip ok">Bots quiet</span><span class="chip warn">1 item for you</span><span class="chip">Board: needs response</span>
+<span class="chip ok">Mergeable</span><span class="chip ok">Bots quiet</span><span class="chip ok">Nothing waiting on you</span><span class="chip">Board: ready for your review</span>
 </div>
 <div class="chips links">
 <a class="chip" target="_blank" rel="noopener" href="https://github.com/BloomBooks/BloomLibrary2/pull/633">PR #633</a>
@@ -92,7 +92,8 @@ td.ok{color:#2E6B3A}
 <h3>2. A missing translation file was read as if it were the file</h3>
 <p><b>Problem.</b> Crowdin exports nothing for a language with nothing approved in a file; the site then serves its home page, and the app parsed that HTML into one junk string per character. <b>Fix.</b> A body that isn't a JSON object counts as no translations.</p>
 <h3>3. One failed translation file switched the whole site to English</h3>
-<p><b>Problem.</b> A 5xx on any file but Bible Terms dropped every translation for that page load and was sent to Sentry twice. <b>Fix.</b> That file's strings stay in English and the rest still apply; only the interceptor reports. Files are no longer cached by name (which kept the old language's strings after a switch), and a failed request's stale response is ignored.</p>
+<p><b>Problem.</b> On master, a 5xx on any file but Bible Terms dropped every translation for that page load, and was sent to Sentry twice. Files were also cached by file name, so after a language change the previous language's strings stayed.</p>
+<p><b>Fix.</b> A failed file now leaves only its own strings in English; the other files still apply. Each failed file is reported once: to the console, and to Sentry unless it is a 404 or a server error (which the interceptor already reports). A file's response or error counts only when it answers the address just requested, so nothing left from the previous language is used, and translation files no longer come from useAxios's cache.</p>
 </section>
 
 <section class="card">
@@ -101,7 +102,7 @@ td.ok{color:#2E6B3A}
 <tr><th>Check</th><th>Result</th></tr>
 <tr><td>Typecheck (tsc)</td><td>No errors in changed files. <span class="numeral">22</span> errors in other files that this branch doesn't touch; they are on master too.</td></tr>
 <tr><td>Lint (eslint)</td><td class="ok">pass</td></tr>
-<tr><td>TypeScript tests (vitest, related)</td><td class="ok"><span class="numeral">132 passed</span> in 13 files</td></tr>
+<tr><td>TypeScript tests (vitest, related)</td><td class="ok"><span class="numeral">135 passed</span> in 13 files</td></tr>
 <tr><td>Other stacks</td><td>N/A — none in this repo</td></tr>
 <tr><td>End-to-end</td><td>N/A — none in this repo</td></tr>
 <tr><td>Merge with master</td><td class="ok">rebased onto current master (includes PR #634, the Sentry release); mergeable</td></tr>
@@ -111,17 +112,17 @@ td.ok{color:#2E6B3A}
 
 <section class="card">
 <h2>What changed this run</h2>
-<p>Following your answers: Sentry reports are now grouped by endpoint, which keeps translation-file 5xx reported but as one issue (folded into the fingerprint commit), and the branch was rebased onto master, which now carries the Sentry release. The empty-file deploy step was left out, as you chose. <a target="_blank" rel="noopener" href="https://github.com/BloomBooks/BloomLibrary2/pull/633/commits">Commits</a>: <a target="_blank" rel="noopener" href="https://github.com/BloomBooks/BloomLibrary2/commit/1209b5f0">1209b5f0</a>, <a target="_blank" rel="noopener" href="https://github.com/BloomBooks/BloomLibrary2/commit/c83d8893">c83d8893</a>, <a target="_blank" rel="noopener" href="https://github.com/BloomBooks/BloomLibrary2/commit/37c7b766">37c7b766</a>.</p>
+<p>Three Fable reviews (two from scratch) and this run's light review found bugs in the translation hook, all now fixed: a cached file could be thrown away or leave the page waiting for good after switching back to a language, non-5xx failures were no longer reported anywhere, and some tests could not fail. Simplified the hook and its tests. Checked a Chinese → French → Chinese switch on the local dev server. <a target="_blank" rel="noopener" href="https://github.com/BloomBooks/BloomLibrary2/pull/633/commits">Commits</a>: 63a9f8ea, 42d9af4b, 486363d9.</p>
 </section>
 
 <section class="card">
 <h2>Reviewer outcomes</h2>
 <div class="tw"><table>
 <tr><th>Reviewer</th><th>Outcome</th></tr>
-<tr><td>Local review (light sub-agent pass)</td><td class="ok">clean: checked every URL the app requests through axios against the new grouping.</td></tr>
-<tr><td>Walkaround + /simplify</td><td>3 changes kept (simpler <code>getEndpoint</code>, test URL passed to <code>makeError</code>, duplicate translations check dropped from the tests); 1 proposal, the question on the right.</td></tr>
-<tr><td>Devin</td><td>complete at HEAD: no bugs, no flags to investigate, 1 informational note (responses still cached by URL — expected). <a target="_blank" rel="noopener" href="https://github.com/BloomBooks/BloomLibrary2/pull/633#issuecomment-7386109776">log</a></td></tr>
-<tr><td>Greptile</td><td>complete at HEAD (re-review requested after the grouping change): pass, no comments.</td></tr>
+<tr><td>Local review (light sub-agent pass)</td><td>1 finding, fixed: a cached response has no address, so going back to a loaded language would have waited for good; translation files are now never taken from the cache.</td></tr>
+<tr><td>Walkaround + /simplify</td><td>7 changes kept (simpler loading check, one English check, shared <code>isServerError</code>, trimmed tests, a comment without a count that goes stale); no proposals.</td></tr>
+<tr><td>Devin</td><td>complete at HEAD: no bugs, nothing to investigate, 2 informational notes (one out of date). <a target="_blank" rel="noopener" href="https://github.com/BloomBooks/BloomLibrary2/pull/633#issuecomment-7392171915">log</a></td></tr>
+<tr><td>Greptile</td><td>complete at HEAD (re-review requested): pass, no comments.</td></tr>
 <tr><td>CI</td><td>none on PRs.</td></tr>
 </table></div>
 </section>
@@ -134,187 +135,4 @@ td.ok{color:#2E6B3A}
 <li>No YouTrack card, so no PR link and no test-ideas comment were posted.</li>
 </ul>
 </section>
-</div><div class="decisions"><h2 style="margin-bottom:12px">Decisions</h2>
-<div id="questions"></div>
-<div id="copyback">
-<div class="count" id="count"></div>
-<div class="bar">
-<div class="status" id="status"></div>
-<button class="secondary" id="copy" type="button" title="Copy answers" aria-label="Copy answers"></button>
-<button class="primary" id="send" type="button" disabled>Send to Claude</button>
-</div>
-<textarea id="out" readonly hidden></textarea>
-</div>
-</div></div></main>
-<script>
-(async () => {
-const FORM = JSON.parse(document.getElementById("decider-form").textContent);
-const Q = FORM.questions;
-let sending = false;
-let sent = false;   // the answers as they stand went to Claude; any change to them clears it
-const CHECK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
-const COPY = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg>';
-const host = document.getElementById("questions");
-const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-
-if (FORM.context && FORM.context.length) {
-  const block = document.createElement("section");
-  block.className = "ctx";
-  block.innerHTML = FORM.context.map(p => `<p>${p}</p>`).join("");
-  host.appendChild(block);
-}
-
-// Context paragraphs are HTML that the agent wrote; labels and the rest are plain text.
-Q.forEach((q, qi) => {
-  const card = document.createElement("section");
-  card.className = "q";
-  const name = "q" + qi;
-  let h = `<h2>${esc(q.title)}</h2>` + (q.context || []).map(p => `<p>${p}</p>`).join("");
-  if (q.leaveAsIsRecommended) h += `<p>${q.leaveAsIsRecommended}</p>`;
-  (q.options || []).forEach((o, i) => {
-    h += `<label class="opt${o.recommended ? " rec" : ""}"><input type="radio" name="${name}" value="${i}" data-q="${qi}">` +
-      `<span>${esc(o.label)}${o.recommended ? '<span class="tag">Recommended</span>' : ""}` +
-      `${o.why ? " " + esc(o.why) : ""}${o.effort ? ` <span class="eff">(${esc(o.effort)})</span>` : ""}</span></label>`;
-  });
-  h += `<div class="row"><label class="opt${q.leaveAsIsRecommended ? " rec" : ""}"><input type="radio" name="${name}" value="leave" data-q="${qi}">` +
-    `<span>Leave as is${q.leaveAsIsRecommended ? '<span class="tag">Recommended</span>' : ""}</span></label>` +
-    `<label class="opt"><input type="radio" name="${name}" value="other" data-q="${qi}"><span>Other:</span></label>`;
-  if (q.codeComment) h += `<label class="comment"><input type="checkbox" data-q="${qi}" data-kind="comment"> Leave comment</label>`;
-  h += `</div><textarea class="notes" data-q="${qi}" data-kind="notes" placeholder="Notes"></textarea>`;
-  card.innerHTML = h;
-  host.appendChild(card);
-});
-
-const chosen = qi => { const r = document.querySelector(`input[name="q${qi}"]:checked`); return r ? r.value : null; };
-const notes = qi => document.querySelector(`textarea[data-q="${qi}"]`).value.trim();
-const answered = qi => { const c = chosen(qi); return c !== null && !(c === "other" && !notes(qi)); };
-
-function serialize() {
-  const lines = ["Decisions from a decider form", `About: ${FORM.about}`, `Date: ${FORM.date}`];
-  if (FORM.url) lines.push(`Form: ${FORM.url}`);
-  lines.push("");
-  Q.forEach((q, qi) => {
-    lines.push(q.title);
-    const c = chosen(qi), n = notes(qi);
-    if (!answered(qi)) {
-      lines.push(`No decision yet — ask again later about: ${q.title}`);
-      if (n) lines.push(`Notes: ${n}`);
-    } else if (c === "other") {
-      lines.push(`Other: ${n}`);
-    } else {
-      lines.push(c === "leave" ? `Leave as is — take no action on: ${q.leaveAsIs}` : q.options[+c].instruction);
-      if (n) lines.push(`Notes: ${n}`);
-    }
-    const cb = document.querySelector(`input[data-kind="comment"][data-q="${qi}"]`);
-    if (cb && cb.checked) lines.push("Also record this decision as a code comment near the code it concerns.");
-    lines.push("");
-  });
-  return lines.join("\n").trim();
-}
-
-const statusEl = document.getElementById("status");
-const countEl = document.getElementById("count");
-const sendBtn = document.getElementById("send");
-function refresh() {
-  const left = Q.filter((_, qi) => !answered(qi)).length;
-  countEl.textContent = left ? `${left} unanswered` : "";
-  sendBtn.disabled = sending || (!sent && Q.every((_, qi) => chosen(qi) === null));
-  document.querySelectorAll("label.opt").forEach(l => l.classList.toggle("chosen", l.querySelector("input").checked));
-}
-// After a copy or a send, the buttons say so ("Copied", an outlined "Sent") until the answers
-// change, when they go back to copying and sending the new answers.
-const copyBtn = document.getElementById("copy");
-function showCopy(done) {
-  copyBtn.classList.toggle("done", done);
-  copyBtn.innerHTML = done ? CHECK + "Copied" : COPY;
-}
-function showSent(done) {
-  sent = done;
-  sendBtn.className = done ? "secondary done" : "primary";
-  sendBtn.innerHTML = done ? CHECK + "Sent" : "Send to Claude";
-}
-function answersChanged() {
-  showCopy(false);
-  if (sent) showSent(false);
-}
-showCopy(false);
-document.addEventListener("change", e => {
-  answersChanged();
-  const t = e.target;
-  if (t.type !== "radio") { refresh(); return; }
-  const ta = document.querySelector(`textarea[data-q="${t.dataset.q}"]`);
-  ta.placeholder = t.value === "other" ? "What should happen instead?" : "Notes";
-  if (t.value === "other") ta.focus();
-  refresh();
-});
-document.addEventListener("input", e => { if (e.target.id !== "out") answersChanged(); refresh(); });
-
-document.getElementById("copy").addEventListener("click", async () => {
-  try {
-    const out = document.getElementById("out");
-    out.value = serialize();
-    out.hidden = false;
-    out.select();
-    try { await navigator.clipboard.writeText(out.value); statusEl.textContent = ""; showCopy(true); return; } catch {}
-    out.select();
-    if (document.execCommand("copy")) { statusEl.textContent = ""; showCopy(true); return; }
-    statusEl.textContent = "Couldn't copy automatically — the text is selected below; press Ctrl+C (⌘C on Mac).";
-  } catch {
-    statusEl.textContent = "Couldn't copy automatically — select the text below and copy it.";
-  }
-});
-
-// Two ways back to the session: claude-decider.mjs's endpoint when it serves the page, or the
-// Artifact comments capability when the page is a published Artifact. Neither: Copy only.
-const endpoint = window.DECIDER_ENDPOINT;
-let comments = null;
-if (!endpoint) { try { comments = await window.claude?.use?.("comments"); } catch {} }
-if (!endpoint && !comments) sendBtn.hidden = true;
-const COMMENT_ERRORS = {
-  consent_required: "This page hasn't been allowed to comment yet.",
-  forbidden: "This page may not post comments.",
-  claude_unavailable: "Claude couldn't be reached, and nothing was posted.",
-};
-const UNAVAILABLE = {
-  writers_only: "Only an editor of this page can send to Claude.",
-  no_session: "No Claude session is watching this page.",
-  off: "Sending to Claude is turned off for this page.",
-};
-
-sendBtn.addEventListener("click", async () => {
-  if (sent) return;
-  const text = serialize();
-  sending = true;
-  sendBtn.disabled = true;
-  sendBtn.textContent = "Sending…";
-  statusEl.textContent = "Sending your answers to Claude…";
-  try {
-    if (endpoint) {
-      const r = await fetch(endpoint, { method: "POST", headers: { "content-type": "text/plain; charset=utf-8" }, body: text });
-      if (!r.ok) throw new Error(`HTTP ${r.status}`);
-      statusEl.textContent = "";
-      showSent(true);
-    } else {
-      const bytes = new TextEncoder().encode(text).length;
-      if (bytes > 4096) { statusEl.textContent = `The answers are ${bytes} bytes, over the 4096 a comment holds. Shorten your notes, or use the copy button.`; return; }
-      const state = await comments.canSendToClaude();
-      if (state !== "available") { statusEl.textContent = `${UNAVAILABLE[state] || "Can't send: " + state + "."} Use the copy button.`; return; }
-      const anchor = await comments.anchorFor(document.getElementById("copyback"));
-      await comments.sendToClaude({ anchor, text });
-      statusEl.textContent = "Claude's reply will appear in the comment on this section.";
-      showSent(true);
-    }
-  } catch (e) {
-    if (e && e.code === "forbidden") sendBtn.hidden = true;
-    statusEl.textContent = `${(e && COMMENT_ERRORS[e.code]) || "Couldn't send (" + ((e && (e.code || e.message)) || e) + ")."} Use the copy button.`;
-  } finally {
-    sending = false;
-    if (!sent) showSent(false);
-    refresh();
-  }
-});
-refresh();
-})();
-</script>
-</body>
-</html>
+</div><div class="decisions"><h2 style="margin-bottom:12px">Decisions</h2><p class="sum">No decisions are waiting on you.</p></div></div></main></body></html>
