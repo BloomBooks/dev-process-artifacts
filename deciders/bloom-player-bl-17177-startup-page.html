@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preflight: bloom-player BL-17177</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  body { margin: 0; background: #faf8f3; color: #2b2a27; font: 15px/1.55 -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  h1, h2, h3 { font-family: Georgia, "Times New Roman", serif; font-weight: 600; margin: 0 0 .5em; }
+  h1 { font-size: 1.5rem; } h2 { font-size: 1.15rem; } h3 { font-size: 1rem; margin-top: 1em; }
+  a { color: #1d5fa8; }
+  .wrap { max-width: 1200px; margin: 0 auto; padding: 24px 16px 48px; }
+  header { margin-bottom: 20px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+  .chip { display: inline-block; border: 1px solid #d8d3c7; background: #fff; border-radius: 999px; padding: 2px 12px; font-size: .85rem; }
+  .chip.ok { border-color: #9cc8a4; background: #eef7ef; }
+  .chip a { text-decoration: none; }
+  .grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+  .grid > * { min-width: 0; }
+  @media (max-width: 860px) { .grid { grid-template-columns: minmax(0, 1fr); } }
+  .card { background: #fff; border: 1px solid #e3ded2; border-radius: 8px; padding: 16px 18px; margin-bottom: 16px; }
+  table { border-collapse: collapse; width: 100%; }
+  th, td { text-align: left; vertical-align: top; padding: 6px 8px; border-top: 1px solid #eee9de; }
+  th { font-weight: 600; width: 30%; }
+  .numeral { font-family: Consolas, Menlo, monospace; font-variant-numeric: tabular-nums; }
+  ul { padding-left: 1.2em; margin: .3em 0; }
+  code { font-family: Consolas, Menlo, monospace; font-size: .9em; background: #f3f0e8; padding: 0 3px; border-radius: 3px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>Preflight: start the page a reader turned to during the startup window (BL-17177)</h1>
+  <p>Branch <code>BL-17177-startup-page</code> at <a href="https://github.com/BloomBooks/bloom-player/commit/862c9ab7c9fb73ca8280dee36e400e77a60dd711" target="_blank" rel="noopener"><code>862c9ab</code></a>. Every gate and reviewer is clean, and nothing is waiting on you.</p>
+  <div class="chips">
+    <!-- pr-state:begin --><span class="chip" data-pr-state="draft"><a href="https://github.com/BloomBooks/bloom-player/pull/456" target="_blank" rel="noopener">Draft PR</a></span><!-- pr-state:end -->
+    <span class="chip ok">Mergeable</span>
+    <span class="chip ok">Reviewers clean</span>
+    <span class="chip ok">0 decisions waiting</span>
+  </div>
+  <div class="chips">
+    <span class="chip"><a href="https://github.com/BloomBooks/bloom-player/pull/456" target="_blank" rel="noopener">PR #456</a></span>
+    <span class="chip"><a href="https://github.com/BloomBooks/bloom-player/pull/456/files" target="_blank" rel="noopener">Files changed</a></span>
+    <span class="chip"><a href="https://github.com/BloomBooks/bloom-player/pull/456/commits" target="_blank" rel="noopener">Commits</a></span>
+    <span class="chip"><a href="https://issues.bloomlibrary.org/youtrack/issue/BL-17177" target="_blank" rel="noopener">BL-17177</a></span>
+    <span class="chip"><a href="https://devinreview.com/BloomBooks/bloom-player/pull/456" target="_blank" rel="noopener">Devin review</a></span>
+  </div>
+</header>
+
+<div class="grid">
+<main>
+  <section class="card">
+    <h2>What this PR is about</h2>
+    <h3>Problem</h3>
+    <p>A reader who turns the page within about half a second of a book opening lands on a page whose activity never starts. On a Comprehension Quiz page, the answers ignore every click until the reader leaves the page and comes back. People rarely turn that fast. However, an automated test does: BloomDesktop's e2e tests hit it in the BloomPUB preview.</p>
+    <h3>Cause</h3>
+    <p>For 500 ms after a book loads, while <code>startingUpSwiper</code> is true, swiper's <code>slideChange</code> handler does not call <code>showingPage</code>. When the window ends, a timer in <code>finishUp</code> calls <code>setIndex</code> and <code>showingPage</code>. On master, it calls them for the start page, not for the page that swiper is showing by then, so the quiz the reader turned to never attaches its click listeners.</p>
+    <h3>What the PR does</h3>
+    <ul>
+      <li>On master, the end-of-startup timer starts the start page (page 0 when none is named). With this PR, when the host names no start page, the timer will start the page that swiper is showing (<a href="https://github.com/BloomBooks/bloom-player/blob/862c9ab7c9fb73ca8280dee36e400e77a60dd711/src/bloom-player-core.tsx#L1144" target="_blank" rel="noopener">bloom-player-core.tsx:1144</a>).</li>
+      <li>When the host names a start page, nothing changes: the timer starts that page, as on master. Every render during the window slides swiper back to it, including the timer's own <code>setState</code>, whose slide lands only after the timer has read swiper's position.</li>
+      <li>New in the e2e helpers: <code>PlayerPage.openBook</code> opens a book without waiting out the startup window (<a href="https://github.com/BloomBooks/bloom-player/blob/862c9ab7c9fb73ca8280dee36e400e77a60dd711/e2e/playerPage.ts#L26" target="_blank" rel="noopener">playerPage.ts:26</a>), and <code>gotoBook</code> now calls it.</li>
+    </ul>
+  </section>
+
+  <section class="card">
+    <h2>Quality gate</h2>
+    <table>
+      <tr><th>Typecheck (<code>tsc</code>)</th><td>Pass</td></tr>
+      <tr><th>Lint (<code>lint:browser-support</code> on the built bundle)</th><td>Pass. ESLint has no configuration for the source files.</td></tr>
+      <tr><th>TypeScript unit tests (vitest, related to the change)</th><td><span class="numeral">29 passed</span></td></tr>
+      <tr><th>Playwright e2e</th><td><a href="https://github.com/BloomBooks/bloom-player/blob/862c9ab7c9fb73ca8280dee36e400e77a60dd711/e2e/activities.spec.ts#L46" target="_blank" rel="noopener"><code>activities.spec.ts</code></a> and <code>multibook.spec.ts</code> at HEAD: <span class="numeral">7 passed</span>. Before the last formatting-only edits, the whole e2e suite also passed twice: <span class="numeral">58 passed</span>.</td></tr>
+      <tr><th>Repo check: oldest supported Chrome</th><td>Pass. "All books ran in Chrome 54."</td></tr>
+      <tr><th>C# and other stacks</th><td>N/A: none in this repo.</td></tr>
+      <tr><th>Merge with master</th><td>Already up to date. Mergeable.</td></tr>
+    </table>
+  </section>
+
+  <section class="card">
+    <h2>What changed this run</h2>
+    <p>This run committed the fix and its tests as <a href="https://github.com/BloomBooks/bloom-player/commit/862c9ab7c9fb73ca8280dee36e400e77a60dd711" target="_blank" rel="noopener"><code>862c9ab</code></a>, after the local review and the walkaround reshaped it. It also opened the draft PR and linked it on the card. See the <a href="https://github.com/BloomBooks/bloom-player/pull/456/commits" target="_blank" rel="noopener">commit list</a>.</p>
+  </section>
+
+  <section class="card">
+    <h2>Reviewer outcomes</h2>
+    <table>
+      <tr><th>Local review (light sub-agent pass)</th><td>It raised 1 finding, and it was fixed: with a named start page, reading swiper's position first could start a different page than the one shown. The timer now keeps the start page in that case.</td></tr>
+      <tr><th>Walkaround (with <code>/simplify</code>)</th><td>It made 4 changes and left no proposals: it shortened the comments, split <code>openBook</code> out of <code>gotoBook</code>, named the test book and the answer locator once, and added the start-page test.</td></tr>
+      <tr><th><a href="https://devinreview.com/BloomBooks/bloom-player/pull/456" target="_blank" rel="noopener">Devin</a></th><td>Complete. No bugs and no Investigate flags; it made 1 informational note.</td></tr>
+      <tr><th>Other review bots</th><td>None on this repo.</td></tr>
+      <tr><th>CI</th><td>None: bloom-player's workflows run only on pushes to <code>release</code> and <code>master</code>.</td></tr>
+    </table>
+  </section>
+
+  <section class="card">
+    <h2>Worth knowing</h2>
+    <ul>
+      <li>The fix relies on React 17 rendering a <code>setState</code> synchronously inside a timeout. The second new e2e test will fail if a React upgrade changes that.</li>
+      <li>A real phone (a touch swipe in Bloom Reader's WebView) has not been tried. It is the one item in the test ideas on the card.</li>
+    </ul>
+  </section>
+</main>
+
+<aside>
+  <section class="card">
+    <h2>Decisions</h2>
+    <p>Nothing is waiting on you. Your own review of <a href="https://github.com/BloomBooks/bloom-player/pull/456" target="_blank" rel="noopener">PR #456</a> is the next step.</p>
+  </section>
+</aside>
+</div>
+</div>
+</body>
+</html>
