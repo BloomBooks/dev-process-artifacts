@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preflight BL-17141</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#faf8f4;color:#222;font:15px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif;padding:24px 16px}
+main{max-width:1100px;margin:0 auto;display:grid;grid-template-columns:2fr 1fr;gap:20px}
+main>*{min-width:0}
+@media (max-width:800px){main{grid-template-columns:1fr}}
+header{max-width:1100px;margin:0 auto 16px}
+h1,h2{font-family:Georgia,serif;font-weight:600}
+h1{font-size:24px;margin-bottom:6px}
+h2{font-size:17px;margin:0 0 8px}
+.card{background:#fff;border:1px solid #e3ddd2;border-radius:8px;padding:16px;margin-bottom:16px}
+a{color:#7a4b12}
+.links a{margin-right:14px}
+.chip{display:inline-block;border:1px solid #c9bfae;border-radius:12px;padding:1px 10px;font-size:13px;margin-right:6px}
+p{margin-bottom:8px}
+ul{margin:0 0 8px 20px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+td,th{border-bottom:1px solid #eee;padding:5px 6px;text-align:left;vertical-align:top}
+code{font-size:13px;background:#f3efe7;padding:0 3px;border-radius:3px;overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<header>
+<h1>Preflight: BL-17141 table test clicks the shown part of a new language box</h1>
+<p class="links"><a href="https://github.com/BloomBooks/BloomDesktop/pull/8974">PR #8974</a><a href="https://issues.bloomlibrary.org/youtrack/issue/BL-17141">BL-17141</a><a href="https://app.devin.ai/review/BloomBooks/BloomDesktop/pull/8974">Devin review</a></p>
+<p><span class="chip">Branch BL-17141-table-click</span><span class="chip">Head 35547fee2e</span><span class="chip">Test-only</span><span class="chip">Clean, no decisions</span></p>
+</header>
+<main>
+<div>
+<section class="card">
+<h2>Problem</h2>
+<p>On master, <code>tables-cell-languages-after-new-row.spec.ts</code> is marked <code>test.fail()</code> for BL-17141. The test adds a row to a table, ticks L2 in a cell's menu, and then clicks the middle of the cell's new French box. On a developer machine that click never gives the box the focus. On the nightly runner it passed four nights running, which a <code>test.fail()</code> test reports as a failure.</p>
+<h2>Cause</h2>
+<p>Since BL-17110, a text cell clips what does not fit at its content box. After the row is added, the cell is too short for both boxes, so only the top of the French box shows. The middle of that box lies in the cell's bottom padding, where nothing of the box shows, and within 5 px of the cell's bottom edge, where bloom-table starts a row resize.</p>
+<h2>Fix</h2>
+<ul>
+<li>On master, the test clicks the middle of the whole box. With this PR, it clicks the middle of the part of the box that shows, above the cell's content bottom and the 5 px row-resize band (new helper <code>clickShownPartOfCellText</code>, which takes the content bottom from <code>measureCellsTextFit</code>).</li>
+<li>On master, <code>test.fail()</code> marks the test as a known failure. With this PR, it is gone.</li>
+<li>On master, <code>clickCellText</code> holds its own press-and-wait-for-focus code. With this PR, <code>pressToPutCaretIn</code> holds it for both helpers; <code>clickCellText</code> still presses the middle of the whole box.</li>
+</ul>
+<p>Bloom itself is unchanged. Whether a newly ticked language box that is mostly hidden by the cell is acceptable is still an open question on the card.</p>
+</section>
+<section class="card">
+<h2>Gates and reviewers</h2>
+<table>
+<tr><th>Check</th><th>State</th></tr>
+<tr><td>Typecheck (src/BloomE2E)</td><td>passed</td></tr>
+<tr><td>Lint</td><td>not run: src/BloomE2E has no lint script; Prettier check passed</td></tr>
+<tr><td>Related tests</td><td>the spec passed 10 times in a row at the nightly viewport on c3c6ab9413 and 4 times on 35547fee2e; tables-core.spec.ts passed on 35547fee2e</td></tr>
+<tr><td>C# and Vitest</td><td>not run: no C# or front-end source in the diff</td></tr>
+<tr><td>Repo check: e2e specs at the nightly size</td><td>passed</td></tr>
+<tr><td>Local review (light)</td><td>1 finding (clip edge ignored the cell border), fixed</td></tr>
+<tr><td>Walkaround + /simplify</td><td>3 changes (shared press helper, reuse of measureCellsTextFit, one message string), 0 proposals</td></tr>
+<tr><td>Devin</td><td>complete on 35547fee2e: no bugs, no flags</td></tr>
+<tr><td>Greptile</td><td>complete: low impact, no threads</td></tr>
+<tr><td>CI</td><td>pr-automation passed; no-dependency-changes skipped</td></tr>
+<tr><td>Base merge</td><td>already up to date with master</td></tr>
+</table>
+</section>
+</div>
+<div>
+<section class="card">
+<h2>Decisions</h2>
+<p>None. The order lets the Greenhouse Worker merge a pull request that changes only tests once preflight is clean.</p>
+<p>QA test-ideas comment posted on the card (nothing for a tester to do).</p>
+</section>
+</div>
+</main>
+</body>
+</html>
