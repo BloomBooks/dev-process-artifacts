@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BL-17292 preflight report</title>
+<style>
+/* VOICE work
+   IDEA a pre-flight checklist sheet: a finding at the top, then a ruled table of gates
+   PICTURE none needed; the narrative card and the gate table carry it
+   COLOUR warm white ground, ink, one cobalt accent, green/amber chips
+   TYPE system serif headings + system sans body
+   LAYOUT two columns (report left, decisions right) on wide screens; one column below 900px */
+*{box-sizing:border-box;min-width:0}
+:root{--bg:#faf8f4;--card:#fff;--ink:#1b1a17;--muted:#5d5a52;--rule:#e3ded3;--accent:#1240e0;--ok:#1f7a3a;--okbg:#e6f4ea;--warn:#8a5a00;--warnbg:#fdf2dc}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+.wrap{max-width:1240px;margin:0 auto;padding:28px max(5vw,16px) 48px}
+h1,h2,h3{font-family:Georgia,"Times New Roman",serif;line-height:1.15;letter-spacing:-.01em;margin:0 0 .5em}
+h1{font-size:clamp(26px,3.4vw,38px)}
+h2{font-size:22px}
+h3{font-size:17px;margin-top:1.1em}
+p{margin:0 0 .8em}
+a{color:var(--accent)}
+.summary{color:var(--muted);margin-bottom:12px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.chip{display:inline-block;padding:3px 10px;border-radius:999px;border:1px solid var(--rule);background:var(--card);font-size:14px;text-decoration:none;color:var(--ink)}
+.chip.ok{background:var(--okbg);border-color:#bfe0c8;color:var(--ok)}
+.chip.warn{background:var(--warnbg);border-color:#f0d9a8;color:var(--warn)}
+a.chip{color:var(--accent)}
+.grid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:24px;margin-top:20px;align-items:start}
+.grid>*{min-width:0}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--card);border:1px solid var(--rule);border-radius:8px;padding:20px 22px;margin-bottom:20px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:8px 10px;border-top:1px solid var(--rule)}
+th{font-weight:600;color:var(--muted);border-top:none}
+.numeral{font-variant-numeric:tabular-nums;font-family:ui-monospace,Consolas,monospace;font-size:14px}
+.pass{color:var(--ok);font-weight:600}
+.na{color:var(--muted)}
+ul{margin:0 0 .8em;padding-left:1.2em}
+code{font-family:ui-monospace,Consolas,monospace;font-size:.9em;overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>BL-17292: the Edit tab no longer gathers the page forever while CKEditor holds a filling char</h1>
+<p class="summary">Preflight run on branch <code>BL-17292-gather-loop</code> at <a href="https://github.com/BloomBooks/BloomDesktop/commit/2306f96c35ced60d2aebcabae8fd5caa2197c4cc" target="_blank" rel="noopener"><span class="numeral">2306f96c35</span></a>. Every gate passed and every reviewer finished; nothing waits on you.</p>
+<div class="chips">
+<!-- pr-state:begin --><span class="chip" data-pr-state="draft"><a href="https://github.com/BloomBooks/BloomDesktop/pull/8963" target="_blank" rel="noopener">Draft PR</a></span><!-- pr-state:end -->
+<span class="chip ok">Mergeable</span>
+<span class="chip ok">Bots quiet</span>
+<span class="chip ok">0 decisions waiting</span>
+</div>
+<div class="chips">
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/8963" target="_blank" rel="noopener">PR #8963</a>
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/8963/files" target="_blank" rel="noopener">Files changed</a>
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/8963/commits" target="_blank" rel="noopener">Commits</a>
+<a class="chip" href="https://issues.bloomlibrary.org/youtrack/issue/BL-17292" target="_blank" rel="noopener">BL-17292</a>
+<a class="chip" href="https://devinreview.com/BloomBooks/BloomDesktop/pull/8963" target="_blank" rel="noopener">Devin review</a>
+</div>
+
+<div class="grid">
+<div>
+<section class="card">
+<h2>What this PR is about</h2>
+<h3>Problem</h3>
+<p>While a text box's CKEditor holds a "filling char" (a zero-width space that it puts in a text node to keep the caret's place), the page in the Edit tab gathers itself to send to Bloom about every 26 ms, without end, and never reports that it is idle. For a user this is only needless background work. The e2e tests, however, wait for that idle report before leaving a page, so they wait for an idle that never comes. This made "with the Leveled Reader open, Ctrl+Z after a picture change…" in <code>inline-images-decodable-reader.spec.ts</code> time out in about two runs of three at the nightly window size.</p>
+<h3>Cause</h3>
+<p>Each gather calls CKEditor's <code>getData()</code> on each live editor. While a filling char is held, <code>getData()</code> takes it out of its text node and puts it back. The page snapshot's MutationObserver took those two text changes for an edit and scheduled another gather 25 ms later, which changed the text node in the same way, so the loop never ended.</p>
+<h3>What the PR does</h3>
+<ul>
+<li>On master, the page snapshot's MutationObserver schedules a gather for every batch of changes to the page. With this PR, the observer will record each text node's old text and ignore a batch that only changes text and leaves every text node as it was before the batch. Any other batch still schedules a gather.</li>
+<li>A new test in <code>pageSnapshot.spec.ts</code> gathers the way <code>getData()</code> does. Without the fix it fails with 11 gathers where it expects 1.</li>
+</ul>
+</section>
+
+<section class="card">
+<h2>Quality gate</h2>
+<div class="scroll"><table>
+<tr><th>Check</th><th>Result</th></tr>
+<tr><td>Typecheck</td><td class="pass">passed</td></tr>
+<tr><td>Lint (eslint, prettier)</td><td class="pass">passed</td></tr>
+<tr><td>TypeScript tests (vitest, related to <code>pageSnapshot.ts</code>)</td><td><span class="pass">passed</span> <span class="numeral">73 files · 1261 tests</span></td></tr>
+<tr><td>C# tests</td><td class="na">not run: no C# in the diff</td></tr>
+<tr><td>E2E specs at the nightly window size (repo check)</td><td class="na">did not apply: the diff changes no e2e spec</td></tr>
+<tr><td>Merge with master</td><td class="pass">clean</td></tr>
+</table></div>
+</section>
+
+<section class="card">
+<h2>What changed this run</h2>
+<p>Committed the fix and its test, which were uncommitted in the worktree. The walkaround simplified the new test and the old-text check, and corrected the card number in two comments. Then this run merged master and opened the draft PR. <a href="https://github.com/BloomBooks/BloomDesktop/pull/8963/commits" target="_blank" rel="noopener">Commits</a>.</p>
+</section>
+
+<section class="card">
+<h2>Reviewer outcomes</h2>
+<div class="scroll"><table>
+<tr><th>Reviewer</th><th>Outcome</th></tr>
+<tr><td>Local review</td><td>Light sub-agent pass: clean, no findings.</td></tr>
+<tr><td>Walkaround</td><td>Three changes that keep behavior the same (the test's zero-width space written as <code>​</code>, a redundant variable dropped, a map looped over directly). No proposals.</td></tr>
+<tr><td><a href="https://devinreview.com/BloomBooks/BloomDesktop/pull/8963" target="_blank" rel="noopener">Devin</a></td><td>Complete: no bugs, no flags.</td></tr>
+<tr><td>Greptile</td><td>Complete: "no actionable issues were found".</td></tr>
+<tr><td>CI</td><td><code>pr-automation</code> passed. This PR runs no build or test checks; Reviewable is waiting for a human reviewer.</td></tr>
+</table></div>
+</section>
+
+<section class="card">
+<h2>Worth knowing</h2>
+<ul>
+<li>This worktree has no build, so nobody checked the fix in a running Bloom here. The e2e evidence (24 of 24 tests passed in 4 runs with the fix, against 2 failures in 3 runs on master) came from the BL-17178 worktree, with the fix applied there.</li>
+</ul>
+</section>
+</div>
+
+<div>
+<section class="card">
+<h2>Decisions</h2>
+<p>None. The PR stays a draft, ready for your own review.</p>
+</section>
+</div>
+</div>
+</div>
+</body>
+</html>
