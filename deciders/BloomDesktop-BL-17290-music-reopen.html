@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preflight BL-17290</title>
+<style>
+:root{--bg:#fafaf7;--fg:#1d1d1b;--muted:#5d5d58;--card:#ffffff;--line:#e3e2dc;--ok:#1f7a3f;--chip:#efeee8;--link:#1f5fa8}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#161615;--fg:#ecebe6;--muted:#a6a59e;--card:#1f1f1d;--line:#34332f;--ok:#5fc283;--chip:#2a2a27;--link:#7fb2ee}}
+:root[data-theme="dark"]{--bg:#161615;--fg:#ecebe6;--muted:#a6a59e;--card:#1f1f1d;--line:#34332f;--ok:#5fc283;--chip:#2a2a27;--link:#7fb2ee}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--fg);font:15px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif;padding:24px 16px}
+main{max-width:860px;margin:0 auto;display:grid;gap:16px}
+h1{font-size:20px;font-weight:600}
+h2{font-size:15px;font-weight:600;margin-bottom:8px}
+h3{font-size:13px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin:12px 0 4px}
+p,li{margin-bottom:6px}
+ul{padding-left:20px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px 18px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chip{background:var(--chip);border-radius:999px;padding:2px 10px;font-size:13px;color:var(--fg);text-decoration:none}
+a{color:var(--link)}
+a.chip{color:var(--link)}
+.ok{color:var(--ok);font-weight:600}
+table{width:100%;border-collapse:collapse;font-size:14px}
+td,th{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--muted);font-weight:600}
+code{font-size:13px}
+</style>
+</head>
+<body>
+<main>
+<header class="card">
+<h1>Preflight: BL-17290 Toolbox helpers read whether a tool is open from its header</h1>
+<p>A test-only fix for a nightly e2e failure. Every reviewer has finished, and nothing waits on a person.</p>
+<div class="chips">
+<!-- pr-state:begin --><span class="chip" data-pr-state="draft">Draft PR</span><!-- pr-state:end -->
+<span class="chip">Mergeable</span><span class="chip">Bots quiet</span><span class="chip">0 items waiting</span>
+</div>
+<div class="chips">
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/8944">PR #8944</a>
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/8944/files">Files changed</a>
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/8944/commits">Commits</a>
+<a class="chip" href="https://issues.bloomlibrary.org/youtrack/issue/BL-17290">BL-17290</a>
+<a class="chip" href="https://devinreview.com/BloomBooks/BloomDesktop/pull/8944">Devin</a>
+</div>
+</header>
+
+<section class="card">
+<h2>What this PR is about</h2>
+<h3>Problem</h3>
+<p><code>music-tool-switch-stops-preview.spec.ts</code> (Test Case 566) failed in its first nightly on 2026-12-03, and it failed 3 times out of 3 on a dev machine. After the test opened the Talking Book tool, it called <code>openMusicTool</code> to return to the Music tool. However, the Talking Book tool stayed expanded, so the test's sanity check failed before the test reached its check of BL-9943.</p>
+<h3>Cause</h3>
+<p>The fault is in the test helper, not in Bloom. On master, <code>expandTool</code> returns without clicking anything when the tool's controls are visible. The test called <code>openMusicTool</code> about 50 ms after it opened the Talking Book tool, while the toolbox was still animating the Music tool's panel shut. So the Music tool's controls still counted as visible, and nothing was clicked.</p>
+<h3>What the PR does</h3>
+<ul>
+<li>On master, <code>expandTool</code> decides that a tool is open from whether its controls are visible. With this PR, it will expand the tool through <code>expandToolByHeader</code>, which reads the tool's header, and then wait for the tool's controls to show.</li>
+<li>On master, <code>openCanvasTool</code> has the same shortcut. With this PR, it will return early only when the Canvas tool's header says that it is the expanded tool.</li>
+</ul>
+</section>
+
+<section class="card">
+<h2>Quality gate</h2>
+<table>
+<tr><th>Check</th><th>Result</th></tr>
+<tr><td>Typecheck (<code>src/BloomE2E</code>, tsc)</td><td class="ok">passed</td></tr>
+<tr><td>Formatting (repo prettier)</td><td class="ok">passed</td></tr>
+<tr><td>Merge with master</td><td class="ok">already up to date</td></tr>
+<tr><td>E2E: the failing spec</td><td class="ok">10 of 10 passed at the nightly's window size (3 of 3 failed with master's helper)</td></tr>
+<tr><td>E2E: specs that use the changed helpers</td><td class="ok">73 passed, 2 skipped (they upload to the sandbox Bloom Library, which needs a password this machine lacks)</td></tr>
+<tr><td>TypeScript unit tests (vitest)</td><td>not run: no front-end code in the diff</td></tr>
+<tr><td>C# tests</td><td>not run: no C# in the diff</td></tr>
+<tr><td>Repo check: e2e specs at the nightly's window size</td><td>did not apply: no spec file changed (the specs above ran at that size anyway)</td></tr>
+</table>
+</section>
+
+<section class="card">
+<h2>What changed this run</h2>
+<p>Fixed <code>expandTool</code>, then, on the walkaround's <code>/simplify</code>, routed it through <code>expandToolByHeader</code> and gave <code>openCanvasTool</code> the same fix. One commit: <a href="https://github.com/BloomBooks/BloomDesktop/pull/8944/commits">commits</a>.</p>
+</section>
+
+<section class="card">
+<h2>Reviewer outcomes</h2>
+<table>
+<tr><th>Reviewer</th><th>Outcome</th></tr>
+<tr><td>Local review (light sub-agent pass)</td><td>Complete: clean, no findings.</td></tr>
+<tr><td>Walkaround</td><td>Complete: 3 changes (reuse <code>expandToolByHeader</code>, its optional error hint, the same fix in <code>openCanvasTool</code>), 0 proposals.</td></tr>
+<tr><td>Devin</td><td>Complete: no bugs and no flags on the head commit.</td></tr>
+<tr><td>Greptile</td><td>Complete: no findings ("Low impact").</td></tr>
+<tr><td>CI</td><td>Complete: pr-automation passed; no-dependency-changes skipped.</td></tr>
+</table>
+</section>
+</main>
+</body>
+</html>
