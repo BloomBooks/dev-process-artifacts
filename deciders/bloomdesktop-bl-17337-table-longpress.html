@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preflight: BL-17337</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--ground:#faf7f2;--card:#fff;--line:#e4ddd2;--ink:#2b2622;--muted:#6f665d;--accent:#2f6f8f;--warn:#a5521b;--ok:#2e7d4f}
+body{background:var(--ground);color:var(--ink);font:15px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif;padding:24px 16px}
+h1,h2,h3{font-family:Georgia,"Times New Roman",serif;font-weight:600}
+h1{font-size:24px;margin-bottom:6px}
+h2{font-size:18px;margin-bottom:10px}
+h3{font-size:15px;margin:12px 0 4px}
+a{color:var(--accent)}
+p,li{margin-bottom:6px}
+ul{padding-left:20px}
+code{font-family:Consolas,monospace;font-size:13px;background:#f3eee6;padding:0 3px;border-radius:3px}
+.wrap{max-width:1200px;margin:0 auto}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.chip{display:inline-block;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:2px 10px;font-size:13px}
+.chip.warn{border-color:var(--warn);color:var(--warn)}
+.grid{display:grid;grid-template-columns:3fr 2fr;gap:18px;margin-top:14px}
+.grid>*{min-width:0}
+@media (max-width:860px){.grid{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:16px;margin-bottom:16px}
+table{border-collapse:collapse;width:100%}
+td,th{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+.numeral{font-family:Consolas,monospace;font-variant-numeric:tabular-nums}
+.opt{display:block;border:1px solid var(--line);border-radius:6px;padding:8px;margin:6px 0}
+.opt small{color:var(--muted);display:block}
+textarea{width:100%;min-height:60px;margin-top:6px;font:inherit;padding:6px;border:1px solid var(--line);border-radius:6px}
+button{font:inherit;padding:6px 14px;border:1px solid var(--accent);background:var(--accent);color:#fff;border-radius:6px;cursor:pointer}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Preflight: long-press in a duplicated table row (BL-17337)</h1>
+<p>A fix to the product, ready for a person's review apart from two questions about Devin's findings, which wait on a decision.</p>
+<div class="chips">
+<!-- pr-state:begin --><span class="chip" data-pr-state="draft">Draft PR</span><!-- pr-state:end -->
+<span class="chip">Mergeable</span>
+<span class="chip">CI and Greptile clean</span>
+<span class="chip warn">2 decisions waiting</span>
+</div>
+<div class="chips">
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9011" target="_blank" rel="noopener">PR #9011</a>
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9011/files" target="_blank" rel="noopener">Files changed</a>
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9011/commits" target="_blank" rel="noopener">Commits</a>
+<a class="chip" href="https://issues.bloomlibrary.org/youtrack/issue/BL-17337" target="_blank" rel="noopener">BL-17337</a>
+<a class="chip" href="https://devinreview.com/BloomBooks/BloomDesktop/pull/9011" target="_blank" rel="noopener">Devin review</a>
+</div>
+
+<div class="grid">
+<div>
+<section class="card">
+<h2>What this PR is about</h2>
+<h3>Problem</h3>
+<p>In one cell of a table, holding a letter down offered no special characters (long-press), while it worked in every other cell of the same table.</p>
+<h3>Cause</h3>
+<p>The cell is in a row made with the table's <b>Duplicate Row</b>: the reporter's book shows the row's French cells repeating the row above word for word, and the failing box holds its text with no paragraph, which happens only in a box without CKEditor. The table library makes a duplicated row or column by cloning cells, and an undo puts back the table's saved markup, so the new text boxes carry <code>contenteditable="true"</code> from the boxes they came from. On master, Bloom picks the boxes a table operation must set up with <code>.bloom-editable:not([contenteditable])</code>, so it skips them: no CKEditor, no long-press, no key or paste handlers.</p>
+<h3>What the PR does</h3>
+<ul>
+<li>On master, whether a table's text box still needs setting up is read from its <code>contenteditable</code> attribute. With this PR, Bloom will remember the boxes it has set up as elements, in a <code>WeakSet</code> (<code>boxesSetUp.ts</code>), which a clone or a box rebuilt from markup is not part of.</li>
+<li><code>SetupElements</code> and <code>setUpBoxesBuiltAfterLoad</code> will note each box they set up, and the table's wiring pass will set up every box in the table that is not noted, so duplicated rows and columns, and the boxes an undo rebuilds, will get CKEditor, long-press and the handlers.</li>
+</ul>
+</section>
+
+<section class="card">
+<h2>Quality gate</h2>
+<table>
+<tr><th>Check</th><th>Result</th></tr>
+<tr><td>Typecheck</td><td>passed</td></tr>
+<tr><td>Lint</td><td>passed (warnings only, as in neighbouring files)</td></tr>
+<tr><td>TypeScript tests (vitest, related to the change)</td><td><span class="numeral">58 files · 980 passed</span></td></tr>
+<tr><td>C# tests</td><td>not run — no C# in the diff</td></tr>
+<tr><td>End-to-end tests</td><td>not run — no spec in the diff, so the repo's Preflight check does not apply</td></tr>
+<tr><td>Merge with master</td><td>already up to date</td></tr>
+</table>
+</section>
+
+<section class="card">
+<h2>What changed this run</h2>
+<p>First run: wrote the fix and its test, took it through the light review, the walkaround and <code>/simplify</code>, and opened the draft PR. <a href="https://github.com/BloomBooks/BloomDesktop/pull/9011/commits" target="_blank" rel="noopener">Commits</a>.</p>
+</section>
+
+<section class="card">
+<h2>Reviewer outcomes</h2>
+<table>
+<tr><td>Local review (light sub-agent pass)</td><td>clean — no findings</td></tr>
+<tr><td>Walkaround and <code>/simplify</code></td><td>5 small changes (one query instead of two, a shorter explanation kept in one place, a shared check in the test), no proposals</td></tr>
+<tr><td>Devin</td><td>complete: 2 bugs, both left open for a decision (<a href="https://github.com/BloomBooks/BloomDesktop/pull/9011#discussion_r4806825502" target="_blank" rel="noopener">color palette</a>, <a href="https://github.com/BloomBooks/BloomDesktop/pull/9011#discussion_r4806825690" target="_blank" rel="noopener">editors kept after undo</a>); 1 informational flag, which confirms the page-load order</td></tr>
+<tr><td>Greptile</td><td>complete — no actionable defects</td></tr>
+<tr><td>CI</td><td>complete — passed</td></tr>
+<tr><td>E2E specs at the nightly's window size (repo check)</td><td>did not apply — the diff changes no spec</td></tr>
+</table>
+</section>
+
+<section class="card">
+<h2>Worth knowing</h2>
+<ul>
+<li>No agent tried the fix in a running Bloom; the unit test drives the real table library and Bloom's real wiring pass, with CKEditor and the long-press plugin stubbed.</li>
+</ul>
+</section>
+</div>
+
+<div>
+<section class="card">
+<h2>A copied text box that has an id shares its editor's name</h2>
+<p>When the Talking Book tool records a box in "by text box" mode, it gives the box an id. Duplicate Row copies that id, and CKEditor names an editor, and its floating toolbar, after the box's id. With this PR the copy gets an editor of the same name as the original's, so its text color palette opens inside the original's hidden toolbar. On master the copy got no editor at all. The duplicated id is itself a separate fault of Duplicate Row: the copy and the original then point at the same recording. <a href="https://github.com/BloomBooks/BloomDesktop/pull/9011#discussion_r4806825502" target="_blank" rel="noopener">Devin's thread</a>.</p>
+<label class="opt"><input type="radio" name="q1" data-q="Duplicate ids" data-instruction="Leave the id handling as is in PR 9011; reply on Devin's thread and resolve it." checked> Leave as is in this PR (recommended)<small>The PR fixes what the card asks; giving a copy a new id decides what happens to its recording, which belongs to a card of its own.</small></label>
+<label class="opt"><input type="radio" name="q1" data-q="Duplicate ids" data-instruction="In PR 9011, give each copied box (and its audio sentences) a new id before it is set up, so that it no longer shares the original's recording or editor name."> Give copies new ids in this PR<small>Changes what a duplicated row does with recorded audio; a person reviews it.</small></label>
+<textarea placeholder="Notes" data-notes="q1"></textarea>
+</section>
+
+<section class="card">
+<h2>Editors of the table's old boxes stay in memory after an undo</h2>
+<p>An undo of a deleted row rebuilds the table, and this PR gives the rebuilt boxes new editors; the old ones stay registered until the page is left. Bloom never disposes of an editor anywhere: changing a cell's content type, or deleting a canvas text box, leaves its editor the same way on master. <a href="https://github.com/BloomBooks/BloomDesktop/pull/9011#discussion_r4806825690" target="_blank" rel="noopener">Devin's thread</a>.</p>
+<label class="opt"><input type="radio" name="q2" data-q="Editors kept after undo" data-instruction="Leave as is in PR 9011; reply on Devin's thread and resolve it." checked> Leave as is (recommended)<small>The memory lasts only until the page is left, as other table and canvas operations already do.</small></label>
+<label class="opt"><input type="radio" name="q2" data-q="Editors kept after undo" data-instruction="In PR 9011, destroy the CKEditor instances whose boxes have left the page before the table's wiring pass sets up the new ones, with a test."> Dispose of the old editors in this PR<small>Touches CKEditor's lifecycle on every table operation; a person reviews it.</small></label>
+<textarea placeholder="Notes" data-notes="q2"></textarea>
+</section>
+
+<section class="card">
+<h2>Answers</h2>
+<p>These questions are also on work item 595 in the Bloom dashboard, where an answer takes effect at once.</p>
+<button id="copy">Copy answers</button>
+<textarea id="out" readonly></textarea>
+</section>
+</div>
+</div>
+</div>
+<script>
+document.getElementById("copy").addEventListener("click", function () {
+  var lines = [];
+  ["q1", "q2"].forEach(function (q) {
+    var picked = document.querySelector('input[name="' + q + '"]:checked');
+    var notes = document.querySelector('textarea[data-notes="' + q + '"]').value.trim();
+    lines.push(picked.getAttribute("data-q") + ": " + picked.getAttribute("data-instruction") + (notes ? " Notes: " + notes : ""));
+  });
+  var text = lines.join("\n");
+  var out = document.getElementById("out");
+  out.value = text;
+  out.select();
+  try { navigator.clipboard.writeText(text); } catch (e) { document.execCommand("copy"); }
+});
+</script>
+</body>
+</html>
