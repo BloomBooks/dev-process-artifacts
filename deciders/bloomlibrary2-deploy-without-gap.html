@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preflight PR 635</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--bg:#faf8f4;--card:#fff;--line:#e4dfd6;--ink:#2a2723;--mute:#6b655c;--accent:#2f6f5e;--ok:#2f6f5e;--warn:#9a5b13}
+body{background:var(--bg);color:var(--ink);font:15px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif;padding:24px 16px}
+h1,h2,h3{font-family:Georgia,"Times New Roman",serif;font-weight:600}
+h1{font-size:24px;margin-bottom:6px}
+h2{font-size:18px;margin-bottom:10px}
+h3{font-size:15px;margin:12px 0 4px;font-family:inherit}
+p,ul{margin-bottom:8px}
+ul{padding-left:20px}
+li{margin-bottom:4px}
+a{color:var(--accent)}
+code{font:13px ui-monospace,Consolas,monospace;background:#f3f0ea;padding:1px 4px;border-radius:3px}
+.wrap{max-width:1200px;margin:0 auto}
+.grid{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:20px;margin-top:18px}
+.grid>div{min-width:0}
+@media (max-width:860px){.grid{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:16px 18px;margin-bottom:16px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.chip{display:inline-block;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:2px 10px;font-size:13px;text-decoration:none;color:var(--ink)}
+.chip.good{border-color:#b9d7cc;background:#eef6f2}
+.chip.wait{border-color:#e6cfa8;background:#fbf3e6}
+table{width:100%;border-collapse:collapse;font-size:14px}
+td,th{text-align:left;padding:6px 8px;border-top:1px solid var(--line);vertical-align:top}
+th{color:var(--mute);font-weight:500;border-top:none}
+.numeral{font-variant-numeric:tabular-nums;font-family:ui-monospace,Consolas,monospace;font-size:13px}
+.pass{color:var(--ok);font-weight:600}
+.q{border-top:1px solid var(--line);padding-top:12px;margin-top:12px}
+.q:first-of-type{border-top:none;margin-top:0;padding-top:0}
+label.opt{display:block;padding:6px 8px;border:1px solid var(--line);border-radius:6px;margin:6px 0;cursor:pointer}
+label.opt.chosen{border-color:var(--accent);background:#eef6f2}
+label.opt small{display:block;color:var(--mute);margin-left:22px}
+textarea{width:100%;min-height:52px;font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:6px;margin-top:6px}
+.btns{display:flex;gap:8px;margin-top:12px}
+button{font:inherit;padding:6px 14px;border-radius:6px;border:1px solid var(--accent);cursor:pointer}
+button.primary{background:var(--accent);color:#fff}
+button.secondary{background:#fff;color:var(--accent)}
+.mute{color:var(--mute);font-size:13px}
+#out{font:12px ui-monospace,Consolas,monospace}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Preflight: deploy without a moment when the site's files are missing</h1>
+<p>Preflight is clean: Devin's one bug and every point from the adversarial review are fixed, and the deploy script's tests pass. Nothing has been deployed with it yet; the first alpha deploy after merging is the live check.</p>
+<div class="chips">
+<!-- pr-state:begin --><span class="chip" data-pr-state="draft">Draft PR</span><!-- pr-state:end -->
+<span class="chip good">Mergeable</span>
+<span class="chip good">Bots quiet</span>
+<span class="chip wait">3 decisions waiting</span>
+</div>
+<div class="chips">
+<a class="chip" href="https://github.com/BloomBooks/BloomLibrary2/pull/635" target="_blank" rel="noopener">PR #635</a>
+<a class="chip" href="https://github.com/BloomBooks/BloomLibrary2/pull/635/files" target="_blank" rel="noopener">Files changed</a>
+<a class="chip" href="https://github.com/BloomBooks/BloomLibrary2/pull/635/commits" target="_blank" rel="noopener">Commits</a>
+<a class="chip" href="https://devinreview.com/BloomBooks/BloomLibrary2/pull/635" target="_blank" rel="noopener">Devin review</a>
+</div>
+
+<div class="grid">
+<div>
+<div class="card">
+<h2>What this PR is about</h2>
+<h3>Problem</h3>
+<p>Each deploy of Bloom Library leaves the site's files missing for a few seconds. A request that lands in that gap gets S3's redirect for missing pages, and Cloudflare caches that redirect under the file's own name for hours. That happened in the release deploy on Dec 4: <code>/analytics.min.js</code> was requested eight seconds before its new copy went up, so Cloudflare served the home page in place of the script. Browsers failed with "Unexpected token '&lt;'" (Sentry BLOOMLIBRARY-27N), and book-reading analytics went unrecorded until the URL was purged by hand.</p>
+<h3>Cause</h3>
+<p>On master, every deploy deletes files first and uploads afterwards. On bloomlibrary.org and dev, the delete was meant to clear only three folders, but its <code>--exclude "*/*"</code> spares only files inside <em>other</em> folders, so the root files were deleted every time too. The alpha, dev-alpha and embed deploys empty the whole bucket first.</p>
+<h3>What the PR does</h3>
+<ul>
+<li><b>Upload first, remove last.</b> On master, each of the five deploy steps deletes and then uploads. With this PR, they all run <a href="https://github.com/BloomBooks/BloomLibrary2/blob/ba7d7e1b8b2b6e895e965f3f16244a9c2d8a7e3b/scripts/deploy-to-s3.sh" target="_blank" rel="noopener">scripts/deploy-to-s3.sh</a>, which uploads the hashed files, then the other files, then <code>index.html</code> last, and only then removes what the new build lacks.</li>
+<li><b>The same files get removed.</b> On master, production and dev delete their root files and three folders, and the other sites delete everything. With this PR, the cleanup removes the same set. robots.txt is still never published to bloomlibrary.org, and is now also never deleted there.</li>
+<li><b>Overlapping deploys wait.</b> On master, two close pushes run two deploys to the same buckets at once. With this PR, a <a href="https://github.com/BloomBooks/BloomLibrary2/blob/ba7d7e1b8b2b6e895e965f3f16244a9c2d8a7e3b/.github/workflows/build-and-deploy.yml#L11" target="_blank" rel="noopener">concurrency group</a> makes the second wait, because otherwise each one's cleanup could delete the other's new bundles.</li>
+<li><b>The cleanup checks before it deletes (new).</b> A dry run comes first; if the cleanup would upload anything, the bucket changed under the deploy, and the deploy stops without removing anything.</li>
+<li><b>Guards (new).</b> The script refuses an empty bucket name, an unknown option, or a <code>build</code> without <code>index.html</code> and <code>static/</code>, before touching the bucket.</li>
+</ul>
+</div>
+
+<div class="card">
+<h2>Quality gate</h2>
+<table>
+<tr><th>Check</th><th>Result</th></tr>
+<tr><td>Vitest: <code>scripts/deploy-to-s3.test.ts</code></td><td><span class="pass">pass</span> <span class="numeral">12 / 12</span>. Removing <code>set -e</code>, the dry-run check, or the last <code>index.html</code> upload each makes tests fail.</td></tr>
+<tr><td>Other TypeScript tests</td><td>Not run: the diff changes only the deploy workflow and its script, which no other test reaches. The nightly runs them.</td></tr>
+<tr><td>Typecheck</td><td>No errors in the PR's files. The errors <code>tsc</code> reports are in untouched files under <code>src/</code> and are on master too.</td></tr>
+<tr><td>Lint (eslint, prettier via the commit hook)</td><td><span class="pass">pass</span></td></tr>
+<tr><td>Repo check: oldest-Chrome smoke test</td><td>Did not apply: the diff touches nothing that goes into the built site.</td></tr>
+<tr><td>C# / other stacks</td><td>N/A: none in this repo</td></tr>
+<tr><td>Merge with master</td><td>Up to date, mergeable</td></tr>
+<tr><td>CI</td><td>No checks run on PRs here; the workflow runs only on pushes to master, release and embed.</td></tr>
+</table>
+</div>
+
+<div class="card">
+<h2>What changed this run</h2>
+<p>Hardened the script from the reviews: a concurrency group, a dry run before the cleanup, guards before touching the bucket, <code>index.html</code> last, and much stronger tests. <a href="https://github.com/BloomBooks/BloomLibrary2/pull/635/commits" target="_blank" rel="noopener">Commits</a>: <a href="https://github.com/BloomBooks/BloomLibrary2/commit/8e8e2e36" target="_blank" rel="noopener">8e8e2e36</a>, <a href="https://github.com/BloomBooks/BloomLibrary2/commit/ba7d7e1b" target="_blank" rel="noopener">ba7d7e1b</a>.</p>
+</div>
+
+<div class="card">
+<h2>Reviewer outcomes</h2>
+<table>
+<tr><th>Reviewer</th><th>Outcome</th></tr>
+<tr><td>Local review (light sub-agent pass)</td><td>Clean. Its one note, that production's robots.txt is now kept rather than deleted, is in the PR description.</td></tr>
+<tr><td>Adversarial review (Fable, at the developer's request)</td><td>Complete. No blocker; four should-fix items (overlapping deploys, deleting on an empty build, a test that could reach real AWS, tests that missed the safeguards) and several nits. All fixed in ba7d7e1b except the two items in Decisions.</td></tr>
+<tr><td>Walkaround + /simplify (twice)</td><td>Done. Simplified the test, dropped a dead filter, moved the upload check before the cleanup. Two proposals are in Decisions.</td></tr>
+<tr><td>Devin</td><td>Complete. One bug, overlapping deploys, fixed in ba7d7e1b and marked resolved by Devin (<a href="https://github.com/BloomBooks/BloomLibrary2/pull/635#discussion_r4804031286" target="_blank" rel="noopener">thread</a>). The re-review found nothing new.</td></tr>
+<tr><td>CI</td><td>None on PRs in this repo.</td></tr>
+</table>
+</div>
+
+<div class="card">
+<h2>Worth knowing</h2>
+<ul>
+<li>Nothing has run against a real bucket. The tests run the script with a stand-in <code>aws</code>, and the filter behavior rests on the AWS CLI's source and docs. The first alpha deploy's log should show the uploads, a dry run, then <code>delete:</code> lines for old hashed files only.</li>
+<li>A deploy can now wait for the previous one on the same branch, so a second close push takes one run longer to go live.</li>
+</ul>
+</div>
+</div>
+
+<div>
+<div class="card" id="decisions">
+<h2>Decisions</h2>
+<div class="q" data-qi="0">
+<h3>Should Cloudflare stop caching redirects for missing files?</h3>
+<p>This PR closes the gap during deploys, but any request for a file that isn't in the bucket still gets S3's redirect to the home page, and Cloudflare keeps that redirect for hours: 4 hours in each browser that got it, and at the edge until it expires. That still happens for old hashed files after a deploy removes them (open tabs), for mistyped URLs, and for a rollback that puts back files whose URLs were requested in between. Only a redirect is affected; a file that exists is served normally.</p>
+<label class="opt"><input type="radio" name="q0" value="In Cloudflare (zone bloomlibrary.org), add a cache rule for the hostnames bloomlibrary.org, dev.bloomlibrary.org, alpha.bloomlibrary.org and dev-alpha.bloomlibrary.org whose edge TTL by status code sets 300-399 to no-store and whose browser TTL respects origin, so S3's missing-file redirects are never cached. The developer makes the change in the dashboard; the agent then checks with curl that a request for a missing /static/ file returns the 301 with cf-cache-status other than HIT, and that existing files still HIT."> Add a Cloudflare cache rule that never caches 3xx responses (Recommended)<small>Recommended because it stops the whole class of problem at its cause, for deploys, rollbacks and old tabs alike. A dashboard change you make (~5 min); low risk, because the site's real pages and files are 200s. Effort: no code.</small></label>
+<label class="opt"><input type="radio" name="q0" value="Change the S3 website configuration of the bloomlibrary.org buckets so that the missing-page redirect applies only outside /static/ and /bloom-player/, where a missing file then returns a plain 404."> Make S3 return 404, not a redirect, under /static and /bloom-player<small>Moderate: an S3 website-configuration change per bucket, which is harder to test and to roll back.</small></label>
+<label class="opt"><input type="radio" name="q0" value="Leave as is — take no action on: Cloudflare caches S3's missing-file redirects for hours."> Leave as is</label>
+<label class="opt"><input type="radio" name="q0" value="other"> Other:</label>
+<textarea data-q="0" placeholder="Notes"></textarea>
+</div>
+<div class="q" data-qi="1">
+<h3>Should deploys keep the previous build's hashed files for a while?</h3>
+<p>Each deploy still removes the previous build's hashed files at the end, as master does. A tab opened before the deploy then fails to load its next chunk ("Importing a module script failed", Sentry BLOOMLIBRARY-1J7, about 286 events in 90 days), and a rollback re-uploads files whose URLs may have been cached as redirects meanwhile. Keeping old hashed files for some days would end both. The sentry-triage investigation is also looking at 1J7, from the browser's side.</p>
+<label class="opt"><input type="radio" name="q1" value="In BloomLibrary2, after the sentry-triage investigation reports, open a follow-up PR (base master) that changes scripts/deploy-to-s3.sh so the cleanup no longer removes static/ and bloom-player/ files newer than 7 days (every deploy re-uploads the current ones, which keeps them new), and removes older ones."> Follow-up PR after the triage report: keep hashed files for 7 days (Recommended)<small>Recommended because it fixes stale tabs and rollbacks without growing the buckets for long, and the triage report may change the details. ~30 lines plus tests; low risk.</small></label>
+<label class="opt"><input type="radio" name="q1" value="In BloomLibrary2 PR 635 (branch deploy-without-gap), change scripts/deploy-to-s3.sh so the cleanup keeps static/ and bloom-player/ files newer than 7 days, with tests, before it merges."> Do it in this PR<small>Same change, but it delays this fix and widens it.</small></label>
+<label class="opt"><input type="radio" name="q1" value="Leave as is — take no action on: each deploy removes the previous build's hashed files."> Leave as is</label>
+<label class="opt"><input type="radio" name="q1" value="other"> Other:</label>
+<textarea data-q="1" placeholder="Notes"></textarea>
+</div>
+<div class="q" data-qi="2">
+<h3>Next step</h3>
+<p>The PR is a draft with no card, so neither <code>request-peer-review</code> nor <code>merge-without-peer-review</code> (which needs an "Approved Plan" card) applies as is.</p>
+<label class="opt"><input type="radio" name="q2" value="The developer reviews PR 635; then mark it ready and merge it to master, and watch the next alpha deploy's log for uploads, a dry run, and delete lines for old hashed files only."> I'll review it; then merge and watch the alpha deploy (Recommended)<small>Recommended because alpha is the first real run of the script, before release.</small></label>
+<label class="opt"><input type="radio" name="q2" value="Hand PR 635 to a teammate for peer review: mark it ready and request a review."> Hand it to a teammate for review</label>
+<label class="opt"><input type="radio" name="q2" value="other"> Other:</label>
+<textarea data-q="2" placeholder="Notes"></textarea>
+</div>
+</div>
+
+<div class="card" id="copyback">
+<h2>Send your answers</h2>
+<div class="btns">
+<button class="primary" id="send" type="button">Send to Claude</button>
+<button class="secondary" id="copy" type="button">Copy answers</button>
+</div>
+<p class="mute" id="status"></p>
+<textarea id="out" hidden readonly rows="8"></textarea>
+</div>
+</div>
+</div>
+</div>
+<script>
+(function(){
+const URL_="https://bloombooks.github.io/dev-process-artifacts/deciders/bloomlibrary2-deploy-without-gap.html";
+const titles=[...document.querySelectorAll(".q h3")].map(h=>h.textContent);
+function serialize(){
+  const lines=["Decisions from a decider form","About: preflight of BloomLibrary2 PR 635 (branch deploy-without-gap)","Date: "+new Date().toISOString().slice(0,16).replace("T"," "),"URL: "+URL_,""];
+  titles.forEach((t,qi)=>{
+    const c=document.querySelector(`input[name=q${qi}]:checked`);
+    const n=document.querySelector(`textarea[data-q="${qi}"]`).value.trim();
+    lines.push(`${qi+1}. ${t}`);
+    if(!c) lines.push("No decision yet — ask again later about: "+t);
+    else if(c.value==="other") lines.push("Other: "+(n||"(no text)"));
+    else lines.push(c.value);
+    if(n && (!c || c.value!=="other")) lines.push("Notes: "+n);
+    lines.push("");
+  });
+  return lines.join("\n").trim();
+}
+document.addEventListener("change",()=>document.querySelectorAll("label.opt").forEach(l=>l.classList.toggle("chosen",l.querySelector("input").checked)));
+const status=document.getElementById("status");
+document.getElementById("copy").addEventListener("click",async()=>{
+  const out=document.getElementById("out");out.value=serialize();out.hidden=false;out.select();
+  try{await navigator.clipboard.writeText(out.value);status.textContent="Copied.";return;}catch{}
+  if(document.execCommand("copy")){status.textContent="Copied.";return;}
+  status.textContent="Couldn't copy automatically. The text is selected below; press Ctrl+C.";
+});
+const send=document.getElementById("send");
+const endpoint=window.DECIDER_ENDPOINT;
+if(!endpoint) send.hidden=true;
+send.addEventListener("click",async()=>{
+  send.disabled=true;send.textContent="Sending…";
+  try{const r=await fetch(endpoint,{method:"POST",headers:{"content-type":"text/plain; charset=utf-8"},body:serialize()});
+    if(!r.ok) throw new Error("HTTP "+r.status);
+    send.textContent="Sent";status.textContent="";
+  }catch(e){send.disabled=false;send.textContent="Send to Claude";status.textContent="Couldn't send ("+e.message+"). Use the copy button.";}
+});
+})();
+</script>
+</body>
+</html>
