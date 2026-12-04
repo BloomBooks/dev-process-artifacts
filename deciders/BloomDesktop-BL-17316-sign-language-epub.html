@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preflight BL-17316</title>
+<style>
+:root { --bg:#ffffff; --fg:#1f2328; --muted:#59636e; --card:#f6f8fa; --border:#d1d9e0; --ok:#1a7f37; --link:#0969da; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg:#0d1117; --fg:#e6edf3; --muted:#9198a1; --card:#151b23; --border:#3d444d; --ok:#3fb950; --link:#4493f8; } }
+:root[data-theme="dark"] { --bg:#0d1117; --fg:#e6edf3; --muted:#9198a1; --card:#151b23; --border:#3d444d; --ok:#3fb950; --link:#4493f8; }
+body { background:var(--bg); color:var(--fg); font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif; margin:0; padding:16px; }
+main { max-width:860px; margin:0 auto; }
+a { color:var(--link); }
+.chip { display:inline-block; border:1px solid var(--border); border-radius:999px; padding:2px 10px; margin:2px 4px 2px 0; font-size:13px; }
+.ok { color:var(--ok); border-color:var(--ok); }
+section { background:var(--card); border:1px solid var(--border); border-radius:8px; padding:12px 16px; margin:14px 0; min-width:0; }
+h1 { font-size:22px; margin:8px 0; } h2 { font-size:17px; margin:4px 0 8px; }
+table { border-collapse:collapse; width:100%; } td { border-top:1px solid var(--border); padding:6px 8px; vertical-align:top; overflow-wrap:anywhere; }
+code { font-size:13px; }
+</style>
+</head>
+<body>
+<main>
+<h1>BL-17316: saveEpub answers Save As with the shared helper</h1>
+<p>Preflight by the Greenhouse Worker (work item 589, Andrew Polk's machine, Opus 5.5). Everything is clean, and nothing waits on a person.</p>
+<div>
+<!-- pr-state:begin --><span class="chip" data-pr-state="draft">Draft PR</span><!-- pr-state:end -->
+<span class="chip ok">Mergeable</span><span class="chip ok">Bots quiet</span><span class="chip">0 decisions</span>
+</div>
+<div>
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9001">PR #9001</a>
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9001/files">Files changed</a>
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9001/commits">Commits</a>
+<a class="chip" href="https://issues.bloomlibrary.org/youtrack/issue/BL-17316">BL-17316</a>
+<a class="chip" href="https://devinreview.com/BloomBooks/BloomDesktop/pull/9001">Devin</a>
+</div>
+
+<section>
+<h2>What this PR is about</h2>
+<p><strong>This PR changes only test helpers.</strong></p>
+<p><strong>Problem.</strong> On GitHub's runner, TC-595's test "a Sign Language book saved as an ePUB carries its video, on a page that plays it" fails every time: it waits 60 s for the saved ePUB, and the file never appears. It failed in the 2026-12-04 nightly and in 5 of 5 runs of Bot verify on master, while it passed 9 of 9 on a developer machine.</p>
+<p><strong>Cause.</strong> The fault is in the test helper, not in Bloom. In the nightly, Bloom logged that it had saved the ePUB, but not at the path that the test typed. On master, <code>saveEpub</code> answers Windows' Save As dialog with a private copy of the dialog answerer, which puts the file name into the box with UI Automation's <code>SetValue</code>. BL-17232 found that on the runner, Save As ignores a name set that way and saves under its own suggested name. PR 8770 fixed this in the shared <code>answerSaveAsDialog</code>, which types the path one key at a time; however, the private copy came in with TC-595's test and never got that fix.</p>
+<p><strong>Fix.</strong> On master, <code>saveEpub</code> answers Save As with its own copy of the answerer. With this PR, it calls the shared <code>answerSaveAsDialog</code>, as every other Save As test does, and passes it the window that had the foreground before Save... was clicked. The private copy is gone.</p>
+</section>
+
+<section>
+<h2>Quality gate</h2>
+<table>
+<tr><td>Fast gate</td><td>Typecheck and Prettier passed (BloomE2E has no lint script).</td></tr>
+<tr><td>Related tests</td><td><code>publish-sign-language-epub.spec.ts</code>: passed locally at the nightly window size; on GitHub's runner 30 of 30 passed over 10 repeats (Bot verify run 47383250656). C# and front-end unit tests: not run — no C# or BloomBrowserUI code in the diff.</td></tr>
+<tr><td>Repo check: e2e specs at nightly size</td><td>Did not apply (no <code>tests/*.spec.ts</code> changed); the spec that uses the changed helper was run at that size anyway.</td></tr>
+</table>
+</section>
+
+<section>
+<h2>What changed this run</h2>
+<p>First run: the branch, the draft PR, and the card's PR link and test-ideas note.</p>
+</section>
+
+<section>
+<h2>Reviewers</h2>
+<table>
+<tr><td>Local review</td><td>Light review: clean.</td></tr>
+<tr><td>Walkaround</td><td>/simplify ran: 2 comment changes (pointing epub.ts's comments at the shared helper), no proposals.</td></tr>
+<tr><td>Devin</td><td>Complete for d132e95615: no bugs, no flags.</td></tr>
+<tr><td>Greptile</td><td>Complete for d132e95615: no actionable issues.</td></tr>
+<tr><td>CI</td><td>pr-automation and Greptile Review passed.</td></tr>
+</table>
+</section>
+</main>
+</body>
+</html>
