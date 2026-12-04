@@ -1,0 +1,326 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PR 637 preflight</title>
+<style>
+:root{--ground:#FAF9F5;--card:#FFFFFF;--line:#E8E4DA;--ink:#2F2F2F;--muted:#6B6760;--accent:#D97757;--accent-strong:#B4532F;--accent-tint:#FBEEE8}
+*{box-sizing:border-box}
+body{margin:0;background:var(--ground);color:var(--ink);font:15px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif}
+::selection{background:var(--accent-tint)}
+main{max-width:760px;margin:0 auto;padding:24px 16px 64px}
+h2{font:600 19px/1.3 Georgia,"Times New Roman",serif;margin:0 0 8px}
+.ctx,.q{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px 18px;margin-bottom:18px}
+.ctx p,.q p{margin:0 0 10px}
+.ctx p:last-child{margin:0}
+a{color:var(--accent-strong)}
+code{font:13px ui-monospace,Consolas,monospace;background:#F3F0E8;padding:1px 4px;border-radius:4px}
+label.opt{display:flex;gap:10px;align-items:flex-start;padding:9px 10px;border:1px solid transparent;border-radius:8px;margin:4px 0;cursor:pointer}
+label.opt.rec{background:var(--accent-tint)}
+label.opt.chosen{outline:1px solid var(--accent)}
+label.opt input{margin-top:4px}
+.tag{display:inline-block;font-size:12px;font-weight:600;color:var(--accent-strong);background:var(--accent-tint);border:1px solid var(--accent);border-radius:999px;padding:0 8px;margin-left:6px}
+.eff{color:var(--muted);font-size:13.5px}
+.row{display:flex;gap:8px 16px;align-items:center;flex-wrap:wrap}
+.row label.opt{margin:0}
+.row .comment{margin-left:auto;display:flex;gap:6px;align-items:center;cursor:pointer;padding:0 10px}
+input[type=radio],input[type=checkbox]{accent-color:var(--accent-strong)}
+input:focus-visible,textarea:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+textarea.notes{width:100%;min-height:54px;margin-top:8px;border:1px solid var(--line);border-radius:8px;padding:8px;font:inherit;background:var(--ground);color:var(--ink)}
+.count{text-align:right;color:var(--muted);font-size:13.5px;min-height:20px}
+.bar{display:flex;align-items:center;gap:10px}
+.status{flex:1;color:var(--muted);font-size:13.5px}
+button{font:inherit;padding:8px 14px;border-radius:8px;border:1px solid var(--accent-strong);cursor:pointer}
+button.secondary{background:var(--card);color:var(--accent-strong)}
+button.primary{background:var(--accent-strong);color:#fff}
+button:disabled{opacity:.5;cursor:default}
+button svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;vertical-align:-3px}
+button.done svg{margin-right:6px}
+#copy:not(.done){padding:8px 10px}
+#out{width:100%;min-height:200px;margin-top:10px;font:13px ui-monospace,Consolas,monospace}
+
+main{max-width:1280px}
+h1{font:600 23px/1.3 Georgia,"Times New Roman",serif;margin:0 0 6px}
+h3{font:600 15px/1.3 system-ui,sans-serif;margin:12px 0 4px}
+.head{margin-bottom:18px}
+.head p{margin:0 0 10px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.chip{display:inline-block;font-size:13px;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:2px 10px;text-decoration:none;color:var(--ink)}
+.chip.ok{border-color:#9DC9A5;background:#EEF7F0}
+.chip.ask{border-color:var(--accent);background:var(--accent-tint)}
+.links .chip{color:var(--accent-strong)}
+.grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:20px;align-items:start}
+.grid>div{min-width:0}
+@media (max-width:900px){.grid{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px 18px;margin-bottom:18px}
+.card p{margin:0 0 10px}
+.card ul{margin:0;padding-left:20px}
+.tw{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;vertical-align:top;padding:6px 8px;border-bottom:1px solid var(--line)}
+td.ok::before{content:"✓ ";color:#2E7D43}
+.numeral{font-variant-numeric:tabular-nums}
+</style>
+<!-- build-form.mjs puts the form's JSON here; see SKILL.md, "The form's JSON". -->
+<script type="application/json" id="decider-form">{"date":"2026-12-04","about":"BloomBooks/BloomLibrary2 PR 637 (branch react-lazy-module-scope, worktree C:\\dev\\_worktrees\\BloomLibrary2\\react-lazy-module-scope), preflight report","url":"https://bloombooks.github.io/dev-process-artifacts/deciders/bloomlibrary2-react-lazy-module-scope.html","questions":[{"title":"A chunk that fails to load now stays failed until the page reloads","context":["A <code>React.lazy<\/code> made once, at module scope, keeps the result of its <code>import()<\/code> for the life of the page, a failure included. So if a code-split chunk fails to load (a network blip, or a tab left open across a deploy, which deletes the old chunks), that part of the site shows the \"Oops! Something went wrong\" error page. It keeps showing it, even after navigating away and back, until the user reloads.","On master, each render made a new lazy component and called <code>import()<\/code> again, so navigating back retried. Browsers may cache a failed dynamic import anyway, which wasn't checked. This now affects the footer, user menu and avatar on every page, and the book, reader, grid and statistics pages.","The <code>sentry-triage<\/code> branch already has a fix for the deploy case, commit <code>75ac96e7<\/code> \"Reload once when a code-split chunk fails to load\". It reloads the page once (guarded against loops) when Vite reports a failed chunk, and it comes with tests. The Sentry triage found these failed module imports after deploys."],"options":[{"label":"Put the reload-on-failure commit in its own PR","recommended":true,"why":"Recommended because it fixes the real cause (old chunks gone after a deploy) for every lazy part at once, is already written and tested, and keeps this PR about one thing; merge it before or with this one.","effort":"existing commit, one new file plus a line in index.tsx; low risk","instruction":"In BloomBooks/BloomLibrary2, make a new branch off master in its own Orca worktree, cherry-pick commit 75ac96e7 (\"Reload once when a code-split chunk fails to load\", src/connection/StaleBuildReload.ts and its hook-up in src/index.tsx) from the local sentry-triage branch (worktree C:\\dev\\_worktrees\\BloomLibrary2\\sentry-triage), and run preflight on it. Ask me before creating a card."},{"label":"Add that commit to this PR","why":"One PR to review, but it mixes two changes.","effort":"cherry-pick into this branch, then re-run preflight","instruction":"In C:\\dev\\_worktrees\\BloomLibrary2\\react-lazy-module-scope (branch react-lazy-module-scope, PR 637), cherry-pick commit 75ac96e7 from the local sentry-triage branch, update the PR description's Risk Evaluation, and re-run preflight."}],"leaveAsIs":"a failed chunk stays failed until the user reloads the page."},{"title":"Have CI run lint, so the new rule is enforced","context":["The new ESLint rule that keeps <code>React.lazy<\/code> at module scope only runs in the pre-commit hook (lint-staged). CI (<code>.github/workflows/build-and-deploy.yml<\/code>) runs the build and <code>test:ci<\/code>, but not lint. So a commit made with the hook skipped, an edit on GitHub, or a merge commit could bring the bug back without anything failing. <code>pnpm lint<\/code> is clean on this branch."],"options":[{"label":"Add a lint step to CI in this PR","recommended":true,"why":"Recommended because it is one step, lint is already clean, and it is what makes the new rule (and the existing ones) hold.","effort":"one step in build-and-deploy.yml; a lint error will then fail the deploy build","instruction":"In C:\\dev\\_worktrees\\BloomLibrary2\\react-lazy-module-scope (branch react-lazy-module-scope, PR 637), add a step running `vp run lint` before the test step in .github/workflows/build-and-deploy.yml, commit, push, and check that CI passes."},{"label":"Do it in a separate PR","effort":"same step, own review","instruction":"In BloomBooks/BloomLibrary2, make a new branch off master in its own Orca worktree that adds a `vp run lint` step before the test step in .github/workflows/build-and-deploy.yml, and run preflight on it."}],"leaveAsIs":"lint runs only in the pre-commit hook."},{"title":"Replace the 18 hand-copied lazy wrappers with one helper?","context":["Every code-split wrapper (the 16 in this PR, plus <code>StaffControlsBox<\/code> and the sign-in wrapper) repeats the same pattern: a lazy import, a <code>Suspense<\/code> with a fallback, and the props passed through. The bug this PR fixes spread by copying that pattern. A helper such as <code>codeSplit(() =&gt; import(\"./X\"), &lt;fallback/&gt;)<\/code> would make the lazy component once in one place, and give one home to anything that should apply to all of them, such as a retry on a failed import. The lint rule could then become \"only the helper calls React.lazy\"."],"options":[{"label":"Do it in a follow-up PR after this one merges","recommended":true,"why":"Recommended because it leaves the code easier to change in one place, and as a separate PR it doesn't hold up these fixes.","effort":"~18 small files, mechanical; the keyed wrappers need a way to pass a key; low-moderate risk","instruction":"After PR 637 merges, in BloomBooks/BloomLibrary2 make a new branch off master in its own Orca worktree, add a codeSplit() helper that makes React.lazy once and returns a Suspense wrapper (with a way for BookDetail, ReadBookPage and CollectionStatsPage wrappers to set a key), move the code-split wrappers onto it, and change the no-restricted-syntax rule to allow React.lazy only in the helper. Run preflight on it."}],"leaveAsIs":"each wrapper keeps its own copy of the pattern."},{"title":"Next step for PR 637","context":["Every gate passed. Devin's three bugs and Greptile's two findings were fixed, and the re-reviews are clean. The PR is still a draft."],"options":[{"label":"Make the changes I chose above, then I'll review","recommended":true,"why":"Recommended so the PR you review already has the CI lint step.","effort":"depends on the answers above","instruction":"Carry out the answers above for PR 637 (https://github.com/BloomBooks/BloomLibrary2/pull/637), re-run preflight if this PR changed, then leave it as a draft for the developer's review."},{"label":"Discuss first","effort":"no code","instruction":"Before doing anything more on PR 637, discuss it with the developer in this session."}],"leaveAsIs":"PR 637 stays a draft until the developer acts on it."}]}</script>
+</head>
+<body>
+<main>
+<header class="head">
+<h1>PR 637: make every React.lazy component once, at module scope</h1>
+<p>Preflight ran on <a href="https://github.com/BloomBooks/BloomLibrary2/commit/531454aedf2c569c339baa280721a04962172c13" target="_blank" rel="noopener"><code>531454ae</code></a>; every gate passed and the reviewers are quiet. Four questions are waiting on you.</p>
+<div class="chips">
+<!-- pr-state:begin --><span class="chip" data-pr-state="draft">Draft PR</span><!-- pr-state:end -->
+<span class="chip ok">Mergeable</span><span class="chip ok">Bots quiet</span><span class="chip ask">4 waiting on you</span>
+</div>
+<div class="chips links">
+<a class="chip" href="https://github.com/BloomBooks/BloomLibrary2/pull/637" target="_blank" rel="noopener">PR #637</a>
+<a class="chip" href="https://github.com/BloomBooks/BloomLibrary2/pull/637/files" target="_blank" rel="noopener">Files changed</a>
+<a class="chip" href="https://github.com/BloomBooks/BloomLibrary2/pull/637/commits" target="_blank" rel="noopener">Commits</a>
+<a class="chip" href="https://devinreview.com/BloomBooks/BloomLibrary2/pull/637" target="_blank" rel="noopener">Devin</a>
+</div>
+</header>
+<div class="grid">
+<div class="left">
+<section class="card">
+<h2>What this PR is about</h2>
+<h3>Problem</h3>
+<p>Sixteen components that load part of the site on demand restart that part every time anything above them re-renders, so it loses its state and runs its startup work again. They include the footer, user menu, avatar, book page, reader, grids, statistics and report pages, feature matrix and card swiper. <a href="https://github.com/BloomBooks/BloomLibrary2/pull/636" target="_blank" rel="noopener">PR 636</a> fixed the same bug in the sign-in widget.</p>
+<h3>Cause</h3>
+<p>Each wrapper called <code>React.lazy</code> inside its render function. Each call returns a new component type, so React unmounted the lazy component and mounted a fresh one on every render.</p>
+<h3>What the PR does</h3>
+<ul>
+<li>On master, the 16 wrappers make their lazy component during every render. With this PR, each makes it once, at module scope.</li>
+<li>Four places had relied on that remount to start over when what they show changed, so with this PR each gets a <code>key</code> and is remade only then:
+<ul>
+<li><a href="https://github.com/BloomBooks/BloomLibrary2/blob/531454aedf2c569c339baa280721a04962172c13/src/components/BookDetail/BookDetailCodeSplit.tsx#L20" target="_blank" rel="noopener"><code>BookDetail</code></a> and <a href="https://github.com/BloomBooks/BloomLibrary2/blob/531454aedf2c569c339baa280721a04962172c13/src/components/ReadBookPageCodeSplit.tsx#L20" target="_blank" rel="noopener"><code>ReadBookPage</code></a> are keyed by the book id, so a Related Books link shows the new book.</li>
+<li><a href="https://github.com/BloomBooks/BloomLibrary2/blob/531454aedf2c569c339baa280721a04962172c13/src/components/statistics/CollectionStatsPageCodeSplit.tsx#L26" target="_blank" rel="noopener">The statistics page</a> is keyed by its collection, filters and report, so Back and Forward between reports show the report in the address bar.</li>
+<li>The book grid on the <a href="https://github.com/BloomBooks/BloomLibrary2/blob/531454aedf2c569c339baa280721a04962172c13/src/components/Grid/GridPage.tsx#L60" target="_blank" rel="noopener">grid</a> and <a href="https://github.com/BloomBooks/BloomLibrary2/blob/531454aedf2c569c339baa280721a04962172c13/src/components/BulkEdit/BulkEditPage.tsx#L157" target="_blank" rel="noopener">bulk-edit</a> pages is keyed by the search, so a new search starts on page one. On the bulk-edit page it is also keyed by a refresh counter, so the grid shows the new values after a bulk change.</li>
+</ul></li>
+<li>New: an <a href="https://github.com/BloomBooks/BloomLibrary2/blob/531454aedf2c569c339baa280721a04962172c13/eslint.config.mjs#L37" target="_blank" rel="noopener">ESLint rule</a> reports <code>React.lazy</code>, or an imported <code>lazy</code>, called inside a function. It reports each of the 16 original files.</li>
+</ul>
+</section>
+<section class="card">
+<h2>Quality gate</h2>
+<div class="tw"><table>
+<tr><th>Check</th><th>Result</th></tr>
+<tr><td>Typecheck</td><td class="ok">Pass: <span class="numeral">22</span> errors, the same ones master has, none in these files</td></tr>
+<tr><td>Lint</td><td class="ok">Pass, clean across <code>src</code></td></tr>
+<tr><td>TypeScript tests (vitest, related)</td><td class="ok">Pass: <span class="numeral">123 passed</span>; each new test fails without its fix</td></tr>
+<tr><td>C# tests</td><td>N/A — none in this repo</td></tr>
+<tr><td>End-to-end tests</td><td>N/A — none in this repo</td></tr>
+<tr><td>Oldest browser (<code>pnpm test:old-chromium</code>)</td><td class="ok">Pass: all pages ran in Chrome <span class="numeral">64</span> on <code>531454ae</code></td></tr>
+<tr><td>Merge with master</td><td class="ok">Already up to date</td></tr>
+</table></div>
+</section>
+<section class="card">
+<h2>What changed this run</h2>
+<p>This is the first run. The move to module scope (<code>e66a65e1</code>) was reviewed, and that review found four places that needed the old reset. Devin and Greptile found three of them, fixed in <code>b0a35872</code>. The walkaround found the fourth, the grid page on a new search, fixed in <code>531454ae</code>. See the <a href="https://github.com/BloomBooks/BloomLibrary2/pull/637/commits" target="_blank" rel="noopener">commit list</a>.</p>
+</section>
+<section class="card">
+<h2>Reviewer outcomes</h2>
+<div class="tw"><table>
+<tr><th>Reviewer</th><th>Outcome</th></tr>
+<tr><td>Local review (light sub-agent pass)</td><td>No bugs in the moves. It noted that a failed chunk now stays failed (first question), and that the new test depended on its working folder, which was fixed.</td></tr>
+<tr><td>Walkaround and <code>/simplify</code> (2 passes)</td><td>Fixed one bug: a new search on the grid pages kept the old page number. It also tidied comments and tests, and made three proposals (questions 1–3).</td></tr>
+<tr><td><a href="https://devinreview.com/BloomBooks/BloomLibrary2/pull/637" target="_blank" rel="noopener">Devin</a></td><td>Complete. It found 3 bugs (Related Books, Back between reports, stale bulk-edit rows), and all are fixed and marked resolved; the re-review is clean. <a href="https://github.com/BloomBooks/BloomLibrary2/pull/637#issuecomment-7425200972" target="_blank" rel="noopener">Consultation log</a>.</td></tr>
+<tr><td>Greptile</td><td>Complete. Its 2 findings were the same as Devin's and are fixed. Its re-review of <code>531454ae</code> raised no actionable issues.</td></tr>
+<tr><td>CI</td><td>No checks other than Greptile run on PRs here; CI does not run lint (second question).</td></tr>
+</table></div>
+</section>
+<section class="card">
+<h2>Worth knowing</h2>
+<ul>
+<li>No page was clicked through by hand. The tests drive each wrapper with its page mocked, and the old-Chrome check loads the home, language, book and reader pages. Related Books, statistics Back/Forward and bulk edit have not been tried in a browser.</li>
+<li>The old-Chrome check failed once on its language-search step and passed when rerun on the same build. That page isn't touched by this PR, so the step looks flaky.</li>
+<li>There is no YouTrack card, as with PR 636, so no QA test ideas were posted.</li>
+</ul>
+</section>
+</div>
+<div class="right">
+
+<div id="questions"></div>
+<div id="copyback">
+<div class="count" id="count"></div>
+<div class="bar">
+<div class="status" id="status"></div>
+<button class="secondary" id="copy" type="button" title="Copy answers" aria-label="Copy answers"></button>
+<button class="primary" id="send" type="button" disabled>Send to Claude</button>
+</div>
+<textarea id="out" readonly hidden></textarea>
+</div>
+</div></div>
+</main>
+<script>
+(async () => {
+const FORM = JSON.parse(document.getElementById("decider-form").textContent);
+const Q = FORM.questions;
+let sending = false;
+let sent = false;   // the answers as they stand went to Claude; any change to them clears it
+const CHECK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
+const COPY = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg>';
+const host = document.getElementById("questions");
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+
+if (FORM.context && FORM.context.length) {
+  const block = document.createElement("section");
+  block.className = "ctx";
+  block.innerHTML = FORM.context.map(p => `<p>${p}</p>`).join("");
+  host.appendChild(block);
+}
+
+// Context paragraphs are HTML that the agent wrote; labels and the rest are plain text.
+Q.forEach((q, qi) => {
+  const card = document.createElement("section");
+  card.className = "q";
+  const name = "q" + qi;
+  let h = `<h2>${esc(q.title)}</h2>` + (q.context || []).map(p => `<p>${p}</p>`).join("");
+  if (q.leaveAsIsRecommended) h += `<p>${q.leaveAsIsRecommended}</p>`;
+  (q.options || []).forEach((o, i) => {
+    h += `<label class="opt${o.recommended ? " rec" : ""}"><input type="radio" name="${name}" value="${i}" data-q="${qi}">` +
+      `<span>${esc(o.label)}${o.recommended ? '<span class="tag">Recommended</span>' : ""}` +
+      `${o.why ? " " + esc(o.why) : ""}${o.effort ? ` <span class="eff">(${esc(o.effort)})</span>` : ""}</span></label>`;
+  });
+  h += `<div class="row"><label class="opt${q.leaveAsIsRecommended ? " rec" : ""}"><input type="radio" name="${name}" value="leave" data-q="${qi}">` +
+    `<span>Leave as is${q.leaveAsIsRecommended ? '<span class="tag">Recommended</span>' : ""}</span></label>` +
+    `<label class="opt"><input type="radio" name="${name}" value="other" data-q="${qi}"><span>Other:</span></label>`;
+  if (q.codeComment) h += `<label class="comment"><input type="checkbox" data-q="${qi}" data-kind="comment"> Leave comment</label>`;
+  h += `</div><textarea class="notes" data-q="${qi}" data-kind="notes" placeholder="Notes"></textarea>`;
+  card.innerHTML = h;
+  host.appendChild(card);
+});
+
+const chosen = qi => { const r = document.querySelector(`input[name="q${qi}"]:checked`); return r ? r.value : null; };
+const notes = qi => document.querySelector(`textarea[data-q="${qi}"]`).value.trim();
+const answered = qi => { const c = chosen(qi); return c !== null && !(c === "other" && !notes(qi)); };
+
+function serialize() {
+  const lines = ["Decisions from a decider form", `About: ${FORM.about}`, `Date: ${FORM.date}`];
+  if (FORM.url) lines.push(`Form: ${FORM.url}`);
+  lines.push("");
+  Q.forEach((q, qi) => {
+    lines.push(q.title);
+    const c = chosen(qi), n = notes(qi);
+    if (!answered(qi)) {
+      lines.push(`No decision yet — ask again later about: ${q.title}`);
+      if (n) lines.push(`Notes: ${n}`);
+    } else if (c === "other") {
+      lines.push(`Other: ${n}`);
+    } else {
+      lines.push(c === "leave" ? `Leave as is — take no action on: ${q.leaveAsIs}` : q.options[+c].instruction);
+      if (n) lines.push(`Notes: ${n}`);
+    }
+    const cb = document.querySelector(`input[data-kind="comment"][data-q="${qi}"]`);
+    if (cb && cb.checked) lines.push("Also record this decision as a code comment near the code it concerns.");
+    lines.push("");
+  });
+  return lines.join("\n").trim();
+}
+
+const statusEl = document.getElementById("status");
+const countEl = document.getElementById("count");
+const sendBtn = document.getElementById("send");
+function refresh() {
+  const left = Q.filter((_, qi) => !answered(qi)).length;
+  countEl.textContent = left ? `${left} unanswered` : "";
+  sendBtn.disabled = sending || (!sent && Q.every((_, qi) => chosen(qi) === null));
+  document.querySelectorAll("label.opt").forEach(l => l.classList.toggle("chosen", l.querySelector("input").checked));
+}
+// After a copy or a send, the buttons say so ("Copied", an outlined "Sent") until the answers
+// change, when they go back to copying and sending the new answers.
+const copyBtn = document.getElementById("copy");
+function showCopy(done) {
+  copyBtn.classList.toggle("done", done);
+  copyBtn.innerHTML = done ? CHECK + "Copied" : COPY;
+}
+function showSent(done) {
+  sent = done;
+  sendBtn.className = done ? "secondary done" : "primary";
+  sendBtn.innerHTML = done ? CHECK + "Sent" : "Send to Claude";
+}
+function answersChanged() {
+  showCopy(false);
+  if (sent) showSent(false);
+}
+showCopy(false);
+document.addEventListener("change", e => {
+  answersChanged();
+  const t = e.target;
+  if (t.type !== "radio") { refresh(); return; }
+  const ta = document.querySelector(`textarea[data-q="${t.dataset.q}"]`);
+  ta.placeholder = t.value === "other" ? "What should happen instead?" : "Notes";
+  if (t.value === "other") ta.focus();
+  refresh();
+});
+document.addEventListener("input", e => { if (e.target.id !== "out") answersChanged(); refresh(); });
+
+document.getElementById("copy").addEventListener("click", async () => {
+  try {
+    const out = document.getElementById("out");
+    out.value = serialize();
+    out.hidden = false;
+    out.select();
+    try { await navigator.clipboard.writeText(out.value); statusEl.textContent = ""; showCopy(true); return; } catch {}
+    out.select();
+    if (document.execCommand("copy")) { statusEl.textContent = ""; showCopy(true); return; }
+    statusEl.textContent = "Couldn't copy automatically — the text is selected below; press Ctrl+C (⌘C on Mac).";
+  } catch {
+    statusEl.textContent = "Couldn't copy automatically — select the text below and copy it.";
+  }
+});
+
+// Two ways back to the session: claude-decider.mjs's endpoint when it serves the page, or the
+// Artifact comments capability when the page is a published Artifact. Neither: Copy only.
+const endpoint = window.DECIDER_ENDPOINT;
+let comments = null;
+if (!endpoint) { try { comments = await window.claude?.use?.("comments"); } catch {} }
+if (!endpoint && !comments) sendBtn.hidden = true;
+const COMMENT_ERRORS = {
+  consent_required: "This page hasn't been allowed to comment yet.",
+  forbidden: "This page may not post comments.",
+  claude_unavailable: "Claude couldn't be reached, and nothing was posted.",
+};
+const UNAVAILABLE = {
+  writers_only: "Only an editor of this page can send to Claude.",
+  no_session: "No Claude session is watching this page.",
+  off: "Sending to Claude is turned off for this page.",
+};
+
+sendBtn.addEventListener("click", async () => {
+  if (sent) return;
+  const text = serialize();
+  sending = true;
+  sendBtn.disabled = true;
+  sendBtn.textContent = "Sending…";
+  statusEl.textContent = "Sending your answers to Claude…";
+  try {
+    if (endpoint) {
+      const r = await fetch(endpoint, { method: "POST", headers: { "content-type": "text/plain; charset=utf-8" }, body: text });
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      statusEl.textContent = "";
+      showSent(true);
+    } else {
+      const bytes = new TextEncoder().encode(text).length;
+      if (bytes > 4096) { statusEl.textContent = `The answers are ${bytes} bytes, over the 4096 a comment holds. Shorten your notes, or use the copy button.`; return; }
+      const state = await comments.canSendToClaude();
+      if (state !== "available") { statusEl.textContent = `${UNAVAILABLE[state] || "Can't send: " + state + "."} Use the copy button.`; return; }
+      const anchor = await comments.anchorFor(document.getElementById("copyback"));
+      await comments.sendToClaude({ anchor, text });
+      statusEl.textContent = "Claude's reply will appear in the comment on this section.";
+      showSent(true);
+    }
+  } catch (e) {
+    if (e && e.code === "forbidden") sendBtn.hidden = true;
+    statusEl.textContent = `${(e && COMMENT_ERRORS[e.code]) || "Couldn't send (" + ((e && (e.code || e.message)) || e) + ")."} Use the copy button.`;
+  } finally {
+    sending = false;
+    if (!sent) showSent(false);
+    refresh();
+  }
+});
+refresh();
+})();
+</script>
+</body>
+</html>
