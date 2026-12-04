@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preflight: API timeline</title>
+<style>
+  :root { --bg:#faf8f4; --card:#fff; --line:#e3ded4; --ink:#2b2a27; --muted:#6b675f; --accent:#2f6f5e; --ok:#2f6f5e; --warn:#9a6a14; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { background:var(--bg); color:var(--ink); font:15px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif; padding:24px 16px 48px; }
+  h1,h2,h3 { font-family:Georgia,"Times New Roman",serif; font-weight:600; }
+  h1 { font-size:1.45rem; margin-bottom:6px; }
+  h2 { font-size:1.1rem; margin-bottom:10px; }
+  h3 { font-size:.98rem; margin:12px 0 4px; }
+  p,li { margin-bottom:6px; }
+  ul { padding-left:20px; }
+  a { color:var(--accent); }
+  code { font:13px/1.4 ui-monospace,Consolas,monospace; background:#f2efe8; padding:1px 4px; border-radius:3px; }
+  .wrap { max-width:1200px; margin:0 auto; }
+  .tag { color:var(--muted); font-size:.85rem; margin-bottom:10px; }
+  .chips, .links { display:flex; flex-wrap:wrap; gap:6px; margin:8px 0; }
+  .chip { border:1px solid var(--line); background:var(--card); border-radius:999px; padding:2px 10px; font-size:.85rem; }
+  .chip.ok { border-color:var(--ok); color:var(--ok); }
+  .grid { display:grid; grid-template-columns:minmax(0,2fr) minmax(0,1fr); gap:18px; margin-top:18px; }
+  .grid > * { min-width:0; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:16px 18px; margin-bottom:16px; }
+  table { border-collapse:collapse; width:100%; }
+  th,td { text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { font-weight:600; font-size:.9rem; }
+  .numeral { font-variant-numeric:tabular-nums; }
+  .tablewrap { overflow-x:auto; }
+  @media (max-width:820px) { .grid { grid-template-columns:minmax(0,1fr); } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p class="tag">[🐝 Greenhouse Worker for work item 579. Steve McConnel's machine, Opus 5.5]</p>
+  <h1>Preflight: a failed test's Bloom API calls, in order, beside its trace</h1>
+  <p>Preflight is complete. Every reviewer has finished, and no decision is waiting.</p>
+  <div class="chips">
+    <!-- pr-state:begin --><span class="chip" data-pr-state="draft">Draft PR</span><!-- pr-state:end -->
+    <span class="chip ok">Mergeable</span>
+    <span class="chip ok">Bots quiet</span>
+    <span class="chip">0 decisions waiting</span>
+  </div>
+  <div class="links">
+    <a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/8990" target="_blank" rel="noopener">PR #8990</a>
+    <a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/8990/files" target="_blank" rel="noopener">Files changed</a>
+    <a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/8990/commits" target="_blank" rel="noopener">Commits</a>
+    <a class="chip" href="https://devinreview.com/BloomBooks/BloomDesktop/pull/8990" target="_blank" rel="noopener">Devin review</a>
+  </div>
+
+  <div class="grid">
+    <div>
+      <section class="card">
+        <h2>What this PR is about</h2>
+        <h3>Purpose</h3>
+        <p>When a nightly e2e test fails, the order of the calls that Bloom's UI made to its own API is often what says whether the test or Bloom is wrong. That is how <code>import-recording.spec.ts</code> turned out to be a real product bug, BL-16873, rather than a flaky test. On master, getting at that order means downloading the artifact, unzipping <code>trace.zip</code> and writing a throwaway script over its network file. This PR pays down the AUTOMATION-DEBT.md entry "A failed run's Bloom API traffic is what settles things, and only hand-parsing reaches it".</p>
+        <h3>What the PR does</h3>
+        <ul>
+          <li><strong>A new script, <code>src/BloomE2E/scripts/apiTimeline.mjs</code>.</strong> It is new. It takes a <code>trace.zip</code> or a test's output folder and prints that test's <code>bloom/api/</code> calls in the order they started, with time, status, duration, path and query, and each request's body. A worker's Bloom serves several tests, and the trace's network file holds the earlier tests' calls too, so the script keeps only the calls made after the test's own recording started. It runs under plain Node 22 or 24.</li>
+          <li><strong>Each failed test gets <code>api-timeline.txt</code> beside its trace.</strong> On master a failed test's folder holds the trace, the screenshot, Bloom's log and the collection. With this PR, a new global teardown will write the timeline there too, so the nightly artifact will carry it. The fixture <code>keepEvidenceOnFailure</code> cannot do it, because Playwright writes <code>trace.zip</code> only after every fixture is torn down.</li>
+          <li><strong>Docs.</strong> The README and the nightly-triage skill say where the timeline is and how to print one, and the debt entry is removed.</li>
+        </ul>
+      </section>
+
+      <section class="card">
+        <h2>Quality gate</h2>
+        <div class="tablewrap"><table>
+          <tr><th>Check</th><th>Result</th></tr>
+          <tr><td>Typecheck (<code>tsc --noEmit</code> in src/BloomE2E)</td><td>passed</td></tr>
+          <tr><td>Formatting (prettier 3.6.2, pre-commit hook)</td><td>passed</td></tr>
+          <tr><td>Lint</td><td>N/A — src/BloomE2E has no lint script</td></tr>
+          <tr><td>Playwright: <code>tests/api-timeline-tool.spec.ts</code> (needs no Bloom)</td><td><span class="numeral">4 passed</span>, three runs in a row</td></tr>
+          <tr><td>Repo check: e2e specs at the nightly's window size</td><td><span class="numeral">4 passed</span></td></tr>
+          <tr><td>Other e2e specs that drive Bloom</td><td>not run — the diff changes no helper or spec that they use; the global teardown runs after every run and only reads failed tests' traces</td></tr>
+          <tr><td>C# tests</td><td>not run — no C# in the diff</td></tr>
+          <tr><td>Front-end (vitest) tests</td><td>not run — nothing under src/BloomBrowserUI in the diff</td></tr>
+          <tr><td>Merge with master</td><td>already up to date</td></tr>
+        </table></div>
+      </section>
+
+      <section class="card">
+        <h2>What changed this run</h2>
+        <p>This was the first run: it wrote the script, the teardown, the spec and the docs, fixed the one bug that the local review found (earlier tests' calls in a later test's timeline), and made the zip reader inflate only the files it reads, as Greptile asked. See the <a href="https://github.com/BloomBooks/BloomDesktop/pull/8990/commits" target="_blank" rel="noopener">commits</a>.</p>
+      </section>
+
+      <section class="card">
+        <h2>Reviewer outcomes</h2>
+        <div class="tablewrap"><table>
+          <tr><th>Reviewer</th><th>Outcome</th></tr>
+          <tr><td>Local review (light sub-agent pass)</td><td>1 finding, fixed: a test after the first in its file got the earlier tests' calls in its timeline. Shown with a real two-test Chromium run before and after the fix, and covered by the spec.</td></tr>
+          <tr><td>Walkaround and /simplify</td><td>4 changes kept: the body reading pulled into its own function, the command line's folder handling made private, the test's trace-writing shared, and the spec now writes its zips with the suite's own <code>writeZip</code>. No proposals.</td></tr>
+          <tr><td>Devin</td><td>complete on both commits: no bugs, no flags (<a href="https://github.com/BloomBooks/BloomDesktop/pull/8990#issuecomment-7397449835" target="_blank" rel="noopener">consultation log</a>).</td></tr>
+          <tr><td>Greptile</td><td id="greptile">complete on the first commit: one finding, that the global teardown inflated every file in a trace; fixed in 909eb12308 and <a href="https://github.com/BloomBooks/BloomDesktop/pull/8990#discussion_r4793640516" target="_blank" rel="noopener">answered and resolved</a>. It has not reviewed that fix-up commit, which only answers its finding.</td></tr>
+          <tr><td>CI</td><td id="ci">complete: pr-automation passed; no-dependency-changes skipped (no dependency changes). No other workflow runs on this diff.</td></tr>
+        </table></div>
+      </section>
+
+      <section class="card">
+        <h2>Worth knowing</h2>
+        <ul>
+          <li>The script reads zips with its own copy of the reader that <code>helpers/spreadsheetEditing.ts</code> and <code>helpers/bulkBloomPub.ts</code> also carry, because plain <code>node</code> cannot load those TypeScript helpers. Moving all three into one plain-JavaScript helper is left for a later tidy, since it would touch specs that this PR does not need to touch.</li>
+          <li>A run that ends at <code>--global-timeout</code> may stop before the global teardown, and then its failed tests have a trace but no timeline; the script prints one from the trace.</li>
+        </ul>
+      </section>
+    </div>
+
+    <div>
+      <section class="card">
+        <h2>Decisions</h2>
+        <p>None. Nothing in this PR waits on a person's decision.</p>
+      </section>
+    </div>
+  </div>
+</div>
+</body>
+</html>
