@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preflight: yt query parameters</title>
+<style>
+  :root { --bg:#faf8f4; --card:#fff; --line:#e4dfd6; --ink:#2b2925; --muted:#6b665d; --accent:#2f6f5e; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.55 -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width:1180px; margin:0 auto; padding:24px 16px 48px; }
+  h1, h2, h3 { font-family: Georgia, "Times New Roman", serif; font-weight:600; }
+  h1 { font-size:24px; margin:0 0 8px; }
+  h2 { font-size:18px; margin:0 0 10px; }
+  h3 { font-size:15px; margin:14px 0 4px; }
+  .grid { display:grid; grid-template-columns: minmax(0,2fr) minmax(0,1fr); gap:18px; margin-top:16px; }
+  .grid > * { min-width:0; }
+  @media (max-width:860px) { .grid { grid-template-columns: minmax(0,1fr); } }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:16px 18px; margin-bottom:16px; }
+  .chips { display:flex; flex-wrap:wrap; gap:6px; margin:6px 0; }
+  .chip { display:inline-block; border:1px solid var(--line); border-radius:999px; padding:2px 10px; font-size:13px; background:#fff; color:var(--ink); text-decoration:none; }
+  a.chip { color:var(--accent); }
+  .ok { border-color:#b9d8c9; background:#eef7f2; }
+  table { border-collapse:collapse; width:100%; }
+  td, th { border-bottom:1px solid var(--line); padding:6px 8px; text-align:left; vertical-align:top; }
+  .numeral { font-family: ui-monospace, Consolas, monospace; font-variant-numeric: tabular-nums; }
+  a { color:var(--accent); }
+  .muted { color:var(--muted); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Preflight: the youtrack command takes query parameters as separate arguments</h1>
+  <p class="muted">Clean run on <span class="numeral">ce1368b</span>: every reviewer finished with no findings, nothing waits on a person.</p>
+  <div class="chips">
+    <!-- pr-state:begin --><span class="chip" data-pr-state="draft">Draft PR</span><!-- pr-state:end -->
+    <span class="chip ok">Mergeable</span>
+    <span class="chip ok">Bots quiet</span>
+    <span class="chip ok">0 decisions waiting</span>
+  </div>
+  <div class="chips">
+    <a class="chip" href="https://github.com/BloomBooks/bloom-team-skills/pull/15" target="_blank" rel="noopener">PR #15</a>
+    <a class="chip" href="https://github.com/BloomBooks/bloom-team-skills/pull/15/files" target="_blank" rel="noopener">Files changed</a>
+    <a class="chip" href="https://github.com/BloomBooks/bloom-team-skills/pull/15/commits" target="_blank" rel="noopener">Commits</a>
+    <a class="chip" href="https://devinreview.com/BloomBooks/bloom-team-skills/pull/15" target="_blank" rel="noopener">Devin review</a>
+  </div>
+
+  <div class="grid">
+    <div>
+      <section class="card">
+        <h2>What this PR is about</h2>
+        <h3>Problem</h3>
+        <p>On a Windows machine with Volta, <code>tools.mjs youtrack "/agiles/89-5/sprints?fields=id,name,archived&amp;$top=200"</code> loses everything after the <code>&amp;</code>: cmd prints <code>'$top' is not recognized as an internal or external command</code>, and YouTrack answers with its defaults, such as only the first 42 sprints, so a current board such as "Bloom 6.6" looks absent. The papercut was logged three times in two days.</p>
+        <h3>Cause</h3>
+        <p>The split happens before node starts. Volta 2.0.2's <code>node.exe</code> shim runs the command line through cmd.exe, which splits it at an <code>&amp;</code> even inside quotes and expands <code>%NAME%</code>. A script that only prints its arguments lost the <code>&amp;</code> part through the shim, from Git Bash and PowerShell alike, and kept it through Volta's real <code>node.exe</code>.</p>
+        <h3>What the PR does</h3>
+        <ul>
+          <li>On main, the <code>youtrack</code> and <code>youtrack-worker</code> commands take one path, so several query parameters need an <code>&amp;</code>. With this PR, each parameter can be its own <code>name=value</code> argument, which the command encodes (<a href="https://github.com/BloomBooks/bloom-team-skills/blob/ce1368bcebd121675b9fcde9b2d8a111a3a90814/bloom-services/sources.mjs#L236" target="_blank" rel="noopener">withQueryParameters</a>). A path with a <code>?</code> still works as before.</li>
+          <li>On main, the YouTrack skills' examples join parameters with <code>&amp;</code>. With this PR, youtrack-api §1 says to give each parameter as its own argument and why, and the examples in youtrack-api, youtrack-create-issue, bloom-youtrack-reporting and bloom-services use that form.</li>
+          <li>Deletes the papercut's PAPERCUTS.md entry.</li>
+        </ul>
+      </section>
+
+      <section class="card">
+        <h2>Quality gate</h2>
+        <table>
+          <tr><th>Check</th><th>Result</th></tr>
+          <tr><td>Typecheck</td><td>N/A — none in this repo</td></tr>
+          <tr><td>Lint</td><td>N/A — none in this repo</td></tr>
+          <tr><td>Node tests (<code>node --test</code>), related: bloom-services/sources.test.mjs</td><td><span class="numeral">8 passed · 0 failed</span></td></tr>
+          <tr><td>Other node test files</td><td>not run — the diff does not reach them</td></tr>
+          <tr><td>Merge with main</td><td>already up to date</td></tr>
+          <tr><td>Live checks against YouTrack through the Volta shim</td><td>every example in the PR returned results; the sprints list returned <span class="numeral">49</span> sprints (the <code>&amp;</code> form: <span class="numeral">42</span>)</td></tr>
+        </table>
+      </section>
+
+      <section class="card">
+        <h2>What changed this run</h2>
+        <p>First run: wrote the change and its test, applied the walkaround's <code>/simplify</code> cleanups (one statement of the rule, examples rewritten, <code>URLSearchParams</code>), committed, and opened the draft PR. <a href="https://github.com/BloomBooks/bloom-team-skills/commit/ce1368bcebd121675b9fcde9b2d8a111a3a90814" target="_blank" rel="noopener">ce1368b</a></p>
+      </section>
+
+      <section class="card">
+        <h2>Reviewer outcomes</h2>
+        <table>
+          <tr><td>Local review (light sub-agent pass)</td><td>clean — no findings.</td></tr>
+          <tr><td>Walkaround</td><td>7 changes from <code>/simplify</code> (docs trimmed to one statement of the rule, create-issue examples rewritten, <code>URLSearchParams</code>, a looser-coupled test); no proposals.</td></tr>
+          <tr><td><a href="https://devinreview.com/BloomBooks/bloom-team-skills/pull/15" target="_blank" rel="noopener">Devin</a></td><td>complete — no bugs, no flags to investigate, one informational note (the fallback to the Bot account keeps the query parameters).</td></tr>
+          <tr><td>Greptile</td><td>complete — "safe to merge", no comments.</td></tr>
+          <tr><td>CI</td><td>no GitHub Actions checks ran on the PR; Greptile's check passed.</td></tr>
+        </table>
+      </section>
+
+      <section class="card">
+        <h2>Worth knowing</h2>
+        <ul>
+          <li>The other bloom-services commands that take an API path (sentry, notion, teamcity and others) still need an <code>&amp;</code> for several parameters, and bloom-services' sentry example shows one. They are outside this papercut.</li>
+        </ul>
+      </section>
+    </div>
+
+    <div>
+      <section class="card">
+        <h2>Decisions</h2>
+        <p>None.</p>
+      </section>
+    </div>
+  </div>
+</main>
+</body>
+</html>
