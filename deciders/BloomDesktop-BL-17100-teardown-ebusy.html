@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preflight: BL-17100 teardown</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#faf8f4;color:#222;font:15px/1.55 -apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:1100px;margin:0 auto;padding:24px 16px}
+h1,h2{font-family:Georgia,"Times New Roman",serif;font-weight:600}
+h1{font-size:1.5rem;margin:0 0 8px}
+h2{font-size:1.15rem;margin:0 0 10px}
+h3{font-size:.95rem;margin:14px 0 4px}
+.card{background:#fff;border:1px solid #e4ded3;border-radius:8px;padding:16px 18px;margin-bottom:16px;min-width:0}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.chip{display:inline-block;border:1px solid #d9d2c4;border-radius:999px;padding:2px 10px;font-size:.85rem;background:#fff;color:#222;text-decoration:none}
+.chip.ok{border-color:#8fbf8f;background:#f1f8f1}
+a{color:#2b5d8a}
+table{border-collapse:collapse;width:100%}
+td,th{border-bottom:1px solid #eee;padding:6px 8px;text-align:left;vertical-align:top}
+.numeral{font-variant-numeric:tabular-nums;font-family:Consolas,monospace;font-size:.9em}
+code{font-family:Consolas,monospace;font-size:.9em;background:#f4f1ea;padding:0 3px;border-radius:3px}
+.wrap{overflow-x:auto}
+</style>
+</head>
+<body>
+<main>
+<h1>Preflight: BL-17100 e2e teardown waits for a brief hold on Bloom's temp folder</h1>
+<div>Run complete on commit <span class="numeral">49e62b1400</span>: gates green, every reviewer finished, nothing waiting on a person.</div>
+<div class="chips">
+<!-- pr-state:begin --><span class="chip" data-pr-state="draft">Draft PR</span><!-- pr-state:end -->
+<span class="chip ok">Mergeable</span>
+<span class="chip ok">Bots quiet</span>
+<span class="chip ok">0 decisions waiting</span>
+</div>
+<div class="chips">
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9000" target="_blank" rel="noopener">PR #9000</a>
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9000/files" target="_blank" rel="noopener">Files changed</a>
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9000/commits" target="_blank" rel="noopener">Commits</a>
+<a class="chip" href="https://issues.bloomlibrary.org/youtrack/issue/BL-17100" target="_blank" rel="noopener">BL-17100</a>
+<a class="chip" href="https://devinreview.com/BloomBooks/BloomDesktop/pull/9000" target="_blank" rel="noopener">Devin</a>
+</div>
+
+<section class="card">
+<h2>What this PR is about</h2>
+<p><strong>This PR changes only tests</strong> (an e2e fixture and a new spec).</p>
+<h3>Problem</h3>
+<p>The <a href="https://github.com/BloomBooks/BloomDesktop/actions/runs/47260955692" target="_blank" rel="noopener">2026-12-04 nightly</a> failed even though all 77 tests of BloomE2E shard 5 passed. After <code>epub-screen-links.spec.ts</code>, the worker's teardown could not delete its Bloom's temp folder (<code>EPERM, Permission denied</code>). The same teardown failure appeared in four earlier nightlies (10-12, 10-13, 10-30, 11-04).</p>
+<h3>Cause</h3>
+<p>The failure report named three <code>&lt;guid&gt;.tmp</code> files in the test's own TEMP folder, each EBUSY, with no Bloom or WebView2 process running and no holder left by the time Windows was asked. That is how Chromium names its temp files, so something outside Bloom that had the test's folder as its TEMP held them for a moment, then let go within about 2 seconds. Node 24's <code>fs.rmSync</code> fails at once on a held file, whatever <code>maxRetries</code> says: on this machine it threw the nightly's exact error after 1 ms while another process held a file for 1.5 s.</p>
+<h3>What the PR does</h3>
+<ul>
+<li>On master, the teardown makes one delete attempt, and any hold fails the run. With this PR, the teardown will try again every 250 ms for up to 15 s, and only then fail with the same report of which files are held and by what. A hold that ends in time is logged, so a growing hold shows before it fails a run.</li>
+<li>The delete and its report now share one module, <code>fixtures/deleteTempFolder.ts</code> (renamed from <code>describeLockedFolder.ts</code>).</li>
+<li>On master, <code>removeTempRoot</code> passes <code>maxRetries</code> options that do nothing on Node 24. With this PR, it will drop them and say that it tries once.</li>
+<li>New: <code>tests/temp-folder-delete-waits-for-holder.spec.ts</code>, which needs no Bloom, holds a file from another process and checks the wait and the failure report.</li>
+</ul>
+</section>
+
+<section class="card">
+<h2>Quality gate</h2>
+<div class="wrap"><table>
+<tr><th>Check</th><th>Result</th></tr>
+<tr><td>Typecheck (<code>tsc --noEmit</code>, src/BloomE2E)</td><td>passed</td></tr>
+<tr><td>Lint / format (prettier, commit hooks)</td><td>passed</td></tr>
+<tr><td>Merge with master</td><td>clean (merged <span class="numeral">87eb9a8023</span>)</td></tr>
+<tr><td>E2E: new spec</td><td><span class="numeral">2 tests</span>, passed every time: 15 runs locally, 5 more at the nightly window size, and 5 after the Greptile fix</td></tr>
+<tr><td>E2E: <code>collection-settings-advanced.spec.ts</code> (Bloom relaunch, through the changed teardown)</td><td><span class="numeral">2 passed</span>, 3 runs</td></tr>
+<tr><td>Repo check: changed specs at nightly window size</td><td>passed</td></tr>
+<tr><td>TypeScript unit tests (vitest)</td><td>not run — no front-end code in the diff</td></tr>
+<tr><td>C# tests</td><td>not run — no C# in the diff</td></tr>
+</table></div>
+</section>
+
+<section class="card">
+<h2>What changed this run</h2>
+<p>Wrote the fix and its spec, folded in the walkaround's clean-ups (a pass-through wrapper removed, the module renamed), merged master, and answered Greptile's two findings about the new spec. <a href="https://github.com/BloomBooks/BloomDesktop/pull/9000/commits" target="_blank" rel="noopener">Commits</a>.</p>
+</section>
+
+<section class="card">
+<h2>Reviewer outcomes</h2>
+<div class="wrap"><table>
+<tr><td>Local review (light sub-agent pass)</td><td>Clean. It suggested a longer hold in the first test for busy runners; the hold is now 4 s.</td></tr>
+<tr><td>Walkaround + /simplify</td><td>5 changes kept: a pass-through wrapper removed, the module renamed, an unused export dropped, <code>removeTempRoot</code>'s dead options removed, and the failure test also checks the holder's pid. Not taken: failing only when a Bloom process holds the folder, which would reverse the earlier choice to keep failing with the report.</td></tr>
+<tr><td>Devin</td><td>Complete: no bugs, no flags on <span class="numeral">1c968b8199</span> and again on <span class="numeral">49e62b1400</span>.</td></tr>
+<tr><td>Greptile</td><td>Complete on <span class="numeral">1c968b8199</span>: two findings in the new spec, <a href="https://github.com/BloomBooks/BloomDesktop/pull/9000#discussion_r4802387328" target="_blank" rel="noopener">holder could let go too early</a> and <a href="https://github.com/BloomBooks/BloomDesktop/pull/9000#discussion_r4802387343" target="_blank" rel="noopener">apostrophe in the path</a>; both fixed in <span class="numeral">49e62b1400</span>, replied to and resolved. It has not reviewed that fix commit.</td></tr>
+<tr><td>CI</td><td>Complete: pr-automation passed; no other checks run on this PR.</td></tr>
+</table></div>
+</section>
+
+<section class="card">
+<h2>Worth knowing</h2>
+<ul>
+<li>The nightly's own trigger, a hold by a process outside Bloom after <code>epub-screen-links.spec.ts</code> on CI, was not reproduced here; the new spec stands in for it with a process that holds a file the same way.</li>
+<li>A hold longer than 15 s still fails the run, with the report naming the holder, as before.</li>
+</ul>
+</section>
+</main>
+</body>
+</html>
