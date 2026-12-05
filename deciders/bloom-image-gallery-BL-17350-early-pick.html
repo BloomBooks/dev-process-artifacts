@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preflight BL-17350</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#faf8f4;color:#24221f;font:15px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:1180px;margin:0 auto;padding:24px 16px 48px}
+h1,h2,h3{font-family:Georgia,"Times New Roman",serif;font-weight:600;margin:0 0 8px}
+h1{font-size:1.5rem}h2{font-size:1.15rem;margin-top:4px}h3{font-size:1rem;margin-top:14px}
+p{margin:6px 0}
+a{color:#1d6f7a}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.chip{border:1px solid #d9d3c8;border-radius:999px;padding:2px 10px;background:#fff;font-size:.85rem}
+.grid{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:18px;margin-top:16px}
+.grid>*{min-width:0}
+@media(max-width:820px){.grid{grid-template-columns:minmax(0,1fr)}}
+.card{background:#fff;border:1px solid #e4dfd5;border-radius:10px;padding:16px 18px;margin-bottom:16px}
+table{border-collapse:collapse;width:100%}
+td,th{border-top:1px solid #eee8de;padding:6px 8px;text-align:left;vertical-align:top}
+th{font-weight:600}
+.numeral{font-family:ui-monospace,Consolas,monospace;font-variant-numeric:tabular-nums}
+code{font-family:ui-monospace,Consolas,monospace;font-size:.9em}
+</style>
+</head>
+<body>
+<main>
+<h1>Preflight: BL-17350, a file picked with Open File right after the Image Chooser opens</h1>
+<p>Preflight by the Greenhouse Worker (work item 645) on Andrew Polk's machine, at commit <span class="numeral">cf972a4</span>. Every gate and reviewer finished; one decision, about testing, is open.</p>
+<div class="chips">
+<!-- pr-state:begin --><span class="chip" data-pr-state="draft">Draft PR</span><!-- pr-state:end -->
+<span class="chip">Mergeable</span>
+<span class="chip">Bots quiet</span>
+<span class="chip">1 decision waiting</span>
+</div>
+<div class="chips">
+<a class="chip" href="https://github.com/BloomBooks/bloom-image-gallery/pull/27" target="_blank" rel="noopener">PR #27</a>
+<a class="chip" href="https://github.com/BloomBooks/bloom-image-gallery/pull/27/files" target="_blank" rel="noopener">Files changed</a>
+<a class="chip" href="https://github.com/BloomBooks/bloom-image-gallery/pull/27/commits" target="_blank" rel="noopener">Commits</a>
+<a class="chip" href="https://issues.bloomlibrary.org/youtrack/issue/BL-17350" target="_blank" rel="noopener">BL-17350</a>
+<a class="chip" href="https://devinreview.com/BloomBooks/bloom-image-gallery/pull/27" target="_blank" rel="noopener">Devin review</a>
+</div>
+<div class="grid">
+<div>
+<section class="card">
+<h2>What this PR is about</h2>
+<h3>Problem</h3>
+<p>In Bloom's Image Chooser, a picture chosen with "Open File..." right after the chooser opens can be thrown away: the chooser then shows Openverse with nothing selected, and "Use this image" stays disabled. The nightly e2e test <code>image-file-special-characters.spec.ts</code> failed this way on 2026-12-05; the ampersand in the file's name had nothing to do with it.</p>
+<h3>Cause</h3>
+<p>When the gallery mounts, it asks the host for the list of local collections and chooses the source to open on only once that list has arrived. On master, that step keeps a source the user picked while waiting, but picking a file sets the source to none, so when the file comes back before the list, the gallery opens Openverse anyway. Openverse's search pane then clears the selection as it mounts, which drops the picked file.</p>
+<h3>What the PR does</h3>
+<ul>
+<li>On master, source discovery is an inner function of <code>App</code>'s mount effect. With this PR, it is <code>discoverSources</code> in the new <code>src/discoverSources.ts</code>, so that a test can drive it.</li>
+<li>On master, the end of discovery opens a source whenever none is selected. With this PR, it opens a source only when the user has not picked a file or a source while the list was coming.</li>
+</ul>
+</section>
+<section class="card">
+<h2>Quality gate</h2>
+<table>
+<tr><th>Check</th><th>Result</th></tr>
+<tr><td>Typecheck (<code>tsc --noEmit</code>)</td><td>No errors in the changed files; the <span class="numeral">13</span> errors that remain are master's own, unchanged.</td></tr>
+<tr><td>Lint (eslint on the changed files)</td><td>Passed.</td></tr>
+<tr><td>TypeScript tests (vitest)</td><td><span class="numeral">36 passed</span> in <span class="numeral">7</span> files, the whole suite. The new BL-17350 test fails with the fix taken out.</td></tr>
+<tr><td>C# tests</td><td>N/A — none in this repo.</td></tr>
+<tr><td>End-to-end tests</td><td>N/A — none in this repo.</td></tr>
+<tr><td>Merge with master</td><td>Already up to date.</td></tr>
+<tr><td>Repo checks</td><td>None declared.</td></tr>
+</table>
+</section>
+<section class="card">
+<h2>What changed this run</h2>
+<p>This run wrote the fix and its test, simplified them after the walkaround, and opened the PR. See the <a href="https://github.com/BloomBooks/bloom-image-gallery/pull/27/commits" target="_blank" rel="noopener">commits</a>.</p>
+</section>
+<section class="card">
+<h2>Reviewer outcomes</h2>
+<table>
+<tr><td>Local review (light sub-agent pass)</td><td>Clean — no findings.</td></tr>
+<tr><td>Walkaround with /simplify</td><td>Four simplifications: discovery takes the gallery's props type, records each source in one place, drops dead commented-out providers, and the test awaits discovery rather than a timer. No proposals.</td></tr>
+<tr><td>Devin</td><td>Complete: no Bugs and no Investigate flags on <span class="numeral">cf972a4</span>.</td></tr>
+<tr><td>Greptile</td><td>Complete on <span class="numeral">cf972a4</span>: one finding, that no test reaches the two lines in <code>App</code> that note a pick (<a href="https://github.com/BloomBooks/bloom-image-gallery/pull/27#discussion_r4811510627" target="_blank" rel="noopener">thread</a>, left open for the decision at right).</td></tr>
+<tr><td>CI</td><td>N/A — this repository runs no GitHub checks besides Greptile.</td></tr>
+</table>
+</section>
+<section class="card">
+<h2>Worth knowing</h2>
+<ul>
+<li>The fix reaches Bloom only when BloomDesktop's <code>pnpm-lock.yaml</code> is bumped to the commit this PR merges as; until then the nightly test can still fail this way.</li>
+<li>The two lines in <code>App</code> that note a pick are reached by Bloom's end-to-end test of TC-270 rather than by a test here, since this repository has no DOM test environment; the unit test covers the decision that they feed.</li>
+</ul>
+</section>
+</div>
+<div>
+<section class="card"><h2>Open decisions</h2><p>These are answered in the Bloom dashboard, on Greenhouse work item 645.</p></section><section class="card" data-decision><h3>How should the fix's two lines in App, which note that the user picked a file or a source, be tested?</h3><p>Work item 645 fixes <a href="https://issues.bloomlibrary.org/youtrack/issue/BL-17350" target="_blank" rel="noopener">BL-17350</a>: in Bloom's Image Chooser, a picture chosen with "Open File..." right after the chooser opens was thrown away when the list of local collections arrived after it, so "Use this image" stayed disabled. The fix is in <a href="https://github.com/BloomBooks/bloom-image-gallery/pull/27" target="_blank" rel="noopener">bloom-image-gallery PR 27</a>: the startup code now opens a source only when the user has not picked a file or a source while waiting. A unit test (<code>src/discoverSources.test.ts</code>) drives that race and fails without the fix. Preflight is otherwise clean: Devin found nothing, lint and all 36 tests pass.</p><p>However, <a href="https://github.com/BloomBooks/bloom-image-gallery/pull/27#discussion_r4811510627" target="_blank" rel="noopener">Greptile points out</a> that no test reaches the two <code>userHasChosenRef.current = true</code> lines in <code>App</code> that feed that check. A test of <code>App</code> needs a DOM test environment, and this repository has none. When I ran <code>pnpm add -D jsdom@26.1.0</code> in the PR's worktree, the permission system on this machine refused it. Bloom's nightly test of TC-270 reaches those lines end to end, but only on the nights when the race happens.</p><ul><li><b>I added an allow rule for adding jsdom (recommended)</b>: Recommended because the team's rule is a test of every behavior that a test can check, and an App test would catch the bug coming back through those two lines. Add the allow rule to the Greenhouse workers' settings first, then pick this. A person reviews the pull request before it merges. Risk low: a new dev dependency, used only by tests. About 80 lines (2 files: package.json and pnpm-lock.yaml, plus 1 new test file).</li><li><b>Leave those two lines to Bloom's end-to-end test</b>: The unit test covers the decision that the two lines feed, and adding a DOM test environment to this repository is a bigger change than the fix. A person reviews the pull request before it merges. Risk low: a later change that drops either line passes this repository's tests. About 0 lines (none).</li></ul></section>
+</div>
+</div>
+</main>
+</body>
+</html>
