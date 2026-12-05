@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preflight: BL-17320</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#faf8f4;color:#2a2622;font:15px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif;padding:24px 16px}
+main{max-width:1100px;margin:0 auto;display:grid;grid-template-columns:2fr 1fr;gap:20px}
+main>*{min-width:0}
+@media(max-width:800px){main{grid-template-columns:1fr}}
+header{max-width:1100px;margin:0 auto 20px}
+h1,h2{font-family:Georgia,"Times New Roman",serif;font-weight:600}
+h1{font-size:24px;margin-bottom:6px}
+h2{font-size:18px;margin:0 0 8px}
+.card{background:#fff;border:1px solid #e4ded4;border-radius:8px;padding:16px;margin-bottom:16px}
+.chips span{display:inline-block;border:1px solid #c9d8c5;background:#eef5ec;color:#2f5a2a;border-radius:12px;padding:1px 10px;margin:2px 4px 2px 0;font-size:13px}
+.links a{color:#8a3b12;margin-right:14px}
+p,li{margin-bottom:8px}
+ul{padding-left:20px}
+table{border-collapse:collapse;width:100%}
+td,th{border-bottom:1px solid #eee7dc;padding:6px 8px;text-align:left;vertical-align:top}
+.numeral{font-family:ui-monospace,Consolas,monospace;font-variant-numeric:tabular-nums}
+code{font-family:ui-monospace,Consolas,monospace;font-size:13px;background:#f3efe7;padding:0 3px;border-radius:3px}
+</style>
+</head>
+<body>
+<header>
+<h1>BL-17320: each Bloom the e2e fixture launches writes a log of its own</h1>
+<p class="chips"><span>Preflight clean</span><span>PR squashed to one commit</span><span>0 open decisions</span></p>
+<p class="links"><a href="https://github.com/BloomBooks/BloomDesktop/pull/9048">PR 9048</a><a href="https://github.com/BloomBooks/BloomDesktop/pull/9048/files">Files changed</a><a href="https://issues.bloomlibrary.org/youtrack/issue/BL-17320">BL-17320</a></p>
+</header>
+<main>
+<div>
+<section class="card">
+<h2>What this PR is about</h2>
+<p><strong>Problem.</strong> When an e2e test fails, the fixture attaches Bloom's log to it, and that log is often the only evidence of what went wrong. On master every Bloom on a machine writes the same <code>%TEMP%\SIL\Bloom\Log.txt</code>, so the attached log belongs to whichever Bloom started last: another test's, another worktree's, or the developer's own.</p>
+<p><strong>Fix.</strong></p>
+<ul>
+<li>On master Bloom always writes <code>Log.txt</code>. With this PR, Bloom takes <code>--log-name &lt;name&gt;</code> and then writes <code>&lt;name&gt;-&lt;its process id&gt;_Log.txt</code>. The process id keeps the copy that finishes a collection rename, which starts while its parent still holds its log, to a file of its own. Any Bloom given the name passes it on when it restarts itself.</li>
+<li>On master the e2e fixture passes no log argument. With this PR it names each launch's logs after its temp folder, attaches every one to a failed test, and leaves them on CI for the nightly's upload, which now takes <code>*Log*.txt</code>.</li>
+<li>The analytics and external-link helpers now read the test's own logs and no longer need <code>tempFolderName</code>. Freeze Doctor's log search now also finds named logs.</li>
+</ul>
+</section>
+<section class="card">
+<h2>Quality gate</h2>
+<table>
+<tr><th>Check</th><th>Result</th></tr>
+<tr><td>Typecheck (src/BloomE2E)</td><td>passed</td></tr>
+<tr><td>Prettier / CSharpier</td><td>clean</td></tr>
+<tr><td>C# tests: ProgramTests</td><td><span class="numeral">69 passed</span></td></tr>
+<tr><td>C# tests: BloomLogLocatorTests</td><td><span class="numeral">8 passed</span> (the new test fails with the old glob)</td></tr>
+<tr><td>Repo check: changed e2e specs at the nightly's window size (Node 24.13)</td><td><span class="numeral">4 passed</span> (bloom-log-per-launch, epub-screen-links, tests-send-no-analytics)</td></tr>
+</table>
+</section>
+<section class="card">
+<h2>What changed this run</h2>
+<p>First run: the change, its tests, and the walkaround's clean-ups were committed and opened as a draft PR. Devin and Greptile both found that a Bloom given only <code>--log-name</code> lost it on restart, and the fix was added with its own test. The branch was then squashed to one commit, with the same tree.</p>
+</section>
+<section class="card">
+<h2>Reviewers</h2>
+<table>
+<tr><th>Reviewer</th><th>Outcome</th></tr>
+<tr><td>Local review (light)</td><td>found one design bug (a log shared by a parent and its rename copy), which the per-process name fixed</td></tr>
+<tr><td>Walkaround</td><td>7 changes, 0 proposals; <code>/simplify</code> ran (four angles)</td></tr>
+<tr><td>Devin</td><td>one bug, fixed in c68b9988da; its review of that commit found nothing new; no Investigate flags</td></tr>
+<tr><td>Greptile</td><td>the same one finding, fixed, thread resolved</td></tr>
+<tr><td>CI</td><td>pr-automation passed; the repo runs no build checks on PRs</td></tr>
+</table>
+</section>
+</div>
+<div>
+<section class="card">
+<h2>Open decisions</h2>
+<p>None.</p>
+</section>
+<section class="card">
+<h2>Left out</h2>
+<p>The card's suggestion to make Playwright's default output folder unique per run: the team's rule already gives every run its own <code>--output</code>.</p>
+</section>
+</div>
+</main>
+</body>
+</html>
