@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Preflight BL-17255</title>
+<style>
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:#faf8f4;color:#24211c;font:15px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:1100px;margin:0 auto;padding:24px 16px 48px}
+h1,h2,h3{font-family:Georgia,"Times New Roman",serif;font-weight:600;line-height:1.25}
+h1{font-size:1.5rem;margin:0 0 8px}
+h2{font-size:1.15rem;margin:0 0 10px}
+h3{font-size:1rem;margin:14px 0 4px}
+.grid{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:20px;margin-top:18px}
+.grid>*{min-width:0}
+@media (max-width:800px){.grid{grid-template-columns:minmax(0,1fr)}}
+.card{background:#fff;border:1px solid #e4ded3;border-radius:8px;padding:16px 18px;margin-bottom:16px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.chip{display:inline-block;border:1px solid #d8d0c2;border-radius:999px;padding:2px 10px;font-size:.85rem;background:#fff;color:#24211c;text-decoration:none}
+a.chip{border-color:#2f6f8f;color:#2f6f8f}
+a{color:#2f6f8f}
+table{border-collapse:collapse;width:100%}
+td,th{border-top:1px solid #eee7da;padding:6px 8px;text-align:left;vertical-align:top}
+th{font-weight:600;width:28%}
+.numeral{font-variant-numeric:tabular-nums;font-family:ui-monospace,Consolas,monospace;font-size:.9em}
+ul{padding-left:20px;margin:6px 0}
+</style>
+</head>
+<body>
+<main>
+<h1>BL-17255: raise Node to 24.16.0, so e2e workers stop dying with 0xC0000409</h1>
+<p>Preflight by the Greenhouse Worker (work item 598) on commit <span class="numeral">2b730700bd</span>: every gate and reviewer is clean, and nothing waits on a decision.</p>
+<div class="chips">
+<!-- pr-state:begin --><span class="chip" data-pr-state="draft">Draft PR</span><!-- pr-state:end -->
+<span class="chip">Mergeable</span>
+<span class="chip">Bots quiet</span>
+<span class="chip">0 decisions waiting</span>
+</div>
+<div class="chips">
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9029" target="_blank" rel="noopener">PR #9029</a>
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9029/files" target="_blank" rel="noopener">Files changed</a>
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9029/commits" target="_blank" rel="noopener">Commits</a>
+<a class="chip" href="https://issues.bloomlibrary.org/youtrack/issue/BL-17255" target="_blank" rel="noopener">BL-17255</a>
+<a class="chip" href="https://devinreview.com/BloomBooks/BloomDesktop/pull/9029" target="_blank" rel="noopener">Devin</a>
+</div>
+<div class="grid">
+<div>
+<section class="card">
+<h2>What this PR is about</h2>
+<h3>Problem</h3>
+<p>Now and then an e2e test fails because the Playwright worker process itself exits with <code>0xC0000409</code>, rather than because an assertion failed. It happens on master too, on developers' machines but not in the nightly.</p>
+<h3>Cause</h3>
+<p>The exits follow Node 24.15.0: looping the fatal-dialog test of <code>fake-error-reports.spec.ts</code> on master, the worker died in <span class="numeral">3 of 31</span> runs on 24.15.0 and in <span class="numeral">0 of 40</span> on 24.16.0, with the same build and test. Node printed nothing at the exits, so this is a native fault in that Node release. On master, the e2e package pins no Node, so it runs on whatever <code>node</code> is on the PATH.</p>
+<h3>What the PR does</h3>
+<ul>
+<li>On master, every <code>.node-version</code> says 24.13.0. With this PR, each says 24.16.0, so CI and developers' version managers move together.</li>
+<li>On master, the <code>devEngines</code> runtime of BloomBrowserUI, its component-tester and content is 24.13.0. With this PR, it is 24.16.0, and the lockfiles record that runtime and nothing else.</li>
+<li>On master, <code>src/BloomE2E</code> has no <code>devEngines</code> block. With this PR, it has one, so <code>pnpm exec playwright test</code> runs the runner and its workers on Node 24.16.0 whatever Node is installed.</li>
+</ul>
+<p>Andrew Polk chose this fix in the Bloom Greenhouse.</p>
+</section>
+<section class="card">
+<h2>Quality gate</h2>
+<table>
+<tr><th>Typecheck</th><td>BloomBrowserUI and BloomE2E passed</td></tr>
+<tr><th>Lint</th><td>not run — no TypeScript or C# in the diff</td></tr>
+<tr><th>TypeScript tests (vitest)</th><td><span class="numeral">165 files, 2063 tests passed</span> on Node 24.16.0</td></tr>
+<tr><th>C# tests</th><td>not run — no C# in the diff</td></tr>
+<tr><th>E2E (repo check)</th><td>did not apply — no spec changed. Separately, the fatal-dialog test ran <span class="numeral">40 of 40</span> passed with no worker exit, through pnpm on Node 24.16.0</td></tr>
+<tr><th>Frozen-lockfile install</th><td>passed in all four packages with a <code>devEngines</code> block</td></tr>
+<tr><th>Merge with master</th><td>already up to date; GitHub reports it mergeable</td></tr>
+</table>
+</section>
+<section class="card">
+<h2>What changed this run</h2>
+<p>The first run: it committed the version change and opened the PR, after putting back a <code>bloom-player</code> version that the install had moved in the BloomBrowserUI lockfile, and dropping the version number from a CI comment. <a href="https://github.com/BloomBooks/BloomDesktop/pull/9029/commits" target="_blank" rel="noopener">Commits</a>.</p>
+</section>
+<section class="card">
+<h2>Reviewer outcomes</h2>
+<table>
+<tr><th>Local review (light sub-agent pass)</th><td>1 finding, fixed: the lockfile moved <code>bloom-player</code> from alpha.4 to alpha.6.</td></tr>
+<tr><th>Walkaround</th><td>1 change (the CI comment no longer repeats the version); <code>/simplify</code> ran, no proposals.</td></tr>
+<tr><th>Devin</th><td>complete — no bugs and no flags (<a href="https://devinreview.com/BloomBooks/BloomDesktop/pull/9029" target="_blank" rel="noopener">review</a>).</td></tr>
+<tr><th>Greptile</th><td>complete — no actionable issues (<a href="https://github.com/BloomBooks/BloomDesktop/pull/9029#issuecomment-7431317415" target="_blank" rel="noopener">summary</a>).</td></tr>
+<tr><th>CI</th><td>complete — pr-automation passed; no-dependency-changes skipped.</td></tr>
+</table>
+</section>
+<section class="card">
+<h2>Worth knowing</h2>
+<ul>
+<li><code>src/BloomVisualRegressionTests</code> keeps only its <code>.node-version</code>, with no <code>devEngines</code> block, as on master; the person's instruction named only the e2e package.</li>
+</ul>
+</section>
+</div>
+<div>
+<section class="card">
+<h2>Open decisions</h2>
+<p>None. The PR goes to a person's review.</p>
+</section>
+</div>
+</div>
+</main>
+</body>
+</html>
