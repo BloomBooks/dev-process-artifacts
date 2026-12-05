@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preflight BL-17318</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#faf8f4;color:#2a2a2a;font:15px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif;padding:24px 16px}
+h1,h2,h3{font-family:Georgia,"Times New Roman",serif;font-weight:600}
+h1{font-size:24px;margin-bottom:6px}h2{font-size:18px;margin-bottom:10px}h3{font-size:15px;margin:12px 0 4px}
+p,li{margin-bottom:6px}ul{padding-left:20px}
+a{color:#2b5d8a}
+.wrap{max-width:1150px;margin:0 auto}
+.grid{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:18px;margin-top:18px}
+.grid>*{min-width:0}
+@media (max-width:820px){.grid{grid-template-columns:minmax(0,1fr)}}
+.card{background:#fff;border:1px solid #e3ded4;border-radius:8px;padding:16px 18px;margin-bottom:16px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.chip{display:inline-block;border:1px solid #d8d2c6;border-radius:999px;padding:2px 10px;font-size:13px;background:#fff;text-decoration:none;color:#2a2a2a}
+.ok{border-color:#9cc59a;background:#f1f8f0}
+table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:6px 8px;border-top:1px solid #eee;vertical-align:top}
+.numeral{font-variant-numeric:tabular-nums;font-family:ui-monospace,Consolas,monospace;font-size:13px}
+code{font-family:ui-monospace,Consolas,monospace;font-size:13px;background:#f3f0ea;padding:0 3px;border-radius:3px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Preflight: BL-17318 BloomPUB preview keeps the chosen orientation</h1>
+<p>Preflight is clean: every gate passed, every reviewer finished, and nothing waits on a person's decision.</p>
+<div class="chips">
+<!-- pr-state:begin --><span class="chip" data-pr-state="draft">Draft PR</span><!-- pr-state:end -->
+<span class="chip ok">Mergeable</span><span class="chip ok">Bots quiet</span><span class="chip ok">0 decisions waiting</span>
+</div>
+<div class="chips">
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9044" target="_blank" rel="noopener">PR #9044</a>
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9044/files" target="_blank" rel="noopener">Files changed</a>
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9044/commits" target="_blank" rel="noopener">Commits</a>
+<a class="chip" href="https://issues.bloomlibrary.org/youtrack/issue/BL-17318" target="_blank" rel="noopener">BL-17318</a>
+<a class="chip" href="https://devinreview.com/BloomBooks/BloomDesktop/pull/9044" target="_blank" rel="noopener">Devin review</a>
+</div>
+
+<div class="grid">
+<div>
+<section class="card">
+<h2>What this PR is about</h2>
+<h3>Problem</h3>
+<p>On Publish &gt; BloomPUB, a Motion Book's preview has buttons that turn the device sideways. On master, the device sometimes turns back upright by itself a moment after the user turns it sideways, and a sideways pick made before clicking PREVIEW always goes back upright when the preview loads.</p>
+<h3>Cause</h3>
+<p>The preview frame copied the book's default orientation into its own state on every render of the BloomPUB screen, so any render reset the user's pick. And clicking PREVIEW remounts the screen's inner component through a key, which discarded the pick with the rest of its state.</p>
+<h3>What the PR does</h3>
+<ul>
+<li>On master, the preview frame keeps the orientation in its own state. With this PR, it shows the orientation that its caller passes and reports a click on an orientation button.</li>
+<li>On master, the BloomPUB screen passes only the book's default orientation. With this PR, the screen keeps the user's pick outside the part that PREVIEW rebuilds, and passes it down while the book can rotate; when the book can no longer rotate, the preview shows the book's own orientation, as on master.</li>
+<li>The ePUB and video screens, which never show the orientation buttons, pass their orientation as before under the new prop name.</li>
+</ul>
+</section>
+
+<section class="card">
+<h2>Quality gate</h2>
+<table>
+<tr><th>Check</th><th>Result</th></tr>
+<tr><td>Typecheck (front end)</td><td>passed</td></tr>
+<tr><td>Lint (changed files)</td><td><span class="numeral">0 errors</span>; the warnings are all in code that master already has</td></tr>
+<tr><td>TypeScript tests (vitest, related)</td><td><span class="numeral">4 passed</span>; 3 of them fail on master's code</td></tr>
+<tr><td>C# tests</td><td>not run: no C# in the diff</td></tr>
+<tr><td>E2E specs at the nightly window size</td><td>did not apply: the diff changes no <code>src/BloomE2E/tests/*.spec.ts</code></td></tr>
+<tr><td>Merge with master</td><td>already up to date</td></tr>
+</table>
+</section>
+
+<section class="card">
+<h2>What changed this run</h2>
+<p>This first run wrote the fix and its test, turned the preview frame into a controlled component following the walkaround, corrected an e2e helper's comment that described the old reset, and opened the draft PR. See the <a href="https://github.com/BloomBooks/BloomDesktop/pull/9044/commits" target="_blank" rel="noopener">commits</a>.</p>
+</section>
+
+<section class="card">
+<h2>Reviewer outcomes</h2>
+<table>
+<tr><td>Local review (light sub-agent pass)</td><td>1 finding, fixed: clicking PREVIEW still reset the orientation, which the first version of the fix missed.</td></tr>
+<tr><td>Walkaround and /simplify</td><td>Made the preview frame a controlled component and dropped its now-redundant state; the screen's test uses the real PREVIEW button. No proposals.</td></tr>
+<tr><td>Devin</td><td>Complete: no bugs, no Investigate flags, one Informational note.</td></tr>
+<tr><td>Greptile</td><td>Complete: no actionable findings.</td></tr>
+<tr><td>CI</td><td>Complete: every check passed.</td></tr>
+</table>
+</section>
+
+<section class="card">
+<h2>Worth knowing</h2>
+<ul>
+<li>Nobody has tried the fix in a running Bloom; the vitest test renders the real BloomPUB screen with its server calls mocked.</li>
+</ul>
+</section>
+</div>
+
+<div>
+<section class="card">
+<h2>Open decisions</h2>
+<p>None.</p>
+</section>
+</div>
+</div>
+</div>
+</body>
+</html>
