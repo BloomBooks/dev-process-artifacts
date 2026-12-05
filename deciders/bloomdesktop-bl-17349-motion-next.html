@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preflight: BL-17349</title>
+<style>
+:root { --bg:#fff; --fg:#1d1d1f; --muted:#5f6368; --line:#d9d9de; --ok:#1a7f37; --warn:#9a6700; }
+@media (prefers-color-scheme: dark) { :root { --bg:#17181a; --fg:#e8e8ea; --muted:#a0a3a8; --line:#33363a; --ok:#4ac26b; --warn:#d4a72c; } }
+body { background:var(--bg); color:var(--fg); font:16px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif; margin:0; padding:24px 16px; }
+main { max-width:820px; margin:0 auto; }
+h1 { font-size:1.5em; margin:0 0 4px; } h2 { font-size:1.15em; margin:28px 0 8px; }
+.sub { color:var(--muted); margin:0 0 20px; }
+table { border-collapse:collapse; width:100%; } td, th { border-bottom:1px solid var(--line); padding:6px 8px; text-align:left; vertical-align:top; }
+.ok { color:var(--ok); font-weight:600; } .warn { color:var(--warn); font-weight:600; }
+code { font-size:.92em; } a { color:inherit; }
+</style>
+</head>
+<body><main>
+<h1>Preflight: BL-17349</h1>
+<p class="sub">Talking Book: Next undone right after arriving at a page · <a href="https://github.com/BloomBooks/BloomDesktop/pull/9050">PR 9050</a> · <a href="https://issues.bloomlibrary.org/youtrack/issue/BL-17349">BL-17349</a> · head <code>7560607b9d</code> · by the Greenhouse Worker (work item 646) on Andrew Polk's machine</p>
+
+<h2>Problem</h2>
+<p>In the Talking Book tool, pressing Next (or Back, or clicking another sentence) in the first 0.6 s after the tool starts on a page is undone: the highlight moves to the next sentence and then jumps back to the first one. The nightly's Motion preview test hit this, because it pressed Next about 0.3 s after choosing By Sentence.</p>
+
+<h2>Cause</h2>
+<p>The toolbox calls each tool's <code>newPageReady()</code> a second time 600 ms after the first, and the visibility observer calls <code>handleNewPageReady()</code> again on the same page. On every call, the Talking Book tool moved the highlight back to the first sentence of the current text box. On a page whose image description the tool shows, the tool's own image-description setup, which ran alongside, did the same.</p>
+
+<h2>What the PR does</h2>
+<ul>
+<li>On master, every <code>handleNewPageReady()</code> call moves the highlight to the first sentence. With this PR, a repeated call for the same page body leaves a highlight that is still usable (on the page, in a visible recordable box, of the kind the recording mode records) where it is. A newly loaded page still starts at its first sentence.</li>
+<li>On master, <code>TalkingBookTool.newPageReady()</code> starts the image-description setup itself, without waiting, and that setup also resets the highlight. With this PR, the tool passes whether the descriptions should show into <code>handleNewPageReady()</code>, which shows or hides them before numbering the playback order (as on master) and then runs the setup under the same rule.</li>
+</ul>
+
+<h2>Where it stands</h2>
+<table>
+<tr><th>Step</th><th>State</th></tr>
+<tr><td>Fast gate (typecheck, eslint, Talking Book and image-description unit tests)</td><td class="ok">Clean: 264 tests pass</td></tr>
+<tr><td>Local review (light)</td><td class="ok">Done; its finding fixed</td></tr>
+<tr><td>Walkaround and /simplify</td><td class="ok">Done twice; one refactor proposal skipped as beyond this fix</td></tr>
+<tr><td>Devin</td><td class="ok">Clean at <code>7560607b9d</code>: its two findings fixed, threads answered and resolved</td></tr>
+<tr><td>Greptile</td><td class="ok">Its two findings fixed, threads answered and resolved; it reviews again when the PR is marked ready</td></tr>
+<tr><td>Related e2e specs</td><td class="ok">Test Cases 549, 487, 245, 512 and the game Play tab pass at <code>7560607b9d</code></td></tr>
+<tr><td>CI</td><td class="ok">No failing checks</td></tr>
+<tr><td>Test ideas on the card</td><td class="ok">Posted: nothing needs a person</td></tr>
+</table>
+
+<h2>Caveat</h2>
+<p><code>talking-book-comic-bubble-playback-order.spec.ts</code> (Test Case 320) fails at its first playback-order "+" click on this machine, and fails the same way on a master build, so it is not caused by this PR. It is not in a nightly shard.</p>
+
+<h2>Decisions for you</h2>
+<p>None. The PR is a product change, so it waits for a person's review.</p>
+</main></body>
+</html>
