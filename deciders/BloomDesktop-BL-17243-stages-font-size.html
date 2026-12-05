@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BL-17243 preflight report</title>
+<style>
+  :root { --bg:#faf8f4; --card:#fff; --line:#e4e0d8; --ink:#222; --muted:#666; --ok:#2e7d32; --accent:#1d94a4; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width:1100px; margin:0 auto; padding:24px 16px 48px; display:grid; grid-template-columns:minmax(0,2fr) minmax(0,1fr); gap:20px; }
+  main > * { min-width:0; }
+  header { grid-column:1 / -1; }
+  h1 { font-size:22px; margin:0 0 6px; }
+  h2 { font-size:17px; margin:0 0 10px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px 18px; margin-bottom:16px; }
+  .chips { display:flex; flex-wrap:wrap; gap:8px; margin:10px 0; }
+  .chip { display:inline-block; border:1px solid var(--line); border-radius:999px; padding:2px 10px; font-size:13px; background:#fff; color:var(--ink); text-decoration:none; }
+  a.chip { color:var(--accent); }
+  .ok { color:var(--ok); border-color:#b9dcbc; }
+  table { border-collapse:collapse; width:100%; font-size:14px; }
+  td, th { text-align:left; padding:6px 8px; border-top:1px solid var(--line); vertical-align:top; }
+  .num { font-family:ui-monospace, Consolas, monospace; font-variant-numeric:tabular-nums; }
+  img { max-width:100%; border:1px solid var(--line); border-radius:6px; }
+  @media (max-width:800px) { main { grid-template-columns:minmax(0,1fr); } }
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1>BL-17243: the Set Up Stages dialog uses the language's tool font size</h1>
+  <div>Preflight run by the Greenhouse Worker (work item 606) on Andrew Polk's machine. Every gate passed, every reviewer finished, and no decision waits on a person.</div>
+  <div class="chips">
+    <!-- pr-state:begin --><span class="chip" data-pr-state="draft">Draft PR</span><!-- pr-state:end -->
+    <span class="chip ok">Mergeable</span>
+    <span class="chip ok">Bots quiet</span>
+    <span class="chip ok">0 decisions waiting</span>
+  </div>
+  <div class="chips">
+    <a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9018">PR #9018</a>
+    <a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9018/files">Files changed</a>
+    <a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9018/commits">Commits</a>
+    <a class="chip" href="https://issues.bloomlibrary.org/youtrack/issue/BL-17243">BL-17243</a>
+    <a class="chip" href="https://devinreview.com/BloomBooks/BloomDesktop/pull/9018">Devin review</a>
+  </div>
+</header>
+
+<section>
+  <div class="card">
+    <h2>Problem</h2>
+    <p>In Collection Settings &gt; Languages &gt; More, a language can have a "Font size when displayed in tools", for scripts that are hard to read at the tools' usual size. The Decodable Reader tool's panel shows the language's letters at that size. However, the tool's Set Up Stages dialog ignored it: the language's letters and words there kept the dialog's own small sizes.</p>
+    <h2>Cause</h2>
+    <p>The toolbox gets the size only from a rule in a stylesheet that the toolbox frame loads. The dialog is rendered in the workspace's root page, which does not load that stylesheet, and the dialog's parts set only the language's font family.</p>
+    <h2>Fix</h2>
+    <ul>
+      <li>On master, Bloom tells the reader tools only the language's font name, and loading the reader settings does not wait for that answer. With this PR, <code>collection/languageFont</code> answers the font name and the tool size, the reader tools model keeps both, and the settings load is done only once that answer has arrived.</li>
+      <li>On master, the dialog sets only the font family of the language's text. With this PR, at a tool size the language's letters and words in the dialog take that size; on Auto they keep master's sizes.</li>
+      <li>On master, the letter buttons are 46 px in seven columns. With this PR, at a tool size the buttons grow to fit the letter, the grid shows as many columns as fit, and the column holding the grid scrolls to its lower rows. On Auto they are as on master.</li>
+      <li>On master, the New Sight Words and Letters boxes have fixed heights. With this PR, at a tool size they fit one and two lines of the larger text.</li>
+    </ul>
+    <img src="https://github.com/user-attachments/assets/ee6f4830-1207-48e9-b8a4-2b48269bf4e8" alt="The Set Up Stages dialog with the language at 26pt: the stage list, sight words, letter grid and matching words at 26pt, the letters column scrolling">
+  </div>
+
+  <div class="card">
+    <h2>What changed this run</h2>
+    <p>This was the first run. Besides the fix itself, two review findings changed the PR: Devin and Greptile both found that at 26pt the lower rows of letter buttons were cut off and could not be clicked, so the letters column now scrolls; and Greptile found that a setup dialog could open before Bloom's answer about the font arrived, so the settings load now waits for it. Each has a test that fails without it.</p>
+  </div>
+</section>
+
+<aside>
+  <div class="card">
+    <h2>Quality gate</h2>
+    <table>
+      <tr><td>Typecheck, lint, E2E typecheck</td><td class="ok">pass</td></tr>
+      <tr><td>Unit tests (reader setup, settings loading)</td><td class="ok"><span class="num">43</span> pass</td></tr>
+      <tr><td>E2E: the new spec and the reader-setup specs, default and nightly window sizes</td><td class="ok">pass</td></tr>
+      <tr><td>Local review</td><td class="ok">clean</td></tr>
+      <tr><td>Walkaround with /simplify</td><td class="ok">done</td></tr>
+    </table>
+  </div>
+  <div class="card">
+    <h2>Reviewer outcomes</h2>
+    <table>
+      <tr><td>Devin</td><td>1 bug, fixed and marked resolved by Devin; 1 informational flag, no change needed</td></tr>
+      <tr><td>Greptile</td><td>2 comments, both fixed, replied and resolved</td></tr>
+      <tr><td>CI</td><td>pr-automation passed</td></tr>
+    </table>
+  </div>
+  <div class="card">
+    <h2>Worth knowing</h2>
+    <p>On Auto in a narrow window, master's seven-column letter grid runs partly under the matching words panel. This PR leaves that as it is; it is <a href="https://issues.bloomlibrary.org/youtrack/issue/BL-17343">BL-17343</a>.</p>
+  </div>
+  <div class="card">
+    <h2>Open decisions</h2>
+    <p>None.</p>
+  </div>
+</aside>
+</main>
+</body>
+</html>
