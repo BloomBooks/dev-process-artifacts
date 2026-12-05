@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preflight: PR 21 chip patch</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  body { margin: 0; background: #faf8f4; color: #2b2a28; font: 15px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  h1, h2, h3 { font-family: Georgia, "Times New Roman", serif; font-weight: 600; margin: 0 0 .5em; }
+  h1 { font-size: 1.5rem; } h2 { font-size: 1.15rem; } h3 { font-size: 1rem; margin-top: 1em; }
+  a { color: #1f5f8b; }
+  code { font-family: ui-monospace, Consolas, monospace; font-size: .9em; background: #f1eee7; padding: 0 .25em; border-radius: 3px; }
+  .wrap { max-width: 1200px; margin: 0 auto; padding: 24px 16px 48px; }
+  header { margin-bottom: 20px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+  .chip { display: inline-block; padding: 2px 10px; border: 1px solid #d8d2c4; border-radius: 999px; background: #fff; font-size: .85rem; text-decoration: none; color: inherit; }
+  .chip.ok { border-color: #9cc5a1; background: #eef7ef; }
+  .grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 20px; }
+  .grid > * { min-width: 0; }
+  @media (max-width: 860px) { .grid { grid-template-columns: minmax(0, 1fr); } }
+  .card { background: #fff; border: 1px solid #e3ddd0; border-radius: 8px; padding: 16px 18px; margin-bottom: 16px; }
+  table { border-collapse: collapse; width: 100%; }
+  th, td { text-align: left; padding: 6px 8px; border-top: 1px solid #eee7da; vertical-align: top; }
+  th { font-weight: 600; }
+  .numeral { font-variant-numeric: tabular-nums; font-family: ui-monospace, Consolas, monospace; font-size: .9em; }
+  .tablewrap { overflow-x: auto; }
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>Preflight report: patch-report-chip.mjs sets data-pr-state in JSON page data</h1>
+  <div>Preflight ran clean on BloomBooks/bloom-team-skills PR 21 (branch <code>greenhouse-642-chip-state</code>), for Greenhouse work item 642.</div>
+  <div class="chips">
+    <!-- pr-state:begin --><span class="chip" data-pr-state="draft">Draft PR</span><!-- pr-state:end -->
+    <span class="chip ok">Mergeable</span>
+    <span class="chip ok">Bots quiet</span>
+    <span class="chip ok">0 decisions waiting</span>
+  </div>
+  <div class="chips">
+    <a class="chip" href="https://github.com/BloomBooks/bloom-team-skills/pull/21">PR #21</a>
+    <a class="chip" href="https://github.com/BloomBooks/bloom-team-skills/pull/21/files">Files changed</a>
+    <a class="chip" href="https://github.com/BloomBooks/bloom-team-skills/pull/21/commits">Commits</a>
+    <a class="chip" href="https://devinreview.com/BloomBooks/bloom-team-skills/pull/21">Devin</a>
+    <a class="chip" href="https://app.greptile.com/-/switch-tenant?tenant=bloom&amp;next=%2Fbloombooks%2Fbloom-team-skills%2Fpull%2F21">Greptile</a>
+  </div>
+</header>
+
+<div class="grid">
+<main>
+  <section class="card">
+    <h2>What this PR is about</h2>
+    <h3>Problem</h3>
+    <p><code>request-peer-review</code> and <code>merge-without-peer-review</code> run <code>patch-report-chip.mjs</code> to change a published preflight report's PR-state chip from "Draft PR" to "Ready for review" or "Merged". On a report that the decider's <code>build-form.mjs</code> built, the chip sits inside JSON page data, where its quotes are escaped. On main, the script matched only an unescaped <code>data-pr-state="…"</code>, so it changed the label, left the attribute at <code>draft</code>, and still printed <code>patched</code>. That happened on BloomDesktop PR 8887 and PR 8977.</p>
+    <h3>Cause</h3>
+    <p>The script's patterns knew only the raw-HTML shape. Besides the escaped quotes, <code>build-form.mjs</code> now writes every <code>&lt;</code> in its page data as a JSON unicode escape, so on a page built today the script would not even find the markers.</p>
+    <h3>What the PR does</h3>
+    <ul>
+      <li>On main, the script finds the markers, the attribute and the label only in raw HTML. With this PR, it also finds them in JSON page data, and each region keeps the escaping that it had.</li>
+      <li>On main, the script prints <code>patched</code> whatever it managed to change. With this PR, a marked chip without an attribute or label that it knows makes it write nothing, print <code>NOT PATCHED</code> and exit 3; <code>before-merge-or-peer-review.md</code> says what to do then.</li>
+      <li><code>decider/build-form.mjs</code> now exports <code>scriptJson</code>, so the new test builds the page-data shape with the code that builds real pages.</li>
+      <li>The papercut's entry in PAPERCUTS.md is deleted.</li>
+    </ul>
+    <p>No product code changes.</p>
+  </section>
+
+  <section class="card">
+    <h2>Quality gate</h2>
+    <div class="tablewrap"><table>
+      <tr><th>Check</th><th>Result</th></tr>
+      <tr><td>Typecheck</td><td>N/A — none in this repo</td></tr>
+      <tr><td>Lint</td><td>N/A — none in this repo</td></tr>
+      <tr><td>Node tests (<code>node --test</code>), related</td><td><span class="numeral">97 passed · 1 skipped · 0 failed</span> (patch-report-chip and decider tests, at HEAD's tree)</td></tr>
+      <tr><td>Node tests, whole repo (CI)</td><td>passed on GitHub at HEAD</td></tr>
+      <tr><td>Merge with main</td><td>already up to date; GitHub reports it mergeable</td></tr>
+    </table></div>
+  </section>
+
+  <section class="card">
+    <h2>What changed this run</h2>
+    <p>This run wrote the fix and its tests, tidied both after the walkaround's <code>/simplify</code>, and added the two failure-case tests that Greptile asked for. See the <a href="https://github.com/BloomBooks/bloom-team-skills/pull/21/commits">commits</a>.</p>
+  </section>
+
+  <section class="card">
+    <h2>Reviewer outcomes</h2>
+    <div class="tablewrap"><table>
+      <tr><th>Reviewer</th><th>Outcome</th></tr>
+      <tr><td>Local review</td><td>Light sub-agent pass: clean, no findings.</td></tr>
+      <tr><td>Walkaround</td><td>Two passes with <code>/simplify</code>: the check now runs before the patch with the same patterns, the test uses build-form's own <code>scriptJson</code>, and the tests share helpers. No proposals.</td></tr>
+      <tr><td>Devin</td><td>Complete at HEAD <code>b452169</code>: no bugs, no flags.</td></tr>
+      <tr><td>Greptile</td><td>Complete at <code>00db891</code>: one finding, missing failure-case tests, <a href="https://github.com/BloomBooks/bloom-team-skills/pull/21#discussion_r4811649877">fixed and resolved</a>. It has not reviewed the last commit, which only adds those tests.</td></tr>
+      <tr><td>CI</td><td>Complete: <code>test</code> passed at HEAD.</td></tr>
+      <tr><td>Repo checks</td><td>None declared in this repo.</td></tr>
+    </table></div>
+  </section>
+</main>
+
+<aside>
+  <section class="card">
+    <h2>Open decisions</h2>
+    <p>None. The PR changes no product code, so the Greenhouse worker merges it once preflight is clean.</p>
+  </section>
+</aside>
+</div>
+</div>
+</body>
+</html>
