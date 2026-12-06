@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preflight BL-17361</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--ground:#faf7f2;--card:#fff;--line:#e4ddd2;--ink:#2b2722;--muted:#6b6358;--accent:#2f6f5e}
+body{background:var(--ground);color:var(--ink);font:15px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif;padding:24px 16px}
+h1,h2,h3{font-family:Georgia,"Times New Roman",serif;font-weight:600}
+h1{font-size:1.5rem;margin-bottom:6px}h2{font-size:1.15rem;margin-bottom:10px}h3{font-size:1rem;margin:12px 0 4px}
+a{color:var(--accent)}
+.wrap{max-width:1200px;margin:0 auto}
+.grid{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:20px;margin-top:18px}
+.grid>*{min-width:0}
+@media (max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:16px 18px;margin-bottom:16px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.chip{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:2px 10px;font-size:.85rem;background:#fff}
+.chip.ok{border-color:#9cc5b6;background:#eef7f3}
+ul{padding-left:20px}li{margin:4px 0}p{margin:6px 0}
+table{border-collapse:collapse;width:100%}td,th{border-top:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+th{font-weight:600;color:var(--muted)}
+.numeral{font-variant-numeric:tabular-nums;font-family:ui-monospace,Consolas,monospace;font-size:.9em}
+.muted{color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>BL-17361: Listen and Check note the length of a recording that loaded late</h1>
+<p class="muted">Preflight by the Greenhouse Worker (work item 706, Andrew Polk's machine, Opus 5.5), 2026-12-06, at head <span class="numeral">ff65144279</span>.</p>
+<div class="chips">
+<!-- pr-state:begin --><span class="chip" data-pr-state="draft">Draft PR</span><!-- pr-state:end -->
+<span class="chip ok">Mergeable</span>
+<span class="chip ok">Bots quiet</span>
+<span class="chip ok">0 decisions waiting</span>
+</div>
+<div class="chips">
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9060" target="_blank" rel="noopener">PR #9060</a>
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9060/files" target="_blank" rel="noopener">Files changed</a>
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9060/commits" target="_blank" rel="noopener">Commits</a>
+<a class="chip" href="https://issues.bloomlibrary.org/youtrack/issue/BL-17361" target="_blank" rel="noopener">BL-17361</a>
+<a class="chip" href="https://devinreview.com/BloomBooks/BloomDesktop/pull/9060" target="_blank" rel="noopener">Devin review</a>
+</div>
+
+<div class="grid">
+<div>
+<section class="card">
+<h2>What this PR is about</h2>
+<h3>Problem</h3>
+<p>When a whole-text-box recording finishes loading in the Talking Book tool only after its page has been left, Bloom never learns the recording's length, and pressing Listen or Check on the page afterwards does not learn it either. The Motion tool and a published motion book time each page by that length, so such a page moves for the default 4 seconds (or for an earlier recording's length) instead of for as long as its narration. The nightly run of 2026-12-06 hit this in the paragraph motion timing test.</p>
+<h3>Cause</h3>
+<p>The tool notes a length only when its player loads a recording. A load that finished after the page changed had no element to note it on, and on coming back the player still held that recording, so it never loaded it again; Listen and Check played it without noting anything.</p>
+<h3>What the PR does</h3>
+<ul>
+<li>On master, playing a recording notes nothing. With this PR, Listen, Check and the other segment playback will note the length that the player already knows, replacing a missing or different one, and only when the player holds the current element's own recording file (the Motion preview can leave another element's recording in the shared player).</li>
+<li>A new end-to-end test makes the late load happen on purpose (it holds the player's request until the page is left) and checks Listen and Check, with and without an earlier recording.</li>
+</ul>
+</section>
+
+<section class="card">
+<h2>Quality gate</h2>
+<table>
+<tr><th>Check</th><th>Result</th></tr>
+<tr><td>Typecheck (front end, e2e)</td><td>pass</td></tr>
+<tr><td>Lint (changed front-end file)</td><td>pass <span class="numeral">0 errors</span>; its warnings are all on lines this PR does not touch</td></tr>
+<tr><td>Merge with master</td><td>clean, up to date</td></tr>
+<tr><td>End-to-end tests (Playwright)</td><td>the new spec <span class="numeral">4 passed</span>, and all 4 fail without the change; the nightly's paragraph motion timing spec <span class="numeral">1 passed</span></td></tr>
+<tr><td>Front-end unit tests (vitest)</td><td>not run: no unit test reaches the changed playback code</td></tr>
+<tr><td>C# tests</td><td>not run: no C# in the diff</td></tr>
+</table>
+</section>
+
+<section class="card">
+<h2>What changed this run</h2>
+<p>Made the fix and its test, then answered the reviewers: the length is now taken only from the current element's own file (Devin), Check notes it too, and the test waits for the late load to finish before returning to the page (Greptile). See the <a href="https://github.com/BloomBooks/BloomDesktop/pull/9060/commits" target="_blank" rel="noopener">commits</a>.</p>
+</section>
+
+<section class="card">
+<h2>Reviewer outcomes</h2>
+<table>
+<tr><th>Reviewer</th><th>Outcome</th></tr>
+<tr><td>Local review (light sub-agent pass)</td><td>One finding fixed (an earlier recording's length had to be replaced, not kept); one settled by a negative run.</td></tr>
+<tr><td>Walkaround and /simplify</td><td>6 small changes, no proposals.</td></tr>
+<tr><td>Devin</td><td>Complete: one bug (after the Motion preview, the shared player could hold another sentence's recording, whose length Listen would have noted on the wrong sentence). Fixed; Devin's review of the fix marks it resolved, and its <a href="https://github.com/BloomBooks/BloomDesktop/pull/9060#discussion_r4815357893" target="_blank" rel="noopener">thread</a> is resolved. No flags.</td></tr>
+<tr><td>Greptile</td><td>Complete: two findings, both fixed and resolved (<a href="https://github.com/BloomBooks/BloomDesktop/pull/9060#discussion_r4815346103" target="_blank" rel="noopener">Check did not note the length</a>, <a href="https://github.com/BloomBooks/BloomDesktop/pull/9060#discussion_r4815346105" target="_blank" rel="noopener">the test raced the load</a>).</td></tr>
+<tr><td>CI</td><td>pr-automation passed; no-dependency-changes skipped (no dependency changes).</td></tr>
+</table>
+</section>
+
+<section class="card">
+<h2>Worth knowing</h2>
+<ul>
+<li>A recording made with a microphone has not been tried by hand; the tests import recording files. The card's test ideas ask a tester to try it.</li>
+</ul>
+</section>
+</div>
+
+<div>
+<section class="card">
+<h2>Open decisions</h2>
+<p>None. The PR is ready for a person's review.</p>
+</section>
+</div>
+</div>
+</div>
+</body>
+</html>
