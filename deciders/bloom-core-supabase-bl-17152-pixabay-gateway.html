@@ -39,7 +39,7 @@ th{font-weight:600;font-size:13px;color:#555}
 <body>
 <div class="wrap">
 <h1>Preflight: Pixabay through a Bloom-held key</h1>
-<p class="summary">Third preflight run on BL-17152's worker side, after the KV namespaces were created and bound. The gates are green except CI, which GitHub has not started yet, and no decision is open. Merging now waits only on the <code>PIXABAY_KEY</code> secret on production.</p>
+<p class="summary">Fourth preflight run on BL-17152's worker side, after fixes from three audits of the PR (correctness, simplification, security). The gates are green and the reviewers have finished. No decision is open. Merging waits only on the <code>PIXABAY_KEY</code> secret on production.</p>
 <div class="chips">
 <!-- pr-state:begin --><span class="chip" data-pr-state="draft">Draft PR</span><!-- pr-state:end -->
 <span class="chip ok">Mergeable</span>
@@ -67,7 +67,7 @@ th{font-weight:600;font-size:13px;color:#555}
 <li><b>New shared pipeline.</b> Every service's requests are normalized or rejected, checked against the KV cache, and sent to the provider in a request built from scratch (its own origin only, no caller headers, a User-Agent naming Bloom, no redirects). A 200 passes through unchanged and is cached; errors leave as JSON <code>{ code, retryAfterSeconds? }</code>.</li>
 <li><b>New Pixabay module.</b> <code>q</code> and <code>page</code>, or a numeric <code>id</code>, plus <code>lang</code>; always safe search and 20 a page; cached for 24 hours, as Pixabay requires; the wait on a 429 from <code>X-RateLimit-Reset</code> or <code>Retry-After</code>.</li>
 <li><b>Which functions go to Supabase, per environment.</b> On develop, <code>worker.js</code> holds one list (<code>fs</code>, <code>social</code>, <code>subscriptionInfo</code>), and production's code was pasted in by hand with a shorter one, so its subscription lookups stay on Azure. With this PR, each worker reads its list from a <code>SUPABASE_FUNCTIONS</code> array in <code>wrangler.toml</code>: production <code>fs</code> and <code>social</code>, staging all three.</li>
-<li><b>Config.</b> On develop, <code>wrangler.toml</code> has no KV binding or logs setting. With this PR, it binds <code>GATEWAY_CACHE</code> to each worker's own KV namespace and turns on Workers logs.</li>
+<li><b>Config.</b> On develop, <code>wrangler.toml</code> has no KV binding or logs setting. With this PR, it binds <code>GATEWAY_CACHE</code> to each worker's own KV namespace and turns on Workers logs, which cover every route of the worker, so the request URLs of <code>fs</code> and <code>social</code> calls are now retained too.</li>
 <li><b>Deploying.</b> On develop, the README describes pasting <code>worker.js</code> into the dashboard. With this PR, it says to deploy with Wrangler only, including <code>versions upload</code> / <code>versions deploy</code>.</li>
 </ul>
 </div>
@@ -87,8 +87,8 @@ th{font-weight:600;font-size:13px;color:#555}
 <tr><th>Check</th><th>Result</th></tr>
 <tr><td>Type check (<code>deno check</code>)</td><td>passed</td></tr>
 <tr><td>Lint (<code>deno lint</code> on the changed files)</td><td>passed</td></tr>
-<tr><td>Deno tests (<code>pnpm test:ci</code>, whole suite) at a822f28</td><td><span class="numeral">149 passed · 0 failed</span></td></tr>
-<tr><td>CI (<code>test</code>)</td><td>not run yet: GitHub started no run on the push, and a manual run (<a href="https://github.com/BloomBooks/bloom-core-supabase/actions/runs/47900281002" target="_blank" rel="noopener">47900281002</a>) is still queued. The same 149 tests passed locally at a822f28, and CI passed at 8f42a5a.</td></tr>
+<tr><td>Deno tests (<code>pnpm test:ci</code>, whole suite) at e01f2f7</td><td><span class="numeral">150 passed · 0 failed</span></td></tr>
+<tr><td>CI (<code>test</code>)</td><td>passed at e01f2f7</td></tr>
 <tr><td>Wrangler dry runs</td><td>production bundles <code>["fs","social"]</code> and its own KV namespace, staging <code>["fs","social","subscriptionInfo"]</code> and its own</td></tr>
 <tr><td>Up to date with develop</td><td>yes</td></tr>
 <tr><td>Other stacks</td><td>N/A: the repo's only suite is Deno</td></tr>
@@ -97,7 +97,7 @@ th{font-weight:600;font-size:13px;color:#555}
 
 <div class="card">
 <h2>What changed this run</h2>
-<p>The coordinator replaced the two placeholder KV ids in <code>wrangler.toml</code> with the real namespaces (3f572de) and checked on staging that a repeated search comes from KV. The README's setup step now says how a new worker gets its namespace instead of pointing at placeholders (a822f28). <a href="https://github.com/BloomBooks/bloom-core-supabase/pull/17/commits" target="_blank" rel="noopener">Commits</a></p>
+<p>Fixes from three audits (e01f2f7). A module now names the header holding its wait after a 429, so the header parsing exists once. A failed provider request is logged with the key replaced, because an error's message can quote the URL. The worker throws when <code>SUPABASE_FUNCTIONS</code> is missing instead of sending everything to Azure. Redundant guards and the cache key's sort are gone, <code>.gitignore</code> covers a local <code>wrangler dev</code> setup, and the README points to <code>gateway/index.js</code> for the pipeline. Before that, the KV namespaces were bound (3f572de) and staging was checked to answer a repeated search from KV. <a href="https://github.com/BloomBooks/bloom-core-supabase/pull/17/commits" target="_blank" rel="noopener">Commits</a></p>
 </div>
 
 <div class="card">
@@ -105,10 +105,10 @@ th{font-weight:600;font-size:13px;color:#555}
 <table>
 <tr><th>Reviewer</th><th>Outcome</th></tr>
 <tr><td>Local review</td><td>Light sub-agent pass: clean, no findings.</td></tr>
-<tr><td>Walkaround</td><td>Nothing to change in a one-step README edit; <code>/simplify</code> not needed, since no code was added or restructured since the last walkaround.</td></tr>
-<tr><td>Devin</td><td>Complete on a822f28: nothing new. It marks its one bug (a production deploy would also move <code>subscriptionInfo</code> to Supabase) fixed; the decision is recorded in its <a href="https://github.com/BloomBooks/bloom-core-supabase/pull/17#discussion_r4829796407" target="_blank" rel="noopener">thread</a>, which is resolved. Nothing new; one informational note, nothing to do.</td></tr>
-<tr><td>Greptile</td><td>Complete on 8f42a5a: no new findings. Not asked again for a822f28, which changes only the KV ids and one README step. Its two earlier findings are fixed and resolved: the same production-list issue (<a href="https://github.com/BloomBooks/bloom-core-supabase/pull/17#discussion_r4829779149" target="_blank" rel="noopener">thread</a>) and an uncaught body-read failure (<a href="https://github.com/BloomBooks/bloom-core-supabase/pull/17#discussion_r4829779165" target="_blank" rel="noopener">thread</a>).</td></tr>
-<tr><td>CI</td><td>Queued on GitHub for a822f28, not started; passed on 8f42a5a. The change since is in <code>wrangler.toml</code> ids and one README step.</td></tr>
+<tr><td>Walkaround</td><td>3 cleanups kept from <code>/simplify</code> (the error is logged with the key replaced rather than only its name, the README pointer and its dashboard rate-limit line, a simpler header loop). Skipped: a test that parses <code>wrangler.toml</code> (would need a new TOML dependency; the dry runs check it), a runtime check of <code>SUPABASE_FUNCTIONS_HOST</code> (unchanged code), and treating a missing KV binding as a broken deploy (the audit keeps it a cache miss).</td></tr>
+<tr><td>Devin</td><td>Complete on e01f2f7. One new bug: the cache key no longer sorts its parameters, so entries that staging cached before this change are missed once. That is not an ongoing issue, only one extra Pixabay call per cached search on staging within a day (<a href="https://github.com/BloomBooks/bloom-core-supabase/pull/17#discussion_r4832603962" target="_blank" rel="noopener">thread</a>, resolved). Its earlier bug stays fixed; one informational note, nothing to do.</td></tr>
+<tr><td>Greptile</td><td>Complete on e01f2f7 (asked to re-review): no new findings. Its two earlier findings are fixed and resolved (<a href="https://github.com/BloomBooks/bloom-core-supabase/pull/17#discussion_r4829779149" target="_blank" rel="noopener">production list</a>, <a href="https://github.com/BloomBooks/bloom-core-supabase/pull/17#discussion_r4829779165" target="_blank" rel="noopener">body read</a>).</td></tr>
+<tr><td>CI</td><td>Complete: <code>test</code> passed on e01f2f7.</td></tr>
 </table>
 </div>
 </div>
