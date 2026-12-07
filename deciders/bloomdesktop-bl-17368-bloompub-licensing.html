@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BL-17368 Preflight Report</title>
+<style>
+/* Layout: two columns on wide screens (report left, decisions right), one column when narrow. Light only, per the preflight report spec. */
+:root {
+  --ground: #f7f6f2;
+  --card: #ffffff;
+  --ink: #23262b;
+  --muted: #5d636c;
+  --line: #dddbd3;
+  --accent: #2f5d8a;
+  --good: #2c6e3f;
+  --serif: Georgia, "Times New Roman", serif;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --mono: ui-monospace, Consolas, "Cascadia Mono", monospace;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--ground); color: var(--ink); font: 15px/1.55 var(--sans); }
+.wrap { max-width: 1200px; margin: 0 auto; padding-block: 28px 48px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+h1, h2, h3 { font-family: var(--serif); font-weight: 600; text-wrap: balance; margin: 0; }
+h1 { font-size: 1.6rem; }
+h2 { font-size: 1.2rem; margin-bottom: 10px; }
+h3 { font-size: 1rem; margin: 14px 0 4px; }
+p { margin: 0 0 10px; max-width: 70ch; }
+a { color: var(--accent); }
+a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+header { display: grid; gap: 10px; margin-bottom: 22px; }
+.summary { color: var(--muted); }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { display: inline-block; border: 1px solid var(--line); background: var(--card); border-radius: 999px; padding: 2px 12px; font-size: 0.85rem; }
+.chip.ok { border-color: var(--good); color: var(--good); }
+.grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 22px; align-items: start; }
+.grid > * { min-width: 0; }
+@media (max-width: 860px) { .grid { grid-template-columns: minmax(0, 1fr); } }
+.col { display: grid; gap: 18px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 18px 20px; }
+ul { margin: 0 0 10px; padding-left: 20px; }
+li { margin-bottom: 6px; }
+.table { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 0.92rem; }
+th, td { text-align: left; vertical-align: top; padding: 7px 8px; border-top: 1px solid var(--line); }
+th { font-weight: 600; color: var(--muted); font-size: 0.82rem; letter-spacing: 0.03em; text-transform: uppercase; border-top: none; }
+.numeral { font-family: var(--mono); font-variant-numeric: tabular-nums; font-size: 0.88rem; }
+code { font-family: var(--mono); font-size: 0.88em; }
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>BL-17368: show a publish error that arrives after its task's answer</h1>
+  <p class="summary">Preflight on branch <code>BL-17368-bloompub-licensing</code> at <span class="numeral">7a65f7c878</span>, 2026-12-07, by the Greenhouse Worker (work item 1141). Every reviewer finished; nothing waits on a decision.</p>
+  <div class="chips">
+    <!-- pr-state:begin --><span class="chip" data-pr-state="draft">Draft PR</span><!-- pr-state:end -->
+    <span class="chip ok">Mergeable</span>
+    <span class="chip ok">Bots quiet</span>
+    <span class="chip ok">0 decisions waiting</span>
+  </div>
+  <div class="chips">
+    <a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9070" target="_blank" rel="noopener">PR #9070</a>
+    <a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9070/files" target="_blank" rel="noopener">Files changed</a>
+    <a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9070/commits" target="_blank" rel="noopener">Commits</a>
+    <a class="chip" href="https://issues.bloomlibrary.org/youtrack/issue/BL-17368" target="_blank" rel="noopener">BL-17368</a>
+    <a class="chip" href="https://devinreview.com/BloomBooks/BloomDesktop/pull/9070" target="_blank" rel="noopener">Devin review</a>
+  </div>
+</header>
+
+<div class="grid">
+<div class="col">
+  <section class="card">
+    <h2>What this PR is about</h2>
+    <h3>Problem</h3>
+    <p>When a publish screen's preview fails with a message the user must read, the progress dialog can close by itself and take the message with it. The 2026-12-07 nightly hit this on BloomPUB with a book that is not licensed for the collection's language: the licensing message flashed in the dialog as it faded out, and the dialog had no Close button. A user in that case sees a blank preview and disabled Save/Share buttons with no explanation.</p>
+    <h3>Cause</h3>
+    <p>Bloom sends progress messages over the websocket and answers the request that started the task over http, on another connection, so the http answer can arrive before the last message. <code>PublishProgressDialog</code> takes the answer as "the task is done": when it has seen no problem by then, it closes and clears itself, and the error that arrives a moment later lands in a dialog that is already closing. The failed run's trace shows exactly that.</p>
+    <h3>What the PR does</h3>
+    <ul>
+      <li>On master, an Error or Warning that arrives after the dialog closed itself is never seen. With this PR, it will open the dialog again in its finished state, with its Close button. This is in the shared dialog, so it holds for the BloomPUB, ePUB and Audio or Video screens.</li>
+      <li>A late Note or progress line still leaves the dialog closed, as on master; a Note can come after Stop Publishing during a USB copy and needs no action.</li>
+      <li>An old commented-out attempt at the same thing is removed.</li>
+    </ul>
+  </section>
+
+  <section class="card">
+    <h2>Quality gate</h2>
+    <div class="table"><table>
+      <tr><th>Check</th><th>Result</th></tr>
+      <tr><td>Typecheck (<code>pnpm typecheck</code>)</td><td>passed</td></tr>
+      <tr><td>Lint (eslint on the changed files)</td><td>passed: <span class="numeral">0 errors</span>; 2 warnings, both in lines this PR did not change</td></tr>
+      <tr><td>TypeScript tests (vitest related)</td><td>passed: <span class="numeral">5 of 5</span> in <code>PublishProgressDialog.test.tsx</code>, the only test that reaches the changed file</td></tr>
+      <tr><td>C# tests</td><td>not run: no C# in the diff</td></tr>
+      <tr><td>E2E specs at the nightly's window size (repo check)</td><td>did not apply: no <code>src/BloomE2E/tests/*.spec.ts</code> changed</td></tr>
+      <tr><td>Merge with master</td><td>already up to date at <span class="numeral">6426a8425f</span></td></tr>
+    </table></div>
+  </section>
+
+  <section class="card">
+    <h2>What changed this run</h2>
+    <p>First run. Two commits: the fix with its test, then a narrowing of the fix so that a late Note no longer reopens the dialog, in answer to Devin. See the <a href="https://github.com/BloomBooks/BloomDesktop/pull/9070/commits" target="_blank" rel="noopener">commit list</a>.</p>
+  </section>
+
+  <section class="card">
+    <h2>Reviewer outcomes</h2>
+    <div class="table"><table>
+      <tr><th>Reviewer</th><th>Outcome</th></tr>
+      <tr><td>Local review (light sub-agent pass)</td><td>Clean, no findings.</td></tr>
+      <tr><td>Walkaround</td><td>Removed an old commented-out attempt at the same fix; no proposals. <code>/simplify</code> ran on the first pass; the second pass, after Devin's fix, needed none.</td></tr>
+      <tr><td>Devin</td><td>Complete. Its first review raised one bug (a Note after Stop Publishing over USB would reopen the dialog), fixed in <span class="numeral">7a65f7c878</span>; <a href="https://github.com/BloomBooks/BloomDesktop/pull/9070#discussion_r4826651267" target="_blank" rel="noopener">its thread</a> is resolved. The re-review of the head raised nothing new.</td></tr>
+      <tr><td>Greptile</td><td>Complete on <span class="numeral">c4acb17213</span>: "safe to merge", no findings. Not re-triggered for the small fix-up commit.</td></tr>
+      <tr><td>CI</td><td>Complete: pr-automation passed; no-dependency-changes skipped.</td></tr>
+      <tr><td>Repo check: e2e specs at nightly size</td><td>Did not apply: no spec changed.</td></tr>
+    </table></div>
+  </section>
+
+  <section class="card">
+    <h2>Worth knowing</h2>
+    <ul>
+      <li>The race cannot be forced in a running Bloom, so no one has seen the fix in the app; the vitest test reproduces the order of events, and the next nightlies of <code>publish-unlicensed-language.spec.ts</code> are the live check.</li>
+    </ul>
+  </section>
+</div>
+
+<div class="col">
+  <section class="card">
+    <h2>Open decisions</h2>
+    <p>None. The PR is ready for a person's review.</p>
+  </section>
+</div>
+</div>
+</div>
+</body>
+</html>
