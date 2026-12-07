@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preflight BL-17370</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#faf8f4;color:#222;font:15px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif;padding:24px 16px}
+main{max-width:860px;margin:0 auto}
+h1,h2{font-family:Georgia,"Times New Roman",serif;font-weight:600}
+h1{font-size:24px;margin-bottom:6px}
+h2{font-size:18px;margin:0 0 8px}
+.card{background:#fff;border:1px solid #e3ded4;border-radius:8px;padding:16px 18px;margin:14px 0;min-width:0}
+.chips span{display:inline-block;border:1px solid #cfc8b8;border-radius:999px;padding:1px 10px;margin:4px 6px 0 0;font-size:13px}
+.ok{background:#e9f5ec;border-color:#9ccaa8!important}
+.links a{margin-right:14px}
+a{color:#1f5aa6}
+p+p,ul{margin-top:8px}
+ul{padding-left:20px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+td,th{border-top:1px solid #eee;padding:6px 8px;text-align:left;vertical-align:top}
+.wrap{overflow-x:auto}
+code{font-size:13px;background:#f3f0ea;padding:0 3px;border-radius:3px}
+</style>
+</head>
+<body>
+<main>
+<h1>BL-17370: renamed-folder e2e test leaves Bloom's access-check folder out of its copy</h1>
+<div class="chips"><span id="pr-state">PR open, ready for review</span><span class="ok">Preflight clean</span><span>Test-only change</span><span>No open decisions</span></div>
+<p class="links" style="margin-top:10px"><a href="https://github.com/BloomBooks/BloomDesktop/pull/9068">PR 9068</a><a href="https://github.com/BloomBooks/BloomDesktop/pull/9068/files">Files</a><a href="https://issues.bloomlibrary.org/youtrack/issue/BL-17370">BL-17370</a><a href="https://app.devin.ai/review/BloomBooks/BloomDesktop/pull/9068">Devin review</a></p>
+<p style="font-size:13px;color:#666">Branch <code>BL-17370-access-check-copy</code> at <code>68f2d5a269</code>. Greenhouse Worker, work item 1139, Andrew Polk's machine, Opus 5.5. 2026-12-07.</p>
+
+<div class="card">
+<h2>What this PR is about</h2>
+<p><b>Problem.</b> The nightly of 2026-12-07 failed <code>team-collection-renamed-folder.spec.ts</code> (Test Case 809) in its first step: the test's copy of the collection folder threw EPIPE, "being used by another process", on <code>.bloom-access-check-9449093e</code> in that folder. The same commit had passed the night before.</p>
+<p><b>Cause.</b> The test copies the folder of the collection that Bloom has open. When a collection opens, Bloom checks in the background that it may write there: it makes a <code>.bloom-access-check-&lt;id&gt;</code> folder, changes files in it, renames it and deletes it. A copy that reaches that folder while Bloom renames or deletes it fails. Bloom is right to make that folder, which is no part of the collection, so the fault is in the test.</p>
+<p><b>Fix.</b> On master, the test copies everything in the open collection's folder. With this PR, the copy will leave out any folder whose name starts with <code>.bloom-access-check-</code>, including its renamed form. Node checks the filter before it reads an entry, so the copy never touches that folder.</p>
+</div>
+
+<div class="card">
+<h2>Quality gate</h2>
+<div class="wrap"><table>
+<tr><th>Check</th><th>Result</th></tr>
+<tr><td>E2E typecheck (<code>pnpm run typecheck</code>)</td><td>passed</td></tr>
+<tr><td>Prettier</td><td>passed</td></tr>
+<tr><td>The spec, 10 runs in a row on this machine</td><td>10 of 10 passed</td></tr>
+<tr><td>Repo check: the spec at the nightly's window size, headless</td><td>passed</td></tr>
+<tr><td>C# and front-end unit tests</td><td>not run: no product code in the diff</td></tr>
+</table></div>
+</div>
+
+<div class="card">
+<h2>What changed this run</h2>
+<p>One commit on top of master adds the copy's filter and a two-line comment; the walkaround shortened that comment.</p>
+</div>
+
+<div class="card">
+<h2>Reviewer outcomes</h2>
+<div class="wrap"><table>
+<tr><th>Reviewer</th><th>State at 68f2d5a269</th></tr>
+<tr><td>Local review (light)</td><td>clean</td></tr>
+<tr><td>Walkaround and /simplify</td><td>1 change (shorter comment), no proposals</td></tr>
+<tr><td>Devin</td><td>complete: no bugs, no flags</td></tr>
+<tr><td>Greptile</td><td>complete: "test-only change appears safe to merge", no inline findings</td></tr>
+<tr><td>CI</td><td>pr-automation passed; no-dependency-changes skipped</td></tr>
+</table></div>
+</div>
+
+<div class="card">
+<h2>Worth knowing</h2>
+<ul>
+<li>A scratch race on this machine (Node 24.15.0) copied a small folder 100 times while another process repeated Bloom's probe steps in it: without the filter 53 of 100 copies failed (14 with ENOENT on the probe folder, 39 with Node aborting); with the filter all 100 succeeded.</li>
+<li>Three other places in the e2e code copy a collection that Bloom has open (the failure-evidence copy in <code>fixtures/bloomTest.ts</code>, <code>copyWhatCanBeRead</code> in <code>helpers/teammate.ts</code>, and the network-drive spec's evidence copy). They catch their own errors, so they fail no test, but on a run that hits the race they may keep less evidence.</li>
+</ul>
+</div>
+</main>
+</body>
+</html>
