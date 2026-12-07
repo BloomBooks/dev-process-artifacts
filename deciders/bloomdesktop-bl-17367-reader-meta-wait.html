@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preflight BL-17367</title>
+<style>
+:root { --bg:#fbfaf7; --fg:#22211f; --muted:#6b6862; --line:#e4e1da; --ok:#2f7d4f; --warn:#a35d00; --chip:#efece5; --link:#1f5fa8; }
+@media (prefers-color-scheme: dark) { :root { --bg:#1c1b19; --fg:#ecebe7; --muted:#a29f98; --line:#3a3833; --ok:#6cc08f; --warn:#e0a24d; --chip:#2a2926; --link:#8ab8ef; } }
+body { background:var(--bg); color:var(--fg); font:15px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; margin:0; padding:24px 16px; }
+main { max-width:860px; margin:0 auto; }
+h1 { font-size:22px; margin:0 0 6px; } h2 { font-size:17px; margin:28px 0 8px; border-bottom:1px solid var(--line); padding-bottom:4px; }
+a { color:var(--link); } .muted { color:var(--muted); }
+.chips span { display:inline-block; background:var(--chip); border-radius:999px; padding:2px 10px; margin:4px 6px 0 0; font-size:13px; }
+.ok { color:var(--ok); font-weight:600; } .warn { color:var(--warn); font-weight:600; }
+table { border-collapse:collapse; width:100%; } td, th { text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
+code { font-size:13px; background:var(--chip); padding:0 4px; border-radius:4px; }
+</style>
+</head>
+<body><main>
+<h1>Preflight: BL-17367 e2e: wait for meta.json to be readable before reading it</h1>
+<div class="muted">BloomBooks/BloomDesktop · branch <code>BL-17367-reader-meta-wait</code> · 2026-12-07 · Greenhouse Worker, work item 1142, on John Thomson's machine</div>
+<div class="chips"><span class="ok">Preflight clean</span><span>Test-only change</span><span>0 decisions open</span></div>
+<p><a href="https://github.com/BloomBooks/BloomDesktop/pull/9072">Pull request 9072</a> · <a href="https://github.com/BloomBooks/BloomDesktop/pull/9072/files">Files changed</a> · <a href="https://issues.bloomlibrary.org/youtrack/issue/BL-17367">BL-17367</a> · <a href="https://app.devin.ai/review/BloomBooks/BloomDesktop/pull/9072">Devin review</a></p>
+
+<h2>What this PR is about</h2>
+<p><b>Problem.</b> On 2026-12-07 the nightly failed <code>inline-images-decodable-reader.spec.ts</code> (Leveled Reader, Choose image) in its setup: the reader-tools helper read the new book's <code>meta.json</code> and got <code>ENOENT</code>. The same commit had passed the night before.</p>
+<p><b>Cause.</b> Bloom saves <code>meta.json</code> by writing a temp file and swapping it in with <code>File.Replace</code>. For a reader in another process, that swap leaves a moment with no file and a moment with the file locked. Expanding a reader tool saves the book, and the helper read <code>meta.json</code> once, straight after. A script that swapped a file with <code>File.Replace</code> while Node read it saw tens of thousands of <code>ENOENT</code> and <code>EBUSY</code> reads in 10 seconds. So the fault is in the test, not in Bloom.</p>
+<p><b>Fix.</b></p>
+<ul>
+<li>On master, <code>getSavedReaderPhase</code> read <code>meta.json</code> once. With this PR, it reads through a new helper, <code>readMetaJsonText</code>, which retries the read with Playwright's <code>toPass</code> until the suite's usual deadline. What the tests check is unchanged.</li>
+<li>On master, <code>toolbox-tools.spec.ts</code> read <code>meta.json</code> once right after a save, the same race. With this PR, it reads through the same helper.</li>
+</ul>
+
+<h2>Quality gate</h2>
+<table>
+<tr><td>Typecheck (<code>src/BloomE2E</code>)</td><td class="ok">passed</td></tr>
+<tr><td>Related tests</td><td class="ok">passed</td><td><code>inline-images-decodable-reader.spec.ts</code> and <code>toolbox-tools.spec.ts</code>, 11 tests, at the final code; and 10 out of 10 runs of the first spec without load, before the review switched the wait to <code>toPass</code></td></tr>
+<tr><td>Repo check: e2e specs at the nightly's window size</td><td class="ok">passed</td><td><code>toolbox-tools.spec.ts</code>, headless, nightly window size</td></tr>
+<tr><td>C# and front-end unit tests</td><td class="muted">not run</td><td>no C# or front-end code in the diff</td></tr>
+</table>
+
+<h2>What changed this run</h2>
+<p>The first run: the fix, a review's simplification of the wait to <code>toPass</code>, the same fix in <code>toolbox-tools.spec.ts</code>, and a merge of master.</p>
+
+<h2>Reviewers</h2>
+<table>
+<tr><td>Local review (light)</td><td class="ok">clean</td></tr>
+<tr><td>Walkaround</td><td class="ok">3 changes, 0 proposals</td><td>/simplify ran: wait rewritten with <code>toPass</code>, a repeated comment sentence dropped, the helper used in <code>toolbox-tools.spec.ts</code></td></tr>
+<tr><td>Devin</td><td class="ok">clean</td><td>no bugs, no flags, at <code>1b3e2d541b</code></td></tr>
+<tr><td>Greptile</td><td class="ok">clean</td><td>"Low impact", no findings, at <code>1b3e2d541b</code></td></tr>
+<tr><td>CI</td><td class="ok">passed</td></tr>
+</table>
+
+<h2>Worth knowing</h2>
+<ul>
+<li>The nightly's <code>ENOENT</code> did not happen on this machine in the real spec. Under the load that <code>run-under-load.mjs</code> applies, the spec's first test hung in its setup, with the toolbox stuck on the Talking Book tool, both on master and with this PR. That hang comes before the read that this PR changes, and its cause is not known.</li>
+<li>Other helpers, notably <code>readBookId</code>, still read <code>meta.json</code> once.</li>
+</ul>
+</main></body>
+</html>
