@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preflight: bloom-core-supabase PR 17 (BL-17152)</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#faf8f4;color:#24221f;font:15px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif;padding:28px 20px 60px}
+h1,h2,h3{font-family:Georgia,"Times New Roman",serif;font-weight:600;line-height:1.25}
+h1{font-size:24px;margin-bottom:6px}
+h2{font-size:18px;margin-bottom:10px}
+h3{font-size:15px;margin:14px 0 4px;font-family:inherit}
+p,ul{margin-bottom:8px}
+ul{padding-left:20px}
+li{margin-bottom:4px}
+a{color:#7a4b12}
+code{font:13px ui-monospace,Consolas,monospace;background:#f1ece3;padding:1px 4px;border-radius:3px}
+.wrap{max-width:1200px;margin:0 auto}
+.summary{color:#555;margin-bottom:12px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.chip{display:inline-block;border:1px solid #d8d0c2;background:#fff;border-radius:999px;padding:2px 10px;font-size:13px;text-decoration:none;color:#24221f}
+.chip.warn{border-color:#c9822b;color:#8a5207}
+.chip.ok{border-color:#6c9a6c;color:#2f5f2f}
+.grid{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:20px;margin-top:18px}
+.grid>*{min-width:0}
+@media (max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+.card{background:#fff;border:1px solid #e2dbcf;border-radius:8px;padding:16px 18px;margin-bottom:16px}
+.alert{border-left:4px solid #c9822b}
+table{border-collapse:collapse;width:100%}
+td,th{border-top:1px solid #eee6d9;padding:6px 8px;text-align:left;vertical-align:top}
+th{font-weight:600;font-size:13px;color:#555}
+.numeral{font-family:ui-monospace,Consolas,monospace;font-variant-numeric:tabular-nums}
+.opt{border:1px solid #e2dbcf;border-radius:6px;padding:10px 12px;margin:8px 0}
+.rec{border-color:#6c9a6c}
+.meta{font-size:13px;color:#666}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Preflight: Pixabay through a Bloom-held key</h1>
+<p class="summary">First preflight run on BL-17152's worker side. The gates are green and the reviewers have finished; one decision is open, and the PR must not merge until the KV namespace ids are filled in.</p>
+<div class="chips">
+<!-- pr-state:begin --><span class="chip" data-pr-state="draft">Draft PR</span><!-- pr-state:end -->
+<span class="chip ok">Mergeable</span>
+<span class="chip ok">Bots quiet</span>
+<span class="chip warn">1 decision waiting</span>
+<span class="chip warn">Do not merge yet: placeholder KV ids</span>
+</div>
+<div class="chips">
+<a class="chip" href="https://github.com/BloomBooks/bloom-core-supabase/pull/17" target="_blank" rel="noopener">PR #17</a>
+<a class="chip" href="https://github.com/BloomBooks/bloom-core-supabase/pull/17/files" target="_blank" rel="noopener">Files changed</a>
+<a class="chip" href="https://github.com/BloomBooks/bloom-core-supabase/pull/17/commits" target="_blank" rel="noopener">Commits</a>
+<a class="chip" href="https://issues.bloomlibrary.org/youtrack/issue/BL-17152" target="_blank" rel="noopener">BL-17152</a>
+<a class="chip" href="https://devinreview.com/BloomBooks/bloom-core-supabase/pull/17" target="_blank" rel="noopener">Devin review</a>
+</div>
+
+<div class="grid">
+<div>
+<div class="card">
+<h2>What this PR is about</h2>
+<h3>Purpose</h3>
+<p>Today, Bloom's image gallery can search Pixabay only after each user gets and enters their own Pixabay API key. This PR adds a gateway to the API worker (<code>bloom-api-router</code>) that holds a Bloom-owned key, so Desktop can search Pixabay with no key of its own. The gateway is general: Pixabay is its first service, and a later keyed service is one module file.</p>
+<h3>What the PR does</h3>
+<ul>
+<li><b>New route.</b> On develop, <code>/v1/gateway/...</code> falls through to Azure. With this PR, the worker answers <code>/v1/gateway/{service}</code> itself, before the Supabase and Azure branches.</li>
+<li><b>New shared pipeline.</b> Every service's requests are normalized or rejected, checked against the KV cache, and sent to the provider in a request built from scratch (its own origin only, no caller headers, a User-Agent naming Bloom, no redirects). A 200 passes through unchanged and is cached; errors leave as JSON <code>{ code, retryAfterSeconds? }</code>.</li>
+<li><b>New Pixabay module.</b> <code>q</code> and <code>page</code>, or a numeric <code>id</code>, plus <code>lang</code>; always safe search and 20 a page; cached for 24 hours, as Pixabay requires; the wait on a 429 from <code>X-RateLimit-Reset</code> or <code>Retry-After</code>.</li>
+<li><b>Config.</b> On develop, <code>wrangler.toml</code> has no KV binding or logs setting. With this PR, it binds <code>GATEWAY_CACHE</code> for both workers (placeholder ids for now) and turns on Workers logs.</li>
+<li><b>Deploying.</b> On develop, the README describes pasting <code>worker.js</code> into the dashboard. With this PR, it says to deploy with Wrangler only, including <code>versions upload</code> / <code>versions deploy</code>, and to cut <code>SUPABASE_FUNCTIONS</code> to production's list before a production deploy.</li>
+</ul>
+</div>
+
+<div class="card alert">
+<h2>Before this merges</h2>
+<ul>
+<li>The two KV namespace ids in <code>wrangler.toml</code> are placeholders (<code>TODO-...</code>). The account admin is creating the namespaces; then staging is redeployed with the cache and a repeated search is checked to come from KV.</li>
+<li>Staging already runs this code without KV and works: searches, paging and 429 handling. Deploys use <code>wrangler versions upload</code> + <code>versions deploy</code>, because plain <code>wrangler deploy</code> is refused for Andrew's role.</li>
+<li>Merging means a production deploy, which needs the <code>PIXABAY_KEY</code> secret on <code>bloom-api-router</code> first, and <code>SUPABASE_FUNCTIONS</code> cut to <code>fs</code> and <code>social</code> in the working copy (<a href="https://github.com/BloomBooks/bloom-core-supabase/blob/57ba867550f855d79ef7ee6440f290d13a1a763d/cloudflare/README.md#L45" target="_blank" rel="noopener">README</a>).</li>
+</ul>
+</div>
+
+<div class="card">
+<h2>Quality gate</h2>
+<table>
+<tr><th>Check</th><th>Result</th></tr>
+<tr><td>Type check (<code>deno check</code>)</td><td>passed</td></tr>
+<tr><td>Lint (<code>deno lint</code> on the changed files)</td><td>passed</td></tr>
+<tr><td>Deno tests (<code>pnpm test:ci</code>, whole suite) at 57ba867</td><td><span class="numeral">148 passed · 0 failed</span></td></tr>
+<tr><td>CI (<code>test</code>)</td><td>passed</td></tr>
+<tr><td>Merge with develop</td><td>merged; one comment conflict in <code>worker.js</code>, resolved by keeping both paragraphs</td></tr>
+<tr><td>Other stacks</td><td>N/A: the repo's only suite is Deno</td></tr>
+</table>
+</div>
+
+<div class="card">
+<h2>What changed this run</h2>
+<p>The walkaround and <code>/simplify</code> tidied the gateway (a module's <code>retryAfter</code> falls back to the pipeline's, unread error bodies are released) and fixed docs that described an earlier version. The run merged develop, caught a broken body read after a 200 (now a JSON <code>unavailable</code>, with a test), and added the production-list warning to the README. <a href="https://github.com/BloomBooks/bloom-core-supabase/pull/17/commits" target="_blank" rel="noopener">Commits</a></p>
+</div>
+
+<div class="card">
+<h2>Reviewer outcomes</h2>
+<table>
+<tr><th>Reviewer</th><th>Outcome</th></tr>
+<tr><td>Local review</td><td>Light sub-agent pass: clean, no findings.</td></tr>
+<tr><td>Walkaround</td><td>9 cleanups kept (stale comments and docs, a duplicated header parse, unread error bodies), no proposals; <code>/simplify</code> ran. The design doc keeps the module extension points that the reviewers suggested cutting.</td></tr>
+<tr><td>Devin</td><td>Complete on 57ba867. One bug: a production deploy would also move <code>subscriptionInfo</code> to Supabase; partly fixed by a README warning, rest is the open decision (<a href="https://github.com/BloomBooks/bloom-core-supabase/pull/17#discussion_r4829796407" target="_blank" rel="noopener">thread</a>). One informational note, nothing to do.</td></tr>
+<tr><td>Greptile</td><td>Complete on 7236a99; it did not re-run on the fix-up commit. Two findings, both fixed and resolved: the same production-list issue (<a href="https://github.com/BloomBooks/bloom-core-supabase/pull/17#discussion_r4829779149" target="_blank" rel="noopener">thread</a>) and an uncaught body-read failure (<a href="https://github.com/BloomBooks/bloom-core-supabase/pull/17#discussion_r4829779165" target="_blank" rel="noopener">thread</a>).</td></tr>
+<tr><td>CI</td><td>Complete: <code>test</code> passed on 57ba867.</td></tr>
+</table>
+</div>
+</div>
+
+<div>
+<div class="card">
+<h2>Open decisions</h2>
+<p class="meta">Answered in Andrew's Claude chat with the BL-17152 coordinator.</p>
+<section data-decision>
+<h3>Should the list of functions routed to Supabase come from each environment's config instead of worker.js?</h3>
+<p><code>worker.js</code> sends <code>fs</code>, <code>social</code> and <code>subscriptionInfo</code> to Supabase. Production was pasted in by hand with only <code>fs</code> and <code>social</code>, so subscription lookups still go to Azure there. Wrangler deploys <code>worker.js</code> as checked in, so a production deploy would move <code>subscriptionInfo</code> too (<a href="https://github.com/BloomBooks/bloom-core-supabase/pull/17#discussion_r4829796407" target="_blank" rel="noopener">Devin's thread</a>; Greptile said the same). Commit 57ba867 added a README warning to cut the list by hand before each production deploy.</p>
+<div class="opt rec"><b>Read the list from wrangler.toml per environment</b> (recommended)<br>Recommended because it removes a step that someone must remember on every production deploy, and forgetting it would move live subscription lookups.<br><span class="meta">Risk: medium, since it touches the router every request uses. About 40 lines: worker.js, wrangler.toml, tests, README.</span></div>
+<div class="opt"><b>Do it on a separate card</b><br>Keeps this PR to the gateway; the README warning covers deploys until then.<br><span class="meta">Risk: low, but until then every production deploy depends on the warning. No lines in this PR.</span></div>
+<div class="opt"><b>Leave as is</b>: the README warning stays the only guard.</div>
+</section>
+</div>
+</div>
+</div>
+</div>
+</body>
+</html>
