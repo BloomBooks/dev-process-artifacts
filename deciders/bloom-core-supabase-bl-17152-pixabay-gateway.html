@@ -39,12 +39,12 @@ th{font-weight:600;font-size:13px;color:#555}
 <body>
 <div class="wrap">
 <h1>Preflight: Pixabay through a Bloom-held key</h1>
-<p class="summary">First preflight run on BL-17152's worker side. The gates are green and the reviewers have finished; one decision is open, and the PR must not merge until the KV namespace ids are filled in.</p>
+<p class="summary">Second preflight run on BL-17152's worker side, after Andrew's decision to make the list of functions routed to Supabase per environment. The gates are green, the reviewers have finished, and no decision is open; the PR must still not merge until the KV namespace ids are filled in.</p>
 <div class="chips">
 <!-- pr-state:begin --><span class="chip" data-pr-state="draft">Draft PR</span><!-- pr-state:end -->
 <span class="chip ok">Mergeable</span>
 <span class="chip ok">Bots quiet</span>
-<span class="chip warn">1 decision waiting</span>
+<span class="chip ok">No decisions waiting</span>
 <span class="chip warn">Do not merge yet: placeholder KV ids</span>
 </div>
 <div class="chips">
@@ -66,8 +66,9 @@ th{font-weight:600;font-size:13px;color:#555}
 <li><b>New route.</b> On develop, <code>/v1/gateway/...</code> falls through to Azure. With this PR, the worker answers <code>/v1/gateway/{service}</code> itself, before the Supabase and Azure branches.</li>
 <li><b>New shared pipeline.</b> Every service's requests are normalized or rejected, checked against the KV cache, and sent to the provider in a request built from scratch (its own origin only, no caller headers, a User-Agent naming Bloom, no redirects). A 200 passes through unchanged and is cached; errors leave as JSON <code>{ code, retryAfterSeconds? }</code>.</li>
 <li><b>New Pixabay module.</b> <code>q</code> and <code>page</code>, or a numeric <code>id</code>, plus <code>lang</code>; always safe search and 20 a page; cached for 24 hours, as Pixabay requires; the wait on a 429 from <code>X-RateLimit-Reset</code> or <code>Retry-After</code>.</li>
+<li><b>Which functions go to Supabase, per environment.</b> On develop, <code>worker.js</code> holds one list (<code>fs</code>, <code>social</code>, <code>subscriptionInfo</code>), and production's code was pasted in by hand with a shorter one, so its subscription lookups stay on Azure. With this PR, each worker reads its list from a <code>SUPABASE_FUNCTIONS</code> array in <code>wrangler.toml</code>: production <code>fs</code> and <code>social</code>, staging all three.</li>
 <li><b>Config.</b> On develop, <code>wrangler.toml</code> has no KV binding or logs setting. With this PR, it binds <code>GATEWAY_CACHE</code> for both workers (placeholder ids for now) and turns on Workers logs.</li>
-<li><b>Deploying.</b> On develop, the README describes pasting <code>worker.js</code> into the dashboard. With this PR, it says to deploy with Wrangler only, including <code>versions upload</code> / <code>versions deploy</code>, and to cut <code>SUPABASE_FUNCTIONS</code> to production's list before a production deploy.</li>
+<li><b>Deploying.</b> On develop, the README describes pasting <code>worker.js</code> into the dashboard. With this PR, it says to deploy with Wrangler only, including <code>versions upload</code> / <code>versions deploy</code>.</li>
 </ul>
 </div>
 
@@ -76,7 +77,7 @@ th{font-weight:600;font-size:13px;color:#555}
 <ul>
 <li>The two KV namespace ids in <code>wrangler.toml</code> are placeholders (<code>TODO-...</code>). The account admin is creating the namespaces; then staging is redeployed with the cache and a repeated search is checked to come from KV.</li>
 <li>Staging already runs this code without KV and works: searches, paging and 429 handling. Deploys use <code>wrangler versions upload</code> + <code>versions deploy</code>, because plain <code>wrangler deploy</code> is refused for Andrew's role.</li>
-<li>Merging means a production deploy, which needs the <code>PIXABAY_KEY</code> secret on <code>bloom-api-router</code> first, and <code>SUPABASE_FUNCTIONS</code> cut to <code>fs</code> and <code>social</code> in the working copy (<a href="https://github.com/BloomBooks/bloom-core-supabase/blob/57ba867550f855d79ef7ee6440f290d13a1a763d/cloudflare/README.md#L45" target="_blank" rel="noopener">README</a>).</li>
+<li>Merging means a production deploy, which needs the <code>PIXABAY_KEY</code> secret on <code>bloom-api-router</code> first.</li>
 </ul>
 </div>
 
@@ -86,16 +87,17 @@ th{font-weight:600;font-size:13px;color:#555}
 <tr><th>Check</th><th>Result</th></tr>
 <tr><td>Type check (<code>deno check</code>)</td><td>passed</td></tr>
 <tr><td>Lint (<code>deno lint</code> on the changed files)</td><td>passed</td></tr>
-<tr><td>Deno tests (<code>pnpm test:ci</code>, whole suite) at 57ba867</td><td><span class="numeral">148 passed · 0 failed</span></td></tr>
-<tr><td>CI (<code>test</code>)</td><td>passed</td></tr>
-<tr><td>Merge with develop</td><td>merged; one comment conflict in <code>worker.js</code>, resolved by keeping both paragraphs</td></tr>
+<tr><td>Deno tests (<code>pnpm test:ci</code>, whole suite) at 8f42a5a</td><td><span class="numeral">149 passed · 0 failed</span></td></tr>
+<tr><td>CI (<code>test</code>)</td><td>passed at 8f42a5a</td></tr>
+<tr><td>Wrangler dry runs</td><td>production bundles <code>["fs","social"]</code>, staging <code>["fs","social","subscriptionInfo"]</code></td></tr>
+<tr><td>Up to date with develop</td><td>yes</td></tr>
 <tr><td>Other stacks</td><td>N/A: the repo's only suite is Deno</td></tr>
 </table>
 </div>
 
 <div class="card">
 <h2>What changed this run</h2>
-<p>The walkaround and <code>/simplify</code> tidied the gateway (a module's <code>retryAfter</code> falls back to the pipeline's, unread error bodies are released) and fixed docs that described an earlier version. The run merged develop, caught a broken body read after a 200 (now a JSON <code>unavailable</code>, with a test), and added the production-list warning to the README. <a href="https://github.com/BloomBooks/bloom-core-supabase/pull/17/commits" target="_blank" rel="noopener">Commits</a></p>
+<p>Per Andrew's decision, each environment's list of functions routed to Supabase moved from <code>worker.js</code> into <code>wrangler.toml</code>, with a test that production keeps subscription lookups on Azure while staging sends them to Supabase. The README's warning to cut the list by hand is gone, and the migration plan's routing table now describes both workers and the gateway. The walkaround and <code>/simplify</code> made the lists TOML arrays, so the worker needs no parser. <a href="https://github.com/BloomBooks/bloom-core-supabase/pull/17/commits" target="_blank" rel="noopener">Commits</a></p>
 </div>
 
 <div class="card">
@@ -103,10 +105,10 @@ th{font-weight:600;font-size:13px;color:#555}
 <table>
 <tr><th>Reviewer</th><th>Outcome</th></tr>
 <tr><td>Local review</td><td>Light sub-agent pass: clean, no findings.</td></tr>
-<tr><td>Walkaround</td><td>9 cleanups kept (stale comments and docs, a duplicated header parse, unread error bodies), no proposals; <code>/simplify</code> ran. The design doc keeps the module extension points that the reviewers suggested cutting.</td></tr>
-<tr><td>Devin</td><td>Complete on 57ba867. One bug: a production deploy would also move <code>subscriptionInfo</code> to Supabase; partly fixed by a README warning, rest is the open decision (<a href="https://github.com/BloomBooks/bloom-core-supabase/pull/17#discussion_r4829796407" target="_blank" rel="noopener">thread</a>). One informational note, nothing to do.</td></tr>
-<tr><td>Greptile</td><td>Complete on 7236a99; it did not re-run on the fix-up commit. Two findings, both fixed and resolved: the same production-list issue (<a href="https://github.com/BloomBooks/bloom-core-supabase/pull/17#discussion_r4829779149" target="_blank" rel="noopener">thread</a>) and an uncaught body-read failure (<a href="https://github.com/BloomBooks/bloom-core-supabase/pull/17#discussion_r4829779165" target="_blank" rel="noopener">thread</a>).</td></tr>
-<tr><td>CI</td><td>Complete: <code>test</code> passed on 57ba867.</td></tr>
+<tr><td>Walkaround</td><td>4 cleanups kept (TOML arrays, the routing test reusing the gateway helper, a README step and re-wrapping), no proposals; <code>/simplify</code> ran.</td></tr>
+<tr><td>Devin</td><td>Complete on 8f42a5a. It marks its one bug (a production deploy would also move <code>subscriptionInfo</code> to Supabase) fixed; the decision is recorded in its <a href="https://github.com/BloomBooks/bloom-core-supabase/pull/17#discussion_r4829796407" target="_blank" rel="noopener">thread</a>, which is resolved. Nothing new; one informational note, nothing to do.</td></tr>
+<tr><td>Greptile</td><td>Complete on 8f42a5a (asked to re-review): no new findings. Its two earlier findings are fixed and resolved: the same production-list issue (<a href="https://github.com/BloomBooks/bloom-core-supabase/pull/17#discussion_r4829779149" target="_blank" rel="noopener">thread</a>) and an uncaught body-read failure (<a href="https://github.com/BloomBooks/bloom-core-supabase/pull/17#discussion_r4829779165" target="_blank" rel="noopener">thread</a>).</td></tr>
+<tr><td>CI</td><td>Complete: <code>test</code> passed on 8f42a5a.</td></tr>
 </table>
 </div>
 </div>
@@ -114,14 +116,7 @@ th{font-weight:600;font-size:13px;color:#555}
 <div>
 <div class="card">
 <h2>Open decisions</h2>
-<p class="meta">Answered in Andrew's Claude chat with the BL-17152 coordinator.</p>
-<section data-decision>
-<h3>Should the list of functions routed to Supabase come from each environment's config instead of worker.js?</h3>
-<p><code>worker.js</code> sends <code>fs</code>, <code>social</code> and <code>subscriptionInfo</code> to Supabase. Production was pasted in by hand with only <code>fs</code> and <code>social</code>, so subscription lookups still go to Azure there. Wrangler deploys <code>worker.js</code> as checked in, so a production deploy would move <code>subscriptionInfo</code> too (<a href="https://github.com/BloomBooks/bloom-core-supabase/pull/17#discussion_r4829796407" target="_blank" rel="noopener">Devin's thread</a>; Greptile said the same). Commit 57ba867 added a README warning to cut the list by hand before each production deploy.</p>
-<div class="opt rec"><b>Read the list from wrangler.toml per environment</b> (recommended)<br>Recommended because it removes a step that someone must remember on every production deploy, and forgetting it would move live subscription lookups.<br><span class="meta">Risk: medium, since it touches the router every request uses. About 40 lines: worker.js, wrangler.toml, tests, README.</span></div>
-<div class="opt"><b>Do it on a separate card</b><br>Keeps this PR to the gateway; the README warning covers deploys until then.<br><span class="meta">Risk: low, but until then every production deploy depends on the warning. No lines in this PR.</span></div>
-<div class="opt"><b>Leave as is</b>: the README warning stays the only guard.</div>
-</section>
+<p>None. Andrew's decision on the per-environment lists is carried out and recorded on <a href="https://github.com/BloomBooks/bloom-core-supabase/pull/17#discussion_r4829796407" target="_blank" rel="noopener">its thread</a>.</p>
 </div>
 </div>
 </div>
