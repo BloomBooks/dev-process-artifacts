@@ -21,7 +21,6 @@ code{font-family:Consolas,monospace;font-size:.88em;background:#f1ece3;padding:0
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
 .chip{display:inline-block;border:1px solid #d8d0c3;background:#fff;border-radius:999px;padding:2px 10px;font-size:.85rem}
 .chip.ok{border-color:#8cb89a;background:#eef6f0}
-.chip.wait{border-color:#d9b36c;background:#fbf4e4}
 .links a{text-decoration:none}
 .grid{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:18px;margin-top:16px}
 .grid>div{min-width:0}
@@ -31,10 +30,6 @@ th,td{text-align:left;border-bottom:1px solid #eee6da;padding:6px 8px;vertical-a
 th{font-weight:600}
 .numeral{font-family:Consolas,monospace;font-variant-numeric:tabular-nums}
 .pass{color:#2f7a45;font-weight:600}
-section[data-decision]{border-top:1px solid #eee6da;padding-top:12px;margin-top:12px}
-section[data-decision]:first-of-type{border-top:0;margin-top:0;padding-top:0}
-.opt{margin:6px 0 6px 0;padding-left:10px;border-left:3px solid #e2dbcf}
-.opt.rec{border-left-color:#2b5d8a}
 .meta{font-size:.85rem;color:#6b645a}
 @media (max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
 </style>
@@ -42,12 +37,12 @@ section[data-decision]:first-of-type{border-top:0;margin-top:0;padding-top:0}
 <body>
 <div class="wrap">
 <h1>Preflight: a press lands on the canvas element shown on top</h1>
-<p class="summary">Preflight of PR 9023 (BL-17204) at <code>af1edda689</code>: all gates green, Devin, Greptile and CI done, four walkaround proposals waiting on you.</p>
+<p class="summary">Preflight of PR 9023 (BL-17204) at <code>bf03c49915</code>, after carrying out your decisions: all gates green, Devin, Greptile and CI clean, nothing waiting on you.</p>
 <div class="chips">
 <!-- pr-state:begin --><span class="chip" data-pr-state="draft">Draft PR</span><!-- pr-state:end -->
 <span class="chip ok">Mergeable</span>
 <span class="chip ok">Bots quiet</span>
-<span class="chip wait">4 decisions waiting</span>
+<span class="chip ok">No decisions waiting</span>
 </div>
 <div class="chips links">
 <a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9023" target="_blank" rel="noopener">PR #9023</a>
@@ -55,6 +50,7 @@ section[data-decision]:first-of-type{border-top:0;margin-top:0;padding-top:0}
 <a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9023/commits" target="_blank" rel="noopener">Commits</a>
 <a class="chip" href="https://issues.bloomlibrary.org/youtrack/issue/BL-17204" target="_blank" rel="noopener">BL-17204</a>
 <a class="chip" href="https://devinreview.com/BloomBooks/BloomDesktop/pull/9023" target="_blank" rel="noopener">Devin review</a>
+<a class="chip" href="https://github.com/BloomBooks/comical-js/pull/123" target="_blank" rel="noopener">comical-js PR 123</a>
 </div>
 
 <div class="grid">
@@ -62,16 +58,17 @@ section[data-decision]:first-of-type{border-top:0;margin-top:0;padding-top:0}
 <div class="card">
 <h2>What this PR is about</h2>
 <h3>Problem</h3>
-<p>On a Canvas page, a press on a canvas element can select one that is not the one the user sees on top at that point. The original report was a child bubble lying over its parent: a press on the child's own words selected and dragged the parent, and a child lying wholly inside its parent could not be selected at all. The same mismatch shows where a text box or video lies under a higher-level bubble's outline (the press takes the bubble), and where a bubble's outline covers a higher-level picture (the press takes the picture).</p>
+<p>On a Canvas page, a press on a canvas element can select one that is not the one the user sees on top at that point. The original report was a child bubble lying over its parent: a press on the child's own words selected and dragged the parent. The same mismatch shows where a text box or video lies under a higher-level bubble's outline (the press takes the bubble), and where a bubble's outline covers a higher-level picture (the press takes the picture).</p>
 <h3>Cause</h3>
 <p>On master, <code>getCanvasElementHit</code> asks comicaljs for the bubble with the highest <code>level</code> whose outline or box holds the point. A parent and its children share one level, and the child paints in front because it is later in the DOM. And comicaljs draws every outline on one canvas that Bloom's stylesheets put between two layers: text and video paint above it, pictures and every rotated canvas element below it, whatever their levels.</p>
 <h3>What the PR does</h3>
 <ul>
-<li>On master, the hit test ranks bubbles by comicaljs level, with a separate check for rotated elements. With this PR, it asks the browser what is under the point, front to back (<code>document.elementsFromPoint</code>), and takes the first pressable canvas element of this bloom-canvas; where that walk reaches comicaljs's canvas, the press goes to the bubble whose drawn outline holds the point (higher level, then later in the DOM), and otherwise on to what lies under the canvas.</li>
-<li>On master, the "comical-generated" class name is written out in three files. With this PR, it is one constant in <code>canvasElementConstants.ts</code>.</li>
-<li>On master, <code>isPointInsideRotatedCanvasElement</code> serves only the old hit test. With this PR, it is removed with its tests.</li>
+<li>On master, the hit test ranks bubbles by comicaljs level, with a separate check for rotated elements. With this PR, it asks the browser what is under the point, front to back; where that reaches comicaljs's canvas, it asks comicaljs for the bubble drawn in front there (<code>Comical.getDrawnBubbleHit</code>), and otherwise goes on to what lies under the canvas.</li>
+<li>On master, Bloom uses comicaljs 0.4.2, whose hit test ranks one level's bubbles in list order. With this PR, it uses 0.4.4 (<a href="https://github.com/BloomBooks/comical-js/pull/123" target="_blank" rel="noopener">comical-js PR 123</a>): a document-order tie-break, a family treated as one bubble when a tail's midpoint is moved out, and the new function. 0.4.4 also carries BL-17341's tail-start fix.</li>
+<li>On master, a click at the end of a rotated text box, outside its unrotated box, counted as a background click and blurred the text. With this PR, the background-click handler uses the same hit test as a press, plus comicaljs's check for tails and tail handles.</li>
+<li>The "comical-generated" class name is one shared constant, and the old rotated-element helper is removed with its tests.</li>
 </ul>
-<p>A change a user may notice: where a bubble's outline covers a picture that was brought to the front, a press used to select the picture; it now selects the bubble, which is what shows there.</p>
+<p>A change a user may notice: where a bubble's outline covers a picture that was brought to the front, a press now selects the bubble, which is what shows there.</p>
 </div>
 
 <div class="card">
@@ -79,9 +76,10 @@ section[data-decision]:first-of-type{border-top:0;margin-top:0;padding-top:0}
 <table>
 <tr><th>Check</th><th>Result</th></tr>
 <tr><td>Typecheck</td><td class="pass">pass</td></tr>
-<tr><td>Lint (changed files)</td><td class="pass">pass <span class="meta">(warnings only in files the PR does not touch)</span></td></tr>
-<tr><td>Merge of master</td><td class="pass">clean <span class="meta">(<span class="numeral">45</span> commits, no conflicts)</span></td></tr>
-<tr><td>TypeScript tests (vitest, related to the diff, unit and browser)</td><td class="pass"><span class="numeral">80 files · 1347 passed</span></td></tr>
+<tr><td>Lint (changed files)</td><td class="pass">pass</td></tr>
+<tr><td>Merge of master</td><td class="pass">clean <span class="meta">(no conflicts)</span></td></tr>
+<tr><td>TypeScript tests (vitest, related to the diff and every test that imports comicaljs, unit and browser)</td><td class="pass"><span class="numeral">61 files · 1048 passed</span></td></tr>
+<tr><td>comical-js tests (Playwright, PR 123)</td><td class="pass"><span class="numeral">8 passed</span></td></tr>
 <tr><td>C# tests</td><td>not run: no C# in the diff</td></tr>
 <tr><td>E2E specs at nightly size</td><td>not run: no <code>src/BloomE2E/tests</code> spec in the diff</td></tr>
 </table>
@@ -89,26 +87,27 @@ section[data-decision]:first-of-type{border-top:0;margin-top:0;padding-top:0}
 
 <div class="card">
 <h2>What changed this run</h2>
-<p>The walkaround tidied the PR (the hit test became an exported function, the class-name constant is shared, the browser spec uses one fixture helper and the shared test stylesheets, and an unneeded <code>vite.config.mts</code> change was dropped), master was merged, and the PR description was rewritten for the broader fix. <a href="https://github.com/BloomBooks/BloomDesktop/pull/9023/commits" target="_blank" rel="noopener">Commits</a>.</p>
+<p>Carried out your four decisions: comicaljs got a public "bubble drawn at this point" function and a DOM-order tie-break (released as 0.4.4 through comical-js PR 123, with a fix for a tail-midpoint regression that Greptile caught there), and Bloom now uses it; the background-click handler uses the new hit test after a test showed the rotated-text disagreement; tails showed no change from master, so they were left alone; the caret placement was left as is. A second walkaround made seven small cleanups, and master was merged. <a href="https://github.com/BloomBooks/BloomDesktop/pull/9023/commits" target="_blank" rel="noopener">Commits</a>.</p>
 </div>
 
 <div class="card">
 <h2>Reviewer outcomes</h2>
 <table>
 <tr><th>Reviewer</th><th>Outcome</th></tr>
-<tr><td>Local review (light sub-agent pass)</td><td>Clean: no findings.</td></tr>
-<tr><td>Walkaround and /simplify</td><td>11 changes kept, behavior unchanged; 4 proposals, all about code that was already like this on master (right column).</td></tr>
-<tr><td><a href="https://devinreview.com/BloomBooks/BloomDesktop/pull/9023" target="_blank" rel="noopener">Devin</a></td><td>Complete at <code>af1edda689</code>: no bugs, nothing to investigate, 2 informational notes. Its earlier finding on the first approach is marked resolved.</td></tr>
-<tr><td>Greptile</td><td>Complete at <code>af1edda689</code>: no actionable issues.</td></tr>
-<tr><td>CI</td><td>Complete: <code>pr-automation</code> passed.</td></tr>
+<tr><td>Local review (light sub-agent pass)</td><td>Clean: no findings (first round).</td></tr>
+<tr><td>Walkaround and /simplify</td><td>Second pass: 7 changes kept (cheaper check first, one redundant pointer-events check dropped, test helpers, shared constant), behavior unchanged; no proposals.</td></tr>
+<tr><td><a href="https://devinreview.com/BloomBooks/BloomDesktop/pull/9023" target="_blank" rel="noopener">Devin</a></td><td>Complete at <code>bf03c49915</code>: no bugs, nothing to investigate, 3 informational notes.</td></tr>
+<tr><td>Greptile</td><td>Complete at <code>bf03c49915</code>: no blocking issues. On comical-js PR 123 it found the tail-midpoint regression, which was fixed and tested before release.</td></tr>
+<tr><td>CI</td><td>Complete: <code>pr-automation</code> passed; comical-js's test workflow passed.</td></tr>
 </table>
 </div>
 
 <div class="card">
 <h2>Worth knowing</h2>
 <ul>
-<li>No live check in a running Bloom: the browser spec lays out each case with real comicaljs and Bloom's real <code>basePage.less</code> and <code>editMode.less</code>, and checks what shows on top before checking the hit.</li>
-<li>The end-to-end test for "Occluded Child Bubble Handle" (Test Case ID 318) waits on branch <code>TC-318-occluded-child-handle</code> for this PR to merge.</li>
+<li>The comicaljs bump brings in BL-17341's change, which moves where tails start; tails in older books may shift slightly the first time a page is edited. The card's test ideas ask a tester to look at that.</li>
+<li>The comic e2e specs (TC-310, TC-328, TC-329) were not run locally; the nightly will run them on the new comicaljs.</li>
+<li>No live check in a running Bloom: the browser spec lays out each case with real comicaljs and Bloom's real stylesheets.</li>
 </ul>
 </div>
 </div>
@@ -116,37 +115,7 @@ section[data-decision]:first-of-type{border-top:0;margin-top:0;padding-top:0}
 <div>
 <div class="card">
 <h2>Open decisions</h2>
-<p class="meta">Answer these in the decider form in your Claude chat.</p>
-
-<section data-decision>
-<h3>Should the background-click handler use the new hit test instead of Comical.somethingHit?</h3>
-<p>A click that lands on comicaljs's canvas deselects everything unless <code>Comical.somethingHit</code> says a bubble is there (<a href="https://github.com/BloomBooks/BloomDesktop/blob/af1edda6897a2cc7d5bd0fa0e0830bf528202451/src/BloomBrowserUI/bookEdit/js/canvasElementManager/CanvasElementManager.ts#L896" target="_blank" rel="noopener">CanvasElementManager.ts:896</a>), which still uses the level-only rule. No user-visible disagreement has been shown yet. Already so on master.</p>
-<div class="opt rec"><strong>Test first, then switch it if a test shows a disagreement</strong> (recommended): one rule for what is under the pointer. <span class="meta">Risk low · about 40 lines</span></div>
-<div class="opt"><strong>Do it in a separate card.</strong> <span class="meta">Risk low · none in this PR</span></div>
-<p class="meta">Leave as is: the click handler keeps asking comicaljs.</p>
-</section>
-
-<section data-decision>
-<h3>Should a press on a bubble's tail count as a press on that bubble?</h3>
-<p>Only a bubble's outline counts as drawn; a press on a tail over a picture would go to the picture, while comicaljs's own tail handling activates the tail's bubble. Not run; expected to be unchanged from master.</p>
-<div class="opt"><strong>Test it, and count tails if the branch changed the result.</strong> <span class="meta">Risk medium · about 50 lines</span></div>
-<p class="meta">Leave as is (recommended): a tail is grabbed by its own handles once its bubble is selected, and the card did not ask for this change.</p>
-</section>
-
-<section data-decision>
-<h3>Should comicaljs get a public "bubble drawn at this point" function, or a DOM-order tie-break?</h3>
-<p>Bloom now searches comicaljs's bubbles itself because <code>getBubbleHit</code> ranks by level alone; comicaljs's own tail code has the same family blind spot.</p>
-<div class="opt rec"><strong>File a card for the comicaljs change</strong> (recommended): the fix belongs in comicaljs, but a release cycle should not hold this PR. <span class="meta">Risk low · none now</span></div>
-<div class="opt"><strong>Do the comicaljs change now and bump it in this PR.</strong> <span class="meta">Risk medium · about 70 lines across two repos</span></div>
-<p class="meta">Leave as is: Bloom keeps its own small search.</p>
-</section>
-
-<section data-decision>
-<h3>Should the caret placement on mouse-up share the new hit test's stacking rule?</h3>
-<p><code>findEditableUnderPointerInRotatedElement</code> (<a href="https://github.com/BloomBooks/BloomDesktop/blob/af1edda6897a2cc7d5bd0fa0e0830bf528202451/src/BloomBrowserUI/bookEdit/js/canvasElementManager/canvasElementRotation.ts#L164" target="_blank" rel="noopener">canvasElementRotation.ts:164</a>) does its own <code>elementsFromPoint</code> walk to place the caret inside one rotated element. Already so on master.</p>
-<div class="opt"><strong>Make it reuse getCanvasElementHit's walk.</strong> <span class="meta">Risk medium · about 40 lines</span></div>
-<p class="meta">Leave as is (recommended): it answers a narrower question inside one element.</p>
-</section>
+<p>None. Your four answers from the previous run are carried out; the next step is your own review.</p>
 </div>
 </div>
 </div>
