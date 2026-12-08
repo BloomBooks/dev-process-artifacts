@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preflight: BL-17387</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#faf8f4;color:#2b2b2b;font:15px/1.55 -apple-system,"Segoe UI",Roboto,sans-serif;padding:24px 16px}
+h1,h2,h3{font-family:Georgia,"Times New Roman",serif;font-weight:600}
+h1{font-size:1.5rem;margin-bottom:6px}
+h2{font-size:1.15rem;margin-bottom:10px}
+h3{font-size:1rem;margin:12px 0 4px}
+p,li{margin-bottom:6px}
+ul{padding-left:20px}
+a{color:#1f5f8b}
+.wrap{max-width:1180px;margin:0 auto}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.chip{display:inline-block;border:1px solid #d8d2c6;background:#fff;border-radius:999px;padding:2px 10px;font-size:.85rem}
+.chip.ok{border-color:#9cc5a1;background:#eef7ef}
+.grid{display:grid;grid-template-columns:2fr 1fr;gap:18px;margin-top:16px}
+.grid>*{min-width:0}
+@media (max-width:820px){.grid{grid-template-columns:1fr}}
+.card{background:#fff;border:1px solid #e3ddd1;border-radius:8px;padding:16px;margin-bottom:16px}
+table{border-collapse:collapse;width:100%}
+td,th{border-bottom:1px solid #eee7da;padding:6px 8px;text-align:left;vertical-align:top}
+.numeral{font-family:Consolas,monospace;font-variant-numeric:tabular-nums}
+code{font-family:Consolas,monospace;font-size:.9em;background:#f3efe6;padding:0 3px;border-radius:3px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Preflight: BL-17387, table-widening test</h1>
+<p>A test-only fix for a nightly e2e failure. Every gate and reviewer came back clean, and no decisions are open.</p>
+<div class="chips">
+<!-- pr-state:begin --><span class="chip" data-pr-state="draft">Draft PR</span><!-- pr-state:end -->
+<span class="chip ok">Mergeable</span>
+<span class="chip ok">Bots quiet</span>
+<span class="chip ok">0 decisions waiting</span>
+</div>
+<div class="chips">
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9090" target="_blank" rel="noopener">PR #9090</a>
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9090/files" target="_blank" rel="noopener">Files changed</a>
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9090/commits" target="_blank" rel="noopener">Commits</a>
+<a class="chip" href="https://issues.bloomlibrary.org/youtrack/issue/BL-17387" target="_blank" rel="noopener">BL-17387</a>
+<a class="chip" href="https://devinreview.com/BloomBooks/BloomDesktop/pull/9090" target="_blank" rel="noopener">Devin review</a>
+</div>
+
+<div class="grid">
+<div>
+<div class="card">
+<h2>What this PR is about</h2>
+<p><strong>This PR changes only tests and test helpers.</strong></p>
+<h3>Problem</h3>
+<p>The nightly e2e test "re-tiles the cells when the whole table is made wider" in <code>tables-extended.spec.ts</code> failed on 2026-12-08. It waited 30 s for the table's east side handle to show, and it never did. Because the file runs its tests in order, the eight tests after it did not run.</p>
+<h3>Cause</h3>
+<p>The fault is in the test, not in Bloom. "Tables stay inside their canvas element" (BL-17166, 45743d3d75) made a table's canvas element show corner handles only, on purpose, and <a href="https://github.com/BloomBooks/BloomDesktop/blob/4894336554d3e00f67a869adba371603dd2c8a84/src/BloomBrowserUI/bookEdit/css/editMode.less#L1468" target="_blank" rel="noopener"><code>editMode.less</code></a> shows the side handles only on a control frame that is not <code>holds-table</code>. The test still dragged the side handle that Bloom now rightly hides.</p>
+<h3>What the PR does</h3>
+<ul>
+<li>On master, the step drags the table's east side handle. With this PR, <a href="https://github.com/BloomBooks/BloomDesktop/blob/4894336554d3e00f67a869adba371603dd2c8a84/src/BloomE2E/tests/tables-extended.spec.ts#L990" target="_blank" rel="noopener">the step</a> drags the bottom right corner 60 px sideways, which makes the table wider alone, and the test still checks that the cells re-tile and the picture stays in its cell.</li>
+<li>New in this PR, the step checks that the sideways drag left the row heights as they were, so the tests after it still start from the sizing they were written for.</li>
+<li>On master, the comment on <code>dragCanvasElementSide</code> says it works on a table. With this PR, it says a table has corners and no side handles.</li>
+</ul>
+</div>
+
+<div class="card">
+<h2>Quality gate</h2>
+<table>
+<tr><th>Check</th><th>Result</th></tr>
+<tr><td>Typecheck (<code>src/BloomE2E</code>, with its timeout check)</td><td>passed</td></tr>
+<tr><td>Formatting (prettier) and the pre-commit hooks</td><td>passed</td></tr>
+<tr><td>Merge with master</td><td>already up to date; GitHub reports it mergeable</td></tr>
+<tr><td>E2E: <code>tables-extended.spec.ts</code> at the nightly window size (repo check)</td><td><span class="numeral">28 passed</span> at the final code; master's spec: <span class="numeral">1 failed · 8 did not run · 19 passed</span></td></tr>
+<tr><td>TypeScript unit tests (vitest)</td><td>not run — no front-end code in the diff</td></tr>
+<tr><td>C# tests</td><td>not run — no C# in the diff</td></tr>
+</table>
+</div>
+
+<div class="card">
+<h2>What changed this run</h2>
+<p>Replaced the side-handle drag with a sideways corner drag, then, after the local review asked whether a corner drag changes the row sizing the later tests rely on, added a check that it does not. See the <a href="https://github.com/BloomBooks/BloomDesktop/pull/9090/commits" target="_blank" rel="noopener">two commits</a>.</p>
+</div>
+
+<div class="card">
+<h2>Reviewer outcomes</h2>
+<table>
+<tr><td>Local review (light sub-agent pass)</td><td>1 finding (whether a corner drag gives the table fixed row heights before later tests), fixed by checking the row heights stay as they were.</td></tr>
+<tr><td>Walkaround and <code>/simplify</code></td><td>2 changes: a shorter comment and one word for the drag. One suggestion, merging this test into the corner test, was not taken, because this test checks a width-only resize that the corner test does not.</td></tr>
+<tr><td><a href="https://devinreview.com/BloomBooks/BloomDesktop/pull/9090" target="_blank" rel="noopener">Devin</a></td><td>Complete at 4894336554: no bugs and no flags.</td></tr>
+<tr><td>Greptile</td><td>Complete at d2836038bb: "The PR appears safe to merge." It has not reviewed the last commit, which only adds the row-height check.</td></tr>
+<tr><td>CI</td><td>Complete: pr-automation passed; no-dependency-changes skipped.</td></tr>
+</table>
+</div>
+</div>
+
+<div>
+<div class="card">
+<h2>Open decisions</h2>
+<p>None. A test-only PR that passes preflight merges without a person's review under the Greenhouse order "Fix nightly test failures".</p>
+</div>
+</div>
+</div>
+</div>
+</body>
+</html>
