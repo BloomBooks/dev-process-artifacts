@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preflight BL-17201</title>
+<style>
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:#faf8f4;color:#2b2a27;font:15px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif}
+h1,h2,h3{font-family:Georgia,"Times New Roman",serif;font-weight:600;line-height:1.25;margin:0 0 .5em}
+h1{font-size:1.5rem}h2{font-size:1.15rem}h3{font-size:1rem;margin-top:1em}
+a{color:#1d5f8a}
+header{max-width:1200px;margin:0 auto;padding:24px 16px 8px}
+.summary{margin:.25em 0 .75em}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.chip{display:inline-block;border:1px solid #d9d3c7;background:#fff;border-radius:999px;padding:2px 10px;font-size:.85rem;text-decoration:none;color:#2b2a27}
+.chip.ok{border-color:#9cc5a1;background:#f1f8f2}
+a.chip{color:#1d5f8a}
+main{max-width:1200px;margin:0 auto;padding:8px 16px 40px;display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:20px}
+main>div{min-width:0}
+.card{background:#fff;border:1px solid #e4dfd5;border-radius:8px;padding:16px 18px;margin-bottom:16px}
+table{border-collapse:collapse;width:100%}
+td,th{text-align:left;vertical-align:top;padding:6px 8px;border-top:1px solid #eee8dd}
+th{font-weight:600}
+.numeral{font-family:ui-monospace,Consolas,monospace;font-variant-numeric:tabular-nums}
+.wrap{overflow-x:auto}
+ul{padding-left:1.2em;margin:.3em 0}
+code{font-family:ui-monospace,Consolas,monospace;font-size:.9em;background:#f4f1ea;padding:0 3px;border-radius:3px}
+@media (max-width:800px){main{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<header>
+<h1>Preflight: BL-17201 a test Bloom keeps its registration in its own settings folder</h1>
+<p class="summary">Preflight ran on 2026-12-08 at commit <a href="https://github.com/BloomBooks/BloomDesktop/commit/18d90ab2604a53a50c38e6148c73d820dba92e54" target="_blank" rel="noopener">18d90ab260</a>. Every gate and reviewer came back clean apart from one e2e spec that fails on master too, and nothing waits on a decision.</p>
+<div class="chips">
+<!-- pr-state:begin --><span class="chip" data-pr-state="draft">Draft PR</span><!-- pr-state:end -->
+<span class="chip ok">Mergeable</span>
+<span class="chip ok">Bots quiet</span>
+<span class="chip ok">0 decisions waiting</span>
+</div>
+<div class="chips">
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9038" target="_blank" rel="noopener">PR #9038</a>
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9038/files" target="_blank" rel="noopener">Files changed</a>
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9038/commits" target="_blank" rel="noopener">Commits</a>
+<a class="chip" href="https://issues.bloomlibrary.org/youtrack/issue/BL-17201" target="_blank" rel="noopener">BL-17201</a>
+<a class="chip" href="https://devinreview.com/BloomBooks/BloomDesktop/pull/9038" target="_blank" rel="noopener">Devin review</a>
+</div>
+</header>
+<main>
+<div>
+<section class="card">
+<h2>What this PR is about</h2>
+<h3>Problem</h3>
+<p>A run of the end-to-end suite replaced the Bloom registration of whoever ran it, on their own machine, and never put it back. Afterwards the developer's own Bloom reported problems, created Team Collections and identified itself as "E2E Tester".</p>
+<h3>Cause</h3>
+<p>The launch fixture gives every Bloom it starts its own settings folder (<code>--user-settings-folder</code>), but only <code>user.config</code> went there. <code>Registration.cs</code> always kept <code>Registration.json</code> in <code>%LOCALAPPDATA%\SIL\Bloom</code>, whatever the command line said, so a test that registered wrote the developer's file.</p>
+<h3>What the PR does</h3>
+<ul>
+<li>On master, Bloom keeps <code>Registration.json</code> in <code>%LOCALAPPDATA%\SIL\Bloom</code> in every case. With this PR, a Bloom given <code>--user-settings-folder</code> will keep it in that folder; a Bloom given no folder keeps it where it always has.</li>
+<li>On master, a Bloom with an incomplete registration fills it in from libpalaso's older registration settings, and writes to them. With this PR, a Bloom given a folder will skip that, as it already skips a previous version's <code>user.config</code>.</li>
+<li>On master, a Bloom that restarts itself passes the folder on only when it also has <code>--automation</code> or <code>--e2e</code>. With this PR, it will always pass the folder on, built in the one place that the upload child already used.</li>
+<li>On master, the e2e fixture saves and restores the developer's own <code>Registration.json</code>. With this PR, it will restore each test Bloom's own file that a test changed, so the next test in the worker starts from the same registration.</li>
+<li>On master, the join specs' joining Bloom got past the registration dialog by reading the developer's registration. With this PR, its fresh settings folder will get a registration for User B, unless the test asks for nobody.</li>
+</ul>
+</section>
+<section class="card">
+<h2>Quality gate</h2>
+<div class="wrap"><table>
+<tr><th>Check</th><th>Result</th></tr>
+<tr><td>Typecheck</td><td>Passed: BloomE2E, including the deadline checker</td></tr>
+<tr><td>Lint / format</td><td>Prettier passed on the changed e2e files; the commit hook's checks and C# formatting passed</td></tr>
+<tr><td>C# build</td><td>Passed</td></tr>
+<tr><td>C# tests</td><td><code>ProgramTests</code>, <code>RegistrationTests</code> and the settings-provider tests: <span class="numeral">71 passed</span></td></tr>
+<tr><td>TypeScript unit tests</td><td>Not run: no vitest test reaches the changed files, which are e2e fixtures and helpers</td></tr>
+<tr><td>E2E at the nightly window size (repo check)</td><td>15 spec files: <span class="numeral">16 passed · 1 failed</span>. Both changed specs passed. The one failure, <code>team-collection-renamed-folder.spec.ts</code>, fails the same way on master (<a href="https://issues.bloomlibrary.org/youtrack/issue/BL-17382" target="_blank" rel="noopener">BL-17382</a>).</td></tr>
+<tr><td>Merge with master</td><td>Merged master at 44c768a765 with no conflict; mergeable</td></tr>
+</table></div>
+</section>
+<section class="card">
+<h2>What changed this run</h2>
+<p>This run merged the newest master, tidied the join launcher to reuse the registration helpers, and fixed Greptile's finding that a Bloom given only a settings folder lost it on restart, with a new test. <a href="https://github.com/BloomBooks/BloomDesktop/pull/9038/commits" target="_blank" rel="noopener">Commits</a>: <a href="https://github.com/BloomBooks/BloomDesktop/commit/fbf71f7bf2" target="_blank" rel="noopener">fbf71f7bf2</a>, <a href="https://github.com/BloomBooks/BloomDesktop/commit/e2dda26a96" target="_blank" rel="noopener">e2dda26a96</a>, <a href="https://github.com/BloomBooks/BloomDesktop/commit/18d90ab260" target="_blank" rel="noopener">18d90ab260</a>.</p>
+</section>
+<section class="card">
+<h2>Reviewer outcomes</h2>
+<div class="wrap"><table>
+<tr><th>Reviewer</th><th>Outcome</th></tr>
+<tr><td>Local review</td><td>Light sub-agent pass: clean, no findings.</td></tr>
+<tr><td>Walkaround</td><td>Two passes, each with <code>/simplify</code>: 7 small changes and 0 proposals. A suggestion to make the fixture always restore the worker Bloom's file was not taken, because the fixture would then launch Bloom for specs that never use one.</td></tr>
+<tr><td>Devin</td><td>Complete: clean at 18d90ab260, with one informational note. The <a href="https://github.com/BloomBooks/BloomDesktop/pull/9038" target="_blank" rel="noopener">consultation log</a> is on the PR.</td></tr>
+<tr><td>Greptile</td><td>Complete at e2dda26a96: one finding, fixed in 18d90ab260, with its thread answered and resolved.</td></tr>
+<tr><td>CI</td><td>Complete: <code>pr-automation</code> passed.</td></tr>
+<tr><td>Repo check: E2E at the nightly size</td><td>Passed for the changed specs. The renamed-folder failure is master's own (<a href="https://issues.bloomlibrary.org/youtrack/issue/BL-17382" target="_blank" rel="noopener">BL-17382</a>).</td></tr>
+</table></div>
+</section>
+<section class="card">
+<h2>Worth knowing</h2>
+<ul>
+<li><code>team-collection-recovery.spec.ts</code> sometimes fails with "web socket is not available" problems, on master as well as on this branch (<a href="https://issues.bloomlibrary.org/youtrack/issue/BL-17384" target="_blank" rel="noopener">BL-17384</a>). It passed in this run's final e2e pass.</li>
+<li>Steve McConnel's Reviewable approval came before the merge with master and the commits since, which change how the Team Collection specs register users. The PR is a draft again, as preflight leaves every PR.</li>
+</ul>
+</section>
+</div>
+<div>
+<section class="card">
+<h2>Open decisions</h2>
+<p>None. Nothing in this run needs your decision.</p>
+</section>
+</div>
+</main>
+</body>
+</html>
