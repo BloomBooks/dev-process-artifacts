@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preflight BL-17383</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  body { margin: 0; background: #faf8f4; color: #2b2a28; font: 15px/1.55 -apple-system, "Segoe UI", Roboto, sans-serif; }
+  h1, h2, h3 { font-family: Georgia, "Times New Roman", serif; font-weight: 600; margin: 0 0 .5em; }
+  h1 { font-size: 1.5rem; } h2 { font-size: 1.15rem; } h3 { font-size: 1rem; margin-top: 1em; }
+  a { color: #2f5d8a; }
+  .wrap { max-width: 1200px; margin: 0 auto; padding: 24px 16px 48px; }
+  header { margin-bottom: 20px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+  .chip { display: inline-block; padding: 3px 10px; border: 1px solid #d8d3c8; border-radius: 999px; background: #fff; font-size: .85rem; }
+  .chip.ok { border-color: #9cc29a; background: #f1f8ef; }
+  .grid { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 20px; }
+  .grid > * { min-width: 0; }
+  @media (max-width: 860px) { .grid { grid-template-columns: minmax(0, 1fr); } }
+  .card { background: #fff; border: 1px solid #e2ddd2; border-radius: 8px; padding: 16px 18px; margin-bottom: 16px; }
+  table { width: 100%; border-collapse: collapse; font-size: .92rem; }
+  th, td { text-align: left; vertical-align: top; padding: 6px 8px; border-top: 1px solid #eee8dc; }
+  th { font-weight: 600; width: 32%; }
+  .numeral { font-family: Consolas, Menlo, monospace; font-variant-numeric: tabular-nums; }
+  code { font-family: Consolas, Menlo, monospace; font-size: .88em; background: #f4f1ea; padding: 0 3px; border-radius: 3px; }
+  ul { padding-left: 1.2em; margin: .4em 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>Preflight: BL-17383, a test Bloom quit at startup because another Bloom had Bloom.xlf open</h1>
+  <p>Preflight is clean: every gate passed, every reviewer finished, and nothing waits on a decision.</p>
+  <div class="chips">
+    <!-- pr-state:begin --><span class="chip" data-pr-state="ready">Ready for review</span><!-- pr-state:end -->
+    <span class="chip ok">Mergeable</span>
+    <span class="chip ok">Bots quiet</span>
+    <span class="chip ok">0 decisions waiting</span>
+  </div>
+  <div class="chips">
+    <a class="chip" target="_blank" rel="noopener" href="https://github.com/BloomBooks/BloomDesktop/pull/9086">PR #9086</a>
+    <a class="chip" target="_blank" rel="noopener" href="https://github.com/BloomBooks/BloomDesktop/pull/9086/files">Files changed</a>
+    <a class="chip" target="_blank" rel="noopener" href="https://github.com/BloomBooks/BloomDesktop/pull/9086/commits">Commits</a>
+    <a class="chip" target="_blank" rel="noopener" href="https://issues.bloomlibrary.org/youtrack/issue/BL-17383">BL-17383</a>
+    <a class="chip" target="_blank" rel="noopener" href="https://devinreview.com/BloomBooks/BloomDesktop/pull/9086">Devin review</a>
+  </div>
+</header>
+<div class="grid">
+<main>
+  <section class="card">
+    <h2>What this PR is about</h2>
+    <h3>Problem</h3>
+    <p>An e2e test's Bloom quit at startup, before it served its collection, because "the process cannot access the file …\SIL\Bloom\localizations\en\Bloom.xlf because it is being used by another process", and then "Bloom couldn't set up localization". Other test Blooms were starting in parallel at the time.</p>
+    <h3>Cause</h3>
+    <p>Every Bloom of a user shares the folder where L10NSharp keeps its writable copies of the .xlf files, and L10NSharp keeps a file there from being read while it rewrites it: when it brings the file up to a new version and, in a developer's build, whenever it meets a string that the file lacks. On master, a Bloom that starts at that moment gets an error from <code>LocalizationManagerWinforms.Create</code>, and <code>SetUpLocalization</code>, seeing more than one Bloom running, reports "another copy of Bloom" and fails fast.</p>
+    <h3>What the PR does</h3>
+    <ul>
+      <li>On master, an in-use localization file fails startup at once. With this PR, each of the four <code>Create</code> calls goes through the new <a target="_blank" rel="noopener" href="https://github.com/BloomBooks/BloomDesktop/blob/3cd31ad01f9201124230cb5b8b27d2401ba3b1ff/src/BloomExe/Program.cs#L2886"><code>Program.CreateLocalizationManager</code></a>, which tries again while a file is in use, for up to 10 seconds, and then lets the error through to the handling that master has.</li>
+      <li>New: L10NSharp wraps a failed read in an error of its own and replaces a failed save with a new <code>IOException</code>; <code>Program.IsLocalizationFileInUseError</code> counts both as a file in use, the first through <code>RobustFileIO.IsOrWrapsFileInUseError</code>, which looks through wrapped errors, and the second by the start of L10NSharp's message.</li>
+      <li>New: <a target="_blank" rel="noopener" href="https://github.com/BloomBooks/BloomDesktop/blob/3cd31ad01f9201124230cb5b8b27d2401ba3b1ff/src/BloomExe/RobustFileIO.cs#L89"><code>RobustFileIO.RetryWhileFileInUse</code></a> runs an action and returns its result, and while it fails with an error that the caller's test counts as a file in use, it waits (100 ms, doubling up to a second) and runs it again. Any other error is thrown at once.</li>
+    </ul>
+  </section>
+  <section class="card">
+    <h2>Quality gate</h2>
+    <table>
+      <tr><th>C# build</th><td>Passed (Debug, <span class="numeral">0</span> warnings)</td></tr>
+      <tr><th>C# tests (related)</th><td><span class="numeral">67 passed · 0 failed</span>: <code>RobustFileIOTests</code>, <code>ImageUtilsTests.IsFileInUseError*</code>, <code>ProgramTests</code></td></tr>
+      <tr><th>Squash</th><td>One commit, <a target="_blank" rel="noopener" href="https://github.com/BloomBooks/BloomDesktop/commit/3cd31ad01f9201124230cb5b8b27d2401ba3b1ff"><span class="numeral">3cd31ad01f</span></a>, with the same tree as the reviewed commit</td></tr>
+      <tr><th>TypeScript typecheck, lint, tests</th><td>Not run: no front-end code in the diff</td></tr>
+      <tr><th>Merge with master</th><td>Already up to date</td></tr>
+      <tr><th>Repo check: e2e specs at the nightly window size</th><td>Did not apply: the diff changes no <code>src/BloomE2E/tests/*.spec.ts</code></td></tr>
+      <tr><th>Test of the change</th><td><code>RobustFileIOTests</code> and <code>ProgramTests.IsLocalizationFileInUseError_RecognizesL10NSharpsReportsOfAFileInUse</code>, plus a live check: a Debug Bloom started while <code>Bloom.xlf</code> was held waited, then reported ready (on master it stuck in the "another copy of Bloom" dialog)</td></tr>
+    </table>
+  </section>
+  <section class="card">
+    <h2>What changed this run</h2>
+    <p>First run: the fix and its tests, then fixes for what the local review, Devin and Greptile found, the walkaround's simplification, and a squash to one commit.</p>
+  </section>
+  <section class="card">
+    <h2>Reviewer outcomes</h2>
+    <table>
+      <tr><th>Local review (light sub-agent pass)</th><td>1 finding, fixed: a retry could work out the UI language again after the first try had changed the settings.</td></tr>
+      <tr><th>Walkaround</th><td>Three passes. Retried only the four <code>Create</code> calls instead of moving <code>SetUpLocalization</code>'s body into new methods; the helper returns its result, backs off and logs once; the in-use test is a required argument; two tests became one parameterized test with a hard deadline. <code>/simplify</code> ran each time; 0 proposals.</td></tr>
+      <tr><th>Devin</th><td>Complete. One bug, <a target="_blank" rel="noopener" href="https://github.com/BloomBooks/BloomDesktop/pull/9086#discussion_r4835854727">L10NSharp's wrapped read error and replaced save error were not retried</a>; fixed, Devin marks it resolved, thread resolved. Its review of the last commit found nothing.</td></tr>
+      <tr><th>Greptile</th><td>Complete. One finding, <a target="_blank" rel="noopener" href="https://github.com/BloomBooks/BloomDesktop/pull/9086#discussion_r4835838162">no test used a positive timeout</a>; fixed, thread resolved. Its re-review of the current code found nothing.</td></tr>
+      <tr><th>CI</th><td>Complete: <code>pr-automation</code> passed; <code>no-dependency-changes</code> skipped.</td></tr>
+    </table>
+  </section>
+  <section class="card">
+    <h2>Worth knowing</h2>
+    <ul>
+      <li>Not done here: the Blooms that <code>--automation</code> starts still share the localization folder, and a developer build's mid-run rewrite of a .xlf file can still collide with another Bloom; L10NSharp reports that one and Bloom carries on.</li>
+    </ul>
+  </section>
+</main>
+<aside>
+  <section class="card">
+    <h2>Open decisions</h2>
+    <p>None.</p>
+  </section>
+</aside>
+</div>
+</div>
+</body>
+</html>
