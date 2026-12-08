@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preflight BL-17237</title>
+<style>
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:#faf8f4;color:#2b2a27;font:15px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif}
+h1,h2,h3{font-family:Georgia,"Times New Roman",serif;font-weight:600;line-height:1.25;margin:0 0 .5em}
+h1{font-size:1.5rem}h2{font-size:1.15rem}h3{font-size:1rem;margin-top:1em}
+a{color:#1d5f8a}
+header{max-width:1200px;margin:0 auto;padding:24px 16px 8px}
+.summary{margin:.25em 0 .75em}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.chip{display:inline-block;border:1px solid #d9d3c7;background:#fff;border-radius:999px;padding:2px 10px;font-size:.85rem;text-decoration:none;color:#2b2a27}
+.chip.ok{border-color:#9cc5a1;background:#f1f8f2}
+a.chip{color:#1d5f8a}
+main{max-width:1200px;margin:0 auto;padding:8px 16px 40px;display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:20px}
+main>div{min-width:0}
+.card{background:#fff;border:1px solid #e4dfd5;border-radius:8px;padding:16px 18px;margin-bottom:16px}
+table{border-collapse:collapse;width:100%}
+td,th{text-align:left;vertical-align:top;padding:6px 8px;border-top:1px solid #eee8dd}
+th{font-weight:600}
+.numeral{font-family:ui-monospace,Consolas,monospace;font-variant-numeric:tabular-nums}
+.wrap{overflow-x:auto}
+ul{padding-left:1.2em;margin:.3em 0}
+code{font-family:ui-monospace,Consolas,monospace;font-size:.9em;background:#f4f1ea;padding:0 3px;border-radius:3px}
+@media (max-width:800px){main{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<header>
+<h1>Preflight: BL-17237 JPEG Warning in the Image Chooser</h1>
+<p class="summary">Preflight ran on 2026-12-08 at commit <a href="https://github.com/BloomBooks/BloomDesktop/commit/534960f1d0ab508088ee7ef95ea57bf29abcdd71" target="_blank" rel="noopener">534960f1d0</a>. Every gate and reviewer came back clean, and nothing waits on a decision.</p>
+<div class="chips">
+<!-- pr-state:begin --><span class="chip" data-pr-state="draft">Draft PR</span><!-- pr-state:end -->
+<span class="chip ok">Mergeable</span>
+<span class="chip ok">Bots quiet</span>
+<span class="chip ok">0 decisions waiting</span>
+</div>
+<div class="chips">
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9033" target="_blank" rel="noopener">PR #9033</a>
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9033/files" target="_blank" rel="noopener">Files changed</a>
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9033/commits" target="_blank" rel="noopener">Commits</a>
+<a class="chip" href="https://issues.bloomlibrary.org/youtrack/issue/BL-17237" target="_blank" rel="noopener">BL-17237</a>
+<a class="chip" href="https://devinreview.com/BloomBooks/BloomDesktop/pull/9033" target="_blank" rel="noopener">Devin review</a>
+</div>
+</header>
+<main>
+<div>
+<section class="card">
+<h2>What this PR is about</h2>
+<h3>Problem</h3>
+<p>On master, choosing a black-and-white line drawing saved as a JPEG in the Image Chooser puts it on the page with no warning, though Paste image shows the "JPEG Warning" box for the same file. The 6.6 manual case "JPG Line Drawing Warning" (Test Case ID 264) expects the box from the chooser.</p>
+<h3>Cause</h3>
+<p>Commit 5db0482742 removed the old image-toolbox route, the only route through which the chooser reached the JPEG check. The chooser's endpoint, <code>ImageGalleryApi.HandleImageGalleryResult</code>, goes straight to <code>ChangePicture</code>.</p>
+<h3>What the PR does</h3>
+<ul>
+<li>On master, the chooser's endpoint never checks a JPEG. With this PR, it will <a href="https://github.com/BloomBooks/BloomDesktop/blob/534960f1d0ab508088ee7ef95ea57bf29abcdd71/src/BloomExe/web/controllers/ImageGalleryApi.cs#L299" target="_blank" rel="noopener">run the same check as Paste image</a>, on the UI thread, for every picture except a GIF and a WebP that Bloom converted to a JPEG.</li>
+<li>When the person picks "Cancel this import", the endpoint will reply <code>{ cancelled: true }</code>, and the Image Chooser will <a href="https://github.com/BloomBooks/BloomDesktop/blob/534960f1d0ab508088ee7ef95ea57bf29abcdd71/src/BloomBrowserUI/react_components/image-gallery/ImageGalleryDialog.tsx#L166" target="_blank" rel="noopener">leave the picture as it was and stay open</a>. This reply is new.</li>
+<li>On master, <code>EditingView.SaveChangedImage</code> is still there, though nothing calls it. With this PR, it is removed.</li>
+<li>On master, the e2e helper that answers the box can leave "Use the JPEG file" unchecked. With this PR, it <a href="https://github.com/BloomBooks/BloomDesktop/blob/534960f1d0ab508088ee7ef95ea57bf29abcdd71/src/BloomE2E/helpers/winformsJpegWarning.ts#L98" target="_blank" rel="noopener">clicks the radio button with <code>BM_CLICK</code></a> and fails at once if it is still unchecked.</li>
+</ul>
+</section>
+<section class="card">
+<h2>Quality gate</h2>
+<div class="wrap"><table>
+<tr><th>Check</th><th>Result</th></tr>
+<tr><td>Typecheck</td><td>Passed: BloomBrowserUI and BloomE2E (including the deadline checker)</td></tr>
+<tr><td>Lint</td><td>Passed on the changed front-end file; the commit hook's lint passed</td></tr>
+<tr><td>C# build</td><td>Passed, <span class="numeral">0 warnings · 0 errors</span></td></tr>
+<tr><td>C# tests</td><td><code>ImageGalleryApiTests</code>: <span class="numeral">28 passed</span></td></tr>
+<tr><td>TypeScript unit tests</td><td>Not run: no vitest test reaches the one changed front-end file</td></tr>
+<tr><td>E2E at the nightly window size (repo check)</td><td><code>jpg-line-drawing-warning.spec.ts</code> <span class="numeral">3 passed</span>; <code>add-jpg-photograph.spec.ts</code> <span class="numeral">1 passed</span></td></tr>
+<tr><td>Merge with master</td><td>Up to date; mergeable</td></tr>
+</table></div>
+</section>
+<section class="card">
+<h2>What changed this run</h2>
+<p>This run merged master into the branch, which conflicted only in the e2e spec, where master had wrapped deadlines in <code>slowed()</code>. It wrapped the PR's six new deadlines the same way, and the walkaround tidied the C# condition and the spec's command constants. <a href="https://github.com/BloomBooks/BloomDesktop/pull/9033/commits" target="_blank" rel="noopener">Commits</a>: <a href="https://github.com/BloomBooks/BloomDesktop/commit/0b1369f605" target="_blank" rel="noopener">0b1369f605</a>, <a href="https://github.com/BloomBooks/BloomDesktop/commit/534960f1d0" target="_blank" rel="noopener">534960f1d0</a>.</p>
+</section>
+<section class="card">
+<h2>Reviewer outcomes</h2>
+<div class="wrap"><table>
+<tr><th>Reviewer</th><th>Outcome</th></tr>
+<tr><td>Local review</td><td>Light sub-agent pass: clean, no findings.</td></tr>
+<tr><td>Walkaround</td><td><code>/simplify</code> ran: 4 small changes and 0 proposals. Shared e2e helpers for opening the chooser and waiting for a picture were left for a separate cleanup.</td></tr>
+<tr><td>Devin</td><td>Complete: the re-review at 534960f1d0 is clean. Its earlier WebP finding is marked resolved, and its <a href="https://github.com/BloomBooks/BloomDesktop/pull/9033#issuecomment-7500597153" target="_blank" rel="noopener">consultation log</a> is on the PR.</td></tr>
+<tr><td>Greptile</td><td>Has not reviewed the current code. Its earlier review's one thread is resolved, and the code it saw has changed only by the tidy-up since.</td></tr>
+<tr><td>CI</td><td>Complete: <code>pr-automation</code> passed.</td></tr>
+<tr><td>Repo check: E2E at the nightly size</td><td>Passed: both changed specs, headless, against a Bloom built from 534960f1d0.</td></tr>
+</table></div>
+</section>
+<section class="card">
+<h2>Worth knowing</h2>
+<ul>
+<li>Steve McConnel approved the PR in Reviewable before this run's merge and tidy-up commits. The PR is a draft again, as preflight leaves every PR.</li>
+</ul>
+</section>
+</div>
+<div>
+<section class="card">
+<h2>Open decisions</h2>
+<p>None. Nothing in this run needs your decision.</p>
+</section>
+</div>
+</main>
+</body>
+</html>
