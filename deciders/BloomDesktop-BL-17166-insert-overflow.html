@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preflight: BL-17166 insert beside a dragged line (PR 9100)</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#faf8f4;color:#2a2622;font:15px/1.55 -apple-system,"Segoe UI",Roboto,sans-serif;padding:28px}
+h1,h2,h3{font-family:Georgia,"Times New Roman",serif;font-weight:600;color:#1d1a17}
+h1{font-size:22px;margin-bottom:8px}
+h2{font-size:17px;margin-bottom:10px}
+h3{font-size:14px;margin:12px 0 4px;text-transform:none}
+p,li{margin-bottom:6px}
+ul{padding-left:20px}
+a{color:#1f5f8b}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.chip{display:inline-block;border:1px solid #d8d2c8;background:#fff;border-radius:12px;padding:2px 10px;font-size:13px}
+.chip.ok{border-color:#9cc5a1;background:#eef7ef}
+.chip.wait{border-color:#e0c27a;background:#fdf6e3}
+.grid{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:20px;margin-top:18px}
+.grid>*{min-width:0}
+@media (max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+.card{background:#fff;border:1px solid #e3ddd3;border-radius:8px;padding:16px 18px;margin-bottom:16px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:6px 8px;border-bottom:1px solid #eee8de;vertical-align:top}
+th{font-weight:600;color:#5a524a}
+.numeral{font-family:ui-monospace,Consolas,monospace;font-variant-numeric:tabular-nums}
+.opt{border:1px solid #e3ddd3;border-radius:6px;padding:8px 10px;margin:8px 0}
+.rec{border-color:#9cc5a1;background:#f6fbf6}
+.small{font-size:13px;color:#5a524a}
+</style>
+</head>
+<body>
+<h1>Preflight: a column or row added beside a dragged one keeps the table inside its box</h1>
+<p>Preflight ran on PR 9100 at <span class="numeral">eb5fae29fb</span>. Every gate passed. Devin raised one finding, which needs your decision.</p>
+<div class="chips">
+<!-- pr-state:begin --><span class="chip" data-pr-state="draft">Draft PR</span><!-- pr-state:end -->
+<span class="chip ok">Mergeable</span>
+<span class="chip ok">CI and Greptile clean</span>
+<span class="chip wait">1 decision waiting</span>
+</div>
+<div class="chips">
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9100" target="_blank" rel="noopener">PR #9100</a>
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9100/files" target="_blank" rel="noopener">Files changed</a>
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9100/commits" target="_blank" rel="noopener">Commits</a>
+<a class="chip" href="https://issues.bloomlibrary.org/youtrack/issue/BL-17166" target="_blank" rel="noopener">BL-17166</a>
+<a class="chip" href="https://devinreview.com/BloomBooks/BloomDesktop/pull/9100" target="_blank" rel="noopener">Devin review</a>
+<a class="chip" href="https://github.com/BloomBooks/bloom-table/pull/12" target="_blank" rel="noopener">bloom-table #12</a>
+</div>
+
+<div class="grid">
+<div>
+<div class="card">
+<h2>What this PR is about</h2>
+<h3>Problem</h3>
+<p>After the first BL-17166 fix (<a href="https://github.com/BloomBooks/BloomDesktop/pull/8975" target="_blank" rel="noopener">#8975</a>), Colin found a way to make a table stick out of its canvas element again: drag the boundary between two columns, then choose "Add Column Right" on the first column. The new column's cells hang past the right edge of the table's box. "Add Row Below" beside a dragged row does the same at the bottom.</p>
+<h3>Cause</h3>
+<p>A drag gives the dragged column a fixed width, and an inserted column copies the width of the one beside it, so the fixed columns can add up to more than the table. bloom-table 0.1.10 then shrank the fixed columns to share the whole table and gave the Grow or Hug column after them nothing. A cell cannot be narrower than its padding, border and text, so that column's cells stuck out.</p>
+<h3>What the PR does</h3>
+<ul>
+<li>On master, Bloom uses bloom-table 0.1.10. With this PR it uses 0.1.11 (<a href="https://github.com/BloomBooks/bloom-table/pull/12" target="_blank" rel="noopener">bloom-table#12</a>), in which each Grow or Hug column or row always keeps a minimum size (60px for a column, 20px for a row, or an equal share of a table too small for that), and the fixed ones shrink in proportion to share what is left. The lockfile changes only bloom-table's entry.</li>
+<li>New: an e2e spec that follows Colin's steps in Bloom, for a column and for a row, and a shared <code>addColumnFromMenu</code> helper beside the existing <code>addRowFromMenu</code>.</li>
+</ul>
+</div>
+
+<div class="card">
+<h2>Quality gate</h2>
+<table>
+<tr><th>Check</th><th>Result</th></tr>
+<tr><td>Typecheck (front end and e2e)</td><td>passed</td></tr>
+<tr><td>Lint</td><td>passed; e2e specs are outside the linter's base path</td></tr>
+<tr><td>TypeScript unit tests (vitest), related to bloom-table's users</td><td><span class="numeral">1023 passed</span> in <span class="numeral">62</span> files</td></tr>
+<tr><td>E2E spec at the nightly window size (repo check)</td><td><span class="numeral">2 passed</span>, headless, on the tree of <span class="numeral">eb5fae29fb</span></td></tr>
+<tr><td>Other table e2e specs (extra, against this build)</td><td><span class="numeral">85 passed</span>; <code>tables-gating.spec.ts</code> fails on master too, because of BL-17193 (<a href="https://github.com/BloomBooks/BloomDesktop/pull/9098" target="_blank" rel="noopener">#9098</a>), reported on that card</td></tr>
+<tr><td>C# tests</td><td>not run: no C# in the diff</td></tr>
+<tr><td>Merge with master</td><td>already up to date</td></tr>
+</table>
+</div>
+
+<div class="card">
+<h2>What changed this run</h2>
+<p>The walkaround moved the new spec onto the shared table helpers (a new <code>addColumnFromMenu</code>, <code>addRowFromMenu</code>, <code>getRect</code>, one measurement per check). The PR description, the card's PR link and a round-2 test-ideas comment were added. <a href="https://github.com/BloomBooks/BloomDesktop/pull/9100/commits" target="_blank" rel="noopener">Commits</a>.</p>
+</div>
+
+<div class="card">
+<h2>Reviewer outcomes</h2>
+<table>
+<tr><th>Reviewer</th><th>Outcome</th></tr>
+<tr><td>Local review (light sub-agent pass)</td><td>Clean, no findings.</td></tr>
+<tr><td>Walkaround and /simplify</td><td>4 changes to the spec and helpers, 0 proposals. Folding the tests into an existing spec was considered and not done, because the candidate files' tables end in states these tests would then depend on.</td></tr>
+<tr><td>Devin</td><td>Complete for <span class="numeral">eb5fae29fb</span>: 1 bug, <a href="https://github.com/BloomBooks/BloomDesktop/pull/9100#discussion_r4848719753" target="_blank" rel="noopener">short fixed rows overflow after insertion</a>, open for your decision; 1 informational note, no action.</td></tr>
+<tr><td>Greptile</td><td>Complete for <span class="numeral">dfcd1f455e</span>, no findings; the later commit changed only the e2e spec and helpers.</td></tr>
+<tr><td>CI</td><td>pr-automation passed.</td></tr>
+<tr><td>Repo check: e2e specs at the nightly window size</td><td>Passed.</td></tr>
+</table>
+</div>
+</div>
+
+<div>
+<div class="card">
+<h2>Open decisions</h2>
+<p class="small">Answer these in your Claude chat, where the decider form is.</p>
+<section data-decision>
+<h3>Should fixed rows and columns also keep a minimum size when they over-fill a table, so that a small one cannot be squeezed below its cell's padding?</h3>
+<p><a href="https://github.com/BloomBooks/BloomDesktop/pull/9100#discussion_r4848719753" target="_blank" rel="noopener">Devin's finding</a>: in a 100px-tall table with fixed rows of 44, 44 and 20px and one Grow row, the Grow row keeps its 20px minimum and the fixed rows share the other 80px in proportion, so the 20px row gets 14.8px. Its cells need about 17px, so they stick out about 2px. With 0.1.10 the same table stuck out by about 17px, so 0.1.11 is already much better, but not fully inside the box.</p>
+<div class="opt rec"><strong>Fix it in bloom-table now (recommended)</strong><p>Recommended because keeping a table inside its box is what BL-17166 is about, and the fix is small and in the same function: each fixed track gets the same minimum as a Grow track, plus its share of the space above the minimums. Needs a bloom-table PR, release 0.1.12 and a bump here.</p><p class="small">Risk: low (one more term in the grid template). Code: about <span class="numeral">40</span> lines, mostly bloom-table tests.</p></div>
+<div class="opt"><strong>Make a separate card for it</strong><p>PR 9100 goes to review as it is, since it already fixes what Colin reported, and the remaining case is tracked on its own card.</p><p class="small">Risk: low (the couple-of-pixel overflow ships until then). Code: none here.</p></div>
+<div class="opt"><strong>Leave as is</strong><p>The couple-of-pixel overflow in that rare case stays; Devin's thread gets a reply recording the decision.</p></div>
+</section>
+</div>
+</div>
+</div>
+</body>
+</html>
