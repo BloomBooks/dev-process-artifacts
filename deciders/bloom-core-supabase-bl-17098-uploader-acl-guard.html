@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preflight: BL-17098 uploader ACL guard (bloom-core-supabase #18)</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#faf8f4;color:#2b2a27;font:15px/1.55 -apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;padding:28px}
+h1,h2,h3{font-family:Georgia,"Times New Roman",serif;font-weight:600;color:#1f1e1b}
+h1{font-size:24px;margin-bottom:6px}
+h2{font-size:18px;margin-bottom:10px}
+h3{font-size:15px;margin:12px 0 4px}
+p{margin:6px 0}
+ul{margin:6px 0 6px 20px}
+li{margin:3px 0}
+a{color:#2f5d8a}
+code{font-family:Consolas,Menlo,monospace;font-size:13px;background:#f1eee8;padding:1px 4px;border-radius:3px}
+.numeral{font-family:Consolas,Menlo,monospace;font-variant-numeric:tabular-nums}
+.header{max-width:1280px;margin:0 auto 18px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.chip{display:inline-block;border:1px solid #d9d3c7;background:#fff;border-radius:999px;padding:2px 10px;font-size:13px}
+.chip.warn{border-color:#d9a54a;background:#fff7e8}
+.chip.bad{border-color:#d07a6a;background:#fdf0ed}
+.chip.good{border-color:#8fb58a;background:#f1f8ef}
+.links a.chip{text-decoration:none}
+.grid{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:18px;max-width:1280px;margin:0 auto}
+.grid>div{min-width:0}
+@media (max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+.card{background:#fff;border:1px solid #e4dfd5;border-radius:8px;padding:16px 18px;margin-bottom:16px}
+.tablewrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;vertical-align:top;padding:6px 8px;border-bottom:1px solid #eee8dd}
+th{font-weight:600;background:#f7f4ee}
+.pass{color:#2f6b2a;font-weight:600}
+.fail{color:#a33a26;font-weight:600}
+.note{color:#6b665d;font-size:13px}
+.opt{border-left:3px solid #e4dfd5;padding:4px 10px;margin:8px 0}
+.opt.rec{border-left-color:#2f5d8a}
+.tag{font-size:12px;color:#2f5d8a;font-weight:600}
+</style>
+</head>
+<body>
+<div class="header">
+<h1>Preflight: don't take a book's write access away from its own uploader</h1>
+<p>BL-17098 on bloom-core-supabase, branch <code>BL-17098-uploader-acl-guard</code> (based on <code>phase8-books</code>), at <span class="numeral">13f71a8</span>. The fix and its tests are done and the reviewers are clean. CI is red because of a problem the base branch already had. Two decisions are open.</p>
+<div class="chips">
+<!-- pr-state:begin --><span class="chip" data-pr-state="draft"><a href="https://github.com/BloomBooks/bloom-core-supabase/pull/18" target="_blank" rel="noopener">Draft PR</a></span><!-- pr-state:end -->
+<span class="chip good">Mergeable</span>
+<span class="chip good">Bots quiet</span>
+<span class="chip bad">CI red (base branch)</span>
+<span class="chip warn">2 decisions waiting</span>
+</div>
+<div class="chips links">
+<a class="chip" href="https://github.com/BloomBooks/bloom-core-supabase/pull/18" target="_blank" rel="noopener">PR #18</a>
+<a class="chip" href="https://github.com/BloomBooks/bloom-core-supabase/pull/18/files" target="_blank" rel="noopener">Files changed</a>
+<a class="chip" href="https://github.com/BloomBooks/bloom-core-supabase/pull/18/commits" target="_blank" rel="noopener">Commits</a>
+<a class="chip" href="https://issues.bloomlibrary.org/youtrack/issue/BL-17098" target="_blank" rel="noopener">BL-17098</a>
+<a class="chip" href="https://devinreview.com/BloomBooks/bloom-core-supabase/pull/18" target="_blank" rel="noopener">Devin review</a>
+<a class="chip" href="https://app.greptile.com/-/switch-tenant?tenant=bloom&amp;next=%2Fbloombooks%2Fbloom-core-supabase%2Fpull%2F18" target="_blank" rel="noopener">Greptile</a>
+</div>
+</div>
+
+<div class="grid">
+<div>
+<div class="card">
+<h2>What this PR is about</h2>
+<h3>Problem</h3>
+<p>A user who re-uploads their own book with "Change the official uploader" loses write access to it. After that, only a moderator can change the book, and the user's next re-upload fails with "Unable to modify book record". Bloom offers that option on a user's own book when their email and username differ only in letter case.</p>
+<h3>Cause</h3>
+<p>Upload-finish with <code>becomeUploader</code> moves write access from the book's current uploader to the requesting user: it adds the user's ACL entry, then deletes the current uploader's. When the two are the same user, the delete removes the entry it just added. <code>books.ts</code> sends <code>becomeUploader</code> for the uploader too.</p>
+<h3>What the PR does</h3>
+<ul>
+<li>On phase8-books, <code>becomeUploader</code> always rewrites the uploader and the ACL. With this PR, upload-finish will leave them as they are when the user is already the uploader, and will move them as before when the user is someone else.</li>
+<li>On phase8-books, upload-finish edits the ACL object it read from the book in place. With this PR, a new pure function, <a href="https://github.com/BloomBooks/bloom-core-supabase/blob/13f71a80e12b5955571d790c588ae16ef846d36d/supabase/functions/books/utils.ts#L28-L50" target="_blank" rel="noopener"><code>changesToBecomeUploader</code></a>, will compute the new uploader pointer and a copy of the ACL.</li>
+<li>New: three Deno unit tests of that function in <code>books-test.ts</code>.</li>
+</ul>
+<p>This ports the bloom-azure-functions fix (commit 997f978) for the same bug.</p>
+</div>
+
+<div class="card">
+<h2>Quality gate</h2>
+<div class="tablewrap"><table>
+<tr><th>Check</th><th>Result</th></tr>
+<tr><td>Type-check (<code>deno check</code>, all functions)</td><td><span class="pass">pass</span> locally with <code>--node-modules-dir=auto</code>; <span class="fail">fails in CI</span> on the base branch's unresolved npm imports</td></tr>
+<tr><td>Lint</td><td>N/A: no lint script in this repo</td></tr>
+<tr><td>Deno tests: <code>books-test.ts</code> (related)</td><td><span class="pass">pass</span> <span class="numeral">20 passed · 0 failed</span></td></tr>
+<tr><td>Guard test without the guard</td><td><span class="pass">fails as expected</span> <span class="numeral">1 failed · 2 passed</span>, then passes with the guard restored</td></tr>
+<tr><td>Other Deno test files</td><td>not run: the diff doesn't reach them</td></tr>
+<tr><td>Merge with base</td><td>up to date with <code>origin/phase8-books</code></td></tr>
+</table></div>
+</div>
+
+<div class="card">
+<h2>What changed this run</h2>
+<p>Ported the fix with its tests, then made one walkaround cleanup (one shared constant for the expected uploader pointer in the tests). Pushed and opened the draft PR against <code>phase8-books</code>. <a href="https://github.com/BloomBooks/bloom-core-supabase/pull/18/commits" target="_blank" rel="noopener">Commits</a>.</p>
+</div>
+
+<div class="card">
+<h2>Reviewer outcomes</h2>
+<div class="tablewrap"><table>
+<tr><th>Reviewer</th><th>Outcome</th></tr>
+<tr><td>Local review (light sub-agent pass)</td><td>Clean: no findings.</td></tr>
+<tr><td>Walkaround + /simplify</td><td>1 change (shared test constant); 1 proposal (drop the early return) sent to the decisions. Skipped: inferring the return type, reusing <code>isUploader</code>/<code>Book</code> (would need casts in the tests).</td></tr>
+<tr><td>Devin</td><td>Complete: no bugs, nothing to investigate, one informational note (collection-editor takeovers still pick the super-user session from the previous uploader, which this PR leaves unchanged).</td></tr>
+<tr><td>Greptile</td><td>Complete: "Low impact", no inline comments.</td></tr>
+<tr><td>CI</td><td>Complete: <a href="https://github.com/BloomBooks/bloom-core-supabase/actions/runs/48186357749" target="_blank" rel="noopener">failed</a> at "Type-check functions": <code>npm:@aws-sdk/client-s3@3</code> not found. That import is in <code>_shared/s3.ts</code>, which this PR doesn't touch; phase8-books has the same problem.</td></tr>
+</table></div>
+</div>
+
+<div class="card">
+<h2>Worth knowing</h2>
+<ul>
+<li>Books this bug already stripped are not repaired by the fix: their uploader's own save is still refused until a moderator restores the entry.</li>
+<li>Nothing has been tried against a running Supabase server; the books function isn't serving Bloom yet.</li>
+</ul>
+</div>
+</div>
+
+<div>
+<div class="card">
+<h2>Open decisions</h2>
+<p class="note">Answer these in Andrew's Claude chat, where preflight asked them.</p>
+
+<section data-decision>
+<h3>CI fails on phase8-books itself; how should the base branch's Deno test setup be fixed?</h3>
+<p>Phase 8 added <code>npm:</code> imports (<code>@aws-sdk/client-s3</code>, <code>@aws-sdk/client-sts</code>, <code>@supabase/supabase-js</code>) that are in neither <code>package.json</code> nor <code>deno.lock</code>. Because the repo has a <code>package.json</code>, Deno looks for them only in <code>node_modules</code>, so CI's type-check and <code>pnpm test</code> fail on unchanged files.</p>
+<div class="opt rec"><span class="tag">Recommended</span> <strong>Fix it on phase8-books in its own commit.</strong> The failure comes from phase 8, so every branch made from it goes green once it lands. Risk low (picking versions inside the 7-day cooldown). About 30 lines: deno.json and deno.lock, or package.json and pnpm-lock.yaml.</div>
+<div class="opt"><strong>Fix it in this PR.</strong> Gets #18 green alone, but mixes a dependency setup change into a one-function fix. Risk medium (two PRs fixing it differently). About 30 lines.</div>
+<div class="opt"><strong>Leave as is:</strong> #18's CI stays red until someone fixes phase8-books.</div>
+</section>
+
+<section data-decision>
+<h3>Should changesToBecomeUploader drop its "already the uploader" early return?</h3>
+<p>The function deletes the previous uploader's entry before adding the user's, so the same user would keep write access even without the early return. Users would see no difference: a healthy book's ACL gets rewritten with the same values, and an already-stripped book stays stripped either way.</p>
+<div class="opt"><strong>Drop the early return.</strong> One path, no <code>| undefined</code>; the first test would check that write access is kept. Risk low (rewrites unchanged values on each self re-upload). About 12 lines in 3 files.</div>
+<div class="opt rec"><span class="tag">Recommended</span> <strong>Leave as is:</strong> it is what the task specified, it matches the Azure fix, and it says outright that nothing changes for the current uploader.</div>
+</section>
+</div>
+</div>
+</div>
+</body>
+</html>
