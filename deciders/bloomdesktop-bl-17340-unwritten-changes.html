@@ -37,9 +37,9 @@ ul{padding-left:1.2em;margin:.3em 0}
 <div class="wrap">
 <header>
 <h1>Preflight report: report book changes that Bloom never wrote to disk</h1>
-<p class="summary">Preflight of BL-17340 is clean: the local review, the walkaround and /simplify ran, Devin found nothing, Greptile's one finding is fixed, and the related C# tests pass. Two decisions are left for you.</p>
+<p class="summary">This run answers Andrew's review: a difference is now a dialog, a test checks that the check changes nothing, and the e2e suite fails on such a report. The local review, walkaround and /simplify ran; Devin and Greptile found nothing; the related C# tests pass. Two decisions about the e2e failure are left for you.</p>
 <div class="chips">
-<!-- pr-state:begin --><span class="chip" data-pr-state="ready"><a href="https://github.com/BloomBooks/BloomDesktop/pull/9013" target="_blank" rel="noopener">Ready for review</a></span><!-- pr-state:end -->
+<!-- pr-state:begin --><span class="chip" data-pr-state="draft"><a href="https://github.com/BloomBooks/BloomDesktop/pull/9013" target="_blank" rel="noopener">Draft PR</a></span><!-- pr-state:end -->
 <span class="chip ok">Mergeable</span>
 <span class="chip ok">Bots quiet</span>
 <span class="chip wait">2 decisions waiting on you</span>
@@ -61,9 +61,10 @@ ul{padding-left:1.2em;margin:.3em 0}
 <p>Since BL-13502, leaving a page writes nothing unless the page changed. So code that changes the book in memory (its data div, its head, meta.json or appearance.json) and counts on a later save to write it out loses that change whenever no later save comes: the user leaves the book, or quits, without another edit, and nothing shows the loss. This PR adds a check that finds such changes in developer and alpha builds, whatever code makes them, and fixes the one false alarm it raised in testing. It came out of <a href="https://issues.bloomlibrary.org/youtrack/issue/BL-17286" target="_blank" rel="noopener">BL-17286</a>.</p>
 <h3>What the PR does</h3>
 <ul>
-<li><strong>New: a check for changes that Bloom never wrote.</strong> On master nothing compares the book in memory with the book on disk. With this PR, in developer and alpha builds, leaving the Edit tab or closing Bloom (not while Windows shuts down) ends, after the save, with <a href="https://github.com/BloomBooks/BloomDesktop/blob/b7870d5c3bc37f071543e73df16753810e804b70/src/BloomExe/Book/UnwrittenBookChanges.cs#L32" target="_blank" rel="noopener">UnwrittenBookChanges.Find</a>, which compares what a save would write now with what is on disk: each head element, page and data-div entry, the attributes of html and body, and the three JSON files. A difference is shown as a toast and logged.</li>
-<li><strong>Setting the cover color no longer reorders the head.</strong> On master, re-setting the cover color can swap the book's two cover-color style rules. With this PR an existing style element keeps its place and takes the new content; stray extra copies of the old rule are still removed, and the PDF path still puts its white cover rule last.</li>
-<li>Supporting pieces: <code>BookStorage.GetHtmlAsSaveWouldWriteIt</code> and <code>MetasStampedBySave</code>, <code>AppearanceSettings.Json</code>, and <code>SafeXmlNode.GetStartTagIgnoringAttributeOrder</code>, so the check compares against exactly what a save writes.</li>
+<li><strong>New: a check for changes that Bloom never wrote.</strong> On master nothing compares the book in memory with the book on disk. With this PR, in developer and alpha builds, leaving the Edit tab or closing Bloom ends, after the save, with <code>UnwrittenBookChanges.Find</code>, which compares what a save would write with what is on disk. A difference is lost work, so it is shown in Bloom's problem dialog and logged. Beta and release builds skip the check, so it only reads; a unit test checks that it changes nothing in memory or on disk.</li>
+<li><strong>New: the e2e suite fails on such a report.</strong> Under <code>--e2e</code> Bloom writes a tagged line listing the differences, and the fixture fails the test during which it appears. Because Bloom checks only as it leaves the Edit tab, the failure may land on a later test than the one that made the change.</li>
+<li><strong>Setting the cover color no longer reorders the head.</strong> On master, re-setting the cover color can swap the book's two cover-color style rules. With this PR an existing style element keeps its place and takes the new content.</li>
+<li>Supporting pieces so the check compares against exactly what a save writes: <code>BookStorage.GetHtmlAsSaveWouldWriteIt</code> and <code>MetasStampedBySave</code>, <code>AppearanceSettings.Json</code>, <code>SafeXmlNode.GetStartTagIgnoringAttributeOrder</code>.</li>
 </ul>
 </div>
 
@@ -71,26 +72,27 @@ ul{padding-left:1.2em;margin:.3em 0}
 <h2>Quality gate</h2>
 <table>
 <tr><th>Check</th><th>Result</th></tr>
-<tr><td>C# build and related tests (BookStorage, Book, HtmlDom, SafeXml, AppearanceSettings, EditingModel)</td><td class="pass"><span class="numeral">661 passed · 0 failed</span></td></tr>
-<tr><td>TypeScript typecheck, lint, tests</td><td class="na">not run — no TypeScript in the diff</td></tr>
-<tr><td>E2E specs (repo check: specs the branch adds or changes)</td><td class="na">did not apply — the branch changes no e2e spec</td></tr>
-<tr><td>Merge with master</td><td class="pass">up to date, no conflicts</td></tr>
+<tr><td>C# build and related tests (BookStorage, Book, HtmlDom, EditingModel, save scope)</td><td class="pass"><span class="numeral">338 passed · 0 failed</span></td></tr>
+<tr><td>BloomE2E typecheck and formatting (the fixture change)</td><td class="pass">passes</td></tr>
+<tr><td>E2E specs (repo check: specs the branch adds or changes)</td><td class="na">did not apply: the branch changes the fixture, not a spec; no Debug build of this branch exists here, so no spec ran against the new fixture</td></tr>
+<tr><td>Merge with master</td><td class="pass">merged this run, no conflicts</td></tr>
 </table>
 </div>
 
 <div class="card">
 <h2>What changed this run</h2>
-<p>This is the PR's first preflight: it opened the PR, added three tests (data-div order ignored, page order reported, a stray legacy cover rule removed), applied the walkaround's simplifications (the check now runs only on leaving the Edit tab or closing Bloom), and fixed Greptile's finding by comparing the html and body attributes. <a href="https://github.com/BloomBooks/BloomDesktop/pull/9013/commits" target="_blank" rel="noopener">Commits</a>.</p>
+<p>The report became a dialog; a unit test pins down that the check changes nothing; the e2e fixture fails a test on the report. The walkaround then made the check compare the saved text before parsing (cheap when nothing is unwritten), shared the save-scope rule so the check also stays quiet when the book is about to be reloaded from a newer copy, and had Bloom tag its e2e line so the fixture no longer matches the English message. Master was merged in. The PR is back in draft. <a href="https://github.com/BloomBooks/BloomDesktop/pull/9013/commits" target="_blank" rel="noopener">Commits</a>.</p>
 </div>
 
 <div class="card">
 <h2>Reviewer outcomes</h2>
 <table>
 <tr><th>Reviewer</th><th>Outcome</th></tr>
-<tr><td>Local review (light sub-agent pass)</td><td>Complete: one finding (stray copies of the named cover rule would no longer be removed), fixed.</td></tr>
-<tr><td>Walkaround and /simplify</td><td>Complete: seven simplifications applied (check moved off copy-page saves and Windows shutdown, shared helpers, one-pass rule removal) and one proposal, now a decision on the right. A second pass after the Greptile fix shared the start-tag code with SafeXmlNode.</td></tr>
-<tr><td><a href="https://devinreview.com/BloomBooks/BloomDesktop/pull/9013" target="_blank" rel="noopener">Devin</a></td><td>Complete on the final commit: no bugs, nothing to investigate, one informational note (the PDF white cover rule still comes last, as intended).</td></tr>
-<tr><td>Greptile</td><td>Complete on the first commit: one finding, body attributes were not compared, <a href="https://github.com/BloomBooks/BloomDesktop/pull/9013#discussion_r4806986319" target="_blank" rel="noopener">fixed and resolved</a>. Greptile does not review later pushes to a draft, so it has not seen the last two commits.</td></tr>
+<tr><td>Andrew Polk (human)</td><td>Both points addressed in f37f71b826; replied on Reviewable.</td></tr>
+<tr><td>Local review (light sub-agent pass)</td><td>Complete: one finding, the e2e failure can land on the wrong test; its message now says so, and the precise fix is a decision on the right. One gap noted: a Bloom that relaunched itself is not checked.</td></tr>
+<tr><td>Walkaround and /simplify</td><td>Complete: five changes (listed above) and two proposals, the decisions on the right. Skipped: moving the report list onto each launched Bloom (it would lose the report a quitting Bloom writes as it exits), and running the check on a background thread (more moving parts for a dev-only check that is now cheap when nothing differs).</td></tr>
+<tr><td><a href="https://devinreview.com/BloomBooks/BloomDesktop/pull/9013" target="_blank" rel="noopener">Devin</a></td><td>Complete on f37f71b826: no bugs, nothing to investigate, two informational notes on intended behavior.</td></tr>
+<tr><td>Greptile</td><td>Complete on f37f71b826 (re-triggered): no new issues.</td></tr>
 <tr><td>CI</td><td>Complete: pr-automation passed.</td></tr>
 </table>
 </div>
@@ -102,18 +104,17 @@ ul{padding-left:1.2em;margin:.3em 0}
 <p class="meta">These are answered in John's Claude chat, on the decider form there.</p>
 
 <section data-decision>
-<h3>May the call that runs the check, when the user leaves the Edit tab or closes Bloom, go without an automated test?</h3>
-<p>What the check finds is covered by eight BookStorageTests. The call itself is not: that leaving the Edit tab or closing Bloom runs the check in a developer or alpha build and shows a toast. Testing it would take a new e2e hook that changes the book in memory behind Bloom's back, because no known Bloom path leaves a change unwritten.</p>
-<div class="opt rec"><strong>Leave the call untested</strong> (recommended)<br>Recommended because the call is about ten lines, runs only in developer and alpha builds, and everything it relies on is tested. <span class="meta">Risk low: a later edit could unhook the call unnoticed. Code: 1 line, the PR description.</span></div>
-<div class="opt"><strong>Add an e2e hook and test</strong><br>A hook changes the open book's data in memory; an e2e test leaves the Edit tab and expects the report. <span class="meta">Risk low: a test-only hook. Code: about 70 lines in 3 files.</span></div>
+<h3>Should an e2e failure for unwritten changes always land on the test that made them?</h3>
+<p>Bloom runs the check only as it leaves the Edit tab. When a test ends in the Edit tab with an unwritten change, the report comes when a later test leaves it, often the first test of the next spec file, so that test fails instead. The message says the change may come from an earlier test.</p>
+<div class="opt rec"><strong>Leave as is</strong> (recommended)<br>Recommended because a failure happens only when there is a real bug, and its message and the listed differences point at it; an exact fix needs new Bloom code that saves at the end of every test. <span class="meta">Risk low: on a real bug, the failing test may not be the culprit. Code: none.</span></div>
+<div class="opt"><strong>Check at the end of every test</strong><br>A new <code>e2e/*</code> endpoint saves and runs the check; the fixture calls it at the end of each test that is in the Edit tab. <span class="meta">Risk medium: a save at every test's end could change what later tests in a file see. Code: about 40 lines in 3 files, plus an e2e trial run.</span></div>
 </section>
 
 <section data-decision>
-<h3>Should the check also run when Bloom lets go of a book, not only after the Edit tab's saves?</h3>
-<p>The check now covers only changes left unwritten while a book is open in the Edit tab. Collections- or Publish-tab code that changes a book and relies on a later save is not checked. Running the check when the selection moves away from a book, or the collection closes, would catch that, but books only selected in the Collections tab may differ from disk for harmless reasons, so it needs its own trial run.</p>
-<div class="opt rec"><strong>Make it a separate card</strong> (recommended)<br>Recommended because this PR's check was tried against 22 e2e specs and 7 real books and is quiet; widening it needs its own trial. <span class="meta">Risk low: such changes go unreported until then. Code: none here.</span></div>
-<div class="opt"><strong>Add it to this PR</strong><br>Covers every path at once, after another trial run. <span class="meta">Risk medium: possible false alarms. Code: about 30 lines in 2 files.</span></div>
-<div class="opt"><strong>Leave as is:</strong> only changes left unwritten while the book is open in the Edit tab are reported.</div>
+<h3>Should the e2e suite fail on every problem that would have been a dialog, not only this one?</h3>
+<p>Under <code>--e2e</code> every non-fatal problem goes to stderr the same way, so the fixture cannot tell one that a person would see as a dialog from a log-only one. About 48 other reports are dialog-level in developer builds and pass silently in e2e today.</p>
+<div class="opt"><strong>Make it a separate card</strong><br>Bloom marks would-be-dialog problems on its e2e line, and the fixture fails on them unless the test takes them. <span class="meta">Risk medium: the first nightly will likely turn up existing problems to triage. Code: about 20 lines, then triage.</span></div>
+<div class="opt rec"><strong>Leave as is</strong> (recommended)<br>Recommended for this PR, which is about unwritten changes; the wider rule is worth a card of its own if you want it. <span class="meta">Code: none.</span></div>
 </section>
 </div>
 </aside>
