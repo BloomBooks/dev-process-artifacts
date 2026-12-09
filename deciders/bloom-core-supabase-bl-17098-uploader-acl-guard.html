@@ -42,14 +42,14 @@ th{font-weight:600;background:#f7f4ee}
 </head>
 <body>
 <div class="header">
-<h1>Preflight: don't take a book's write access away from its own uploader</h1>
-<p>BL-17098 on bloom-core-supabase, branch <code>BL-17098-uploader-acl-guard</code> (based on <code>phase8-books</code>), at <span class="numeral">13f71a8</span>. The fix and its tests are done and the reviewers are clean. CI is red because of a problem the base branch already had. Two decisions are open.</p>
+<h1>Preflight: always give a book the ACL it should have when an upload finishes</h1>
+<p>BL-17098 on bloom-core-supabase, branch <code>BL-17098-uploader-acl-guard</code> (based on <code>phase8-books</code>), at <span class="numeral">09532c3</span>. PR 18 now matches bloom-azure-functions PR 92. The tests, the light review and the walkaround are clean. Devin and Greptile both found one race that waits on your decision. CI stays red on the base branch, as you decided.</p>
 <div class="chips">
 <!-- pr-state:begin --><span class="chip" data-pr-state="draft"><a href="https://github.com/BloomBooks/bloom-core-supabase/pull/18" target="_blank" rel="noopener">Draft PR</a></span><!-- pr-state:end -->
 <span class="chip good">Mergeable</span>
-<span class="chip good">Bots quiet</span>
+<span class="chip warn">Bots: 1 open finding</span>
 <span class="chip bad">CI red (base branch)</span>
-<span class="chip warn">2 decisions waiting</span>
+<span class="chip warn">1 decision waiting</span>
 </div>
 <div class="chips links">
 <a class="chip" href="https://github.com/BloomBooks/bloom-core-supabase/pull/18" target="_blank" rel="noopener">PR #18</a>
@@ -58,6 +58,7 @@ th{font-weight:600;background:#f7f4ee}
 <a class="chip" href="https://issues.bloomlibrary.org/youtrack/issue/BL-17098" target="_blank" rel="noopener">BL-17098</a>
 <a class="chip" href="https://devinreview.com/BloomBooks/bloom-core-supabase/pull/18" target="_blank" rel="noopener">Devin review</a>
 <a class="chip" href="https://app.greptile.com/-/switch-tenant?tenant=bloom&amp;next=%2Fbloombooks%2Fbloom-core-supabase%2Fpull%2F18" target="_blank" rel="noopener">Greptile</a>
+<a class="chip" href="https://github.com/BloomBooks/bloom-azure-functions/pull/92" target="_blank" rel="noopener">Azure PR 92</a>
 </div>
 </div>
 
@@ -66,16 +67,15 @@ th{font-weight:600;background:#f7f4ee}
 <div class="card">
 <h2>What this PR is about</h2>
 <h3>Problem</h3>
-<p>A user who re-uploads their own book with "Change the official uploader" loses write access to it. After that, only a moderator can change the book, and the user's next re-upload fails with "Unable to modify book record". Bloom offers that option on a user's own book when their email and username differ only in letter case.</p>
+<p>A user who re-uploads their own book with "Change the official uploader" loses write access to it. After that, only a moderator can change the book, and the next re-upload fails with "Unable to modify book record". Bloom offers that option on a user's own book when their email and username differ only in letter case. Three production books were found locked this way and repaired by hand.</p>
 <h3>Cause</h3>
-<p>Upload-finish with <code>becomeUploader</code> moves write access from the book's current uploader to the requesting user: it adds the user's ACL entry, then deletes the current uploader's. When the two are the same user, the delete removes the entry it just added. <code>books.ts</code> sends <code>becomeUploader</code> for the uploader too.</p>
+<p>On phase8-books, upload-finish hands write access to the new uploader by editing the stored ACL: it adds the user's entry, then deletes the current uploader's, which is the same entry when they are the same user. And because the server picks the save session by asking "is this user the uploader?", a locked-out uploader saves with their own session, which Parse refuses, so nothing can repair the book.</p>
 <h3>What the PR does</h3>
 <ul>
-<li>On phase8-books, <code>becomeUploader</code> always rewrites the uploader and the ACL. With this PR, upload-finish will leave them as they are when the user is already the uploader, and will move them as before when the user is someone else.</li>
-<li>On phase8-books, upload-finish edits the ACL object it read from the book in place. With this PR, a new pure function, <a href="https://github.com/BloomBooks/bloom-core-supabase/blob/13f71a80e12b5955571d790c588ae16ef846d36d/supabase/functions/books/utils.ts#L28-L50" target="_blank" rel="noopener"><code>changesToBecomeUploader</code></a>, will compute the new uploader pointer and a copy of the ACL.</li>
-<li>New: three Deno unit tests of that function in <code>books-test.ts</code>.</li>
+<li>On phase8-books, upload-finish edits the stored ACL only when <code>becomeUploader</code> is set. With this PR, every upload-finish will write the ACL that Parse cloud code gives a new book (anyone reads; moderators and the uploader write), built by a new <a href="https://github.com/BloomBooks/bloom-core-supabase/blob/09532c3792cdfa7d1d3aeec477474ec78c5b6a9c/supabase/functions/books/utils.ts#L23-L34" target="_blank" rel="noopener"><code>bookACL</code></a> from the uploader alone. All but the three repaired production books already had exactly this ACL.</li>
+<li>On phase8-books, <code>loginAsApiSuperUserIfNeeded</code> uses the super user when the user isn't the uploader. With this PR, it will use it whenever the stored ACL gives the user no write entry, so a locked-out uploader's re-upload writes the record and repairs it. Upload-start and book delete use the same helper.</li>
+<li><code>isUploader</code> is now private to <code>BloomParseServer</code>.</li>
 </ul>
-<p>This ports the bloom-azure-functions fix (commit 997f978) for the same bug.</p>
 </div>
 
 <div class="card">
@@ -84,8 +84,8 @@ th{font-weight:600;background:#f7f4ee}
 <tr><th>Check</th><th>Result</th></tr>
 <tr><td>Type-check (<code>deno check</code>, all functions)</td><td><span class="pass">pass</span> locally with <code>--node-modules-dir=auto</code>; <span class="fail">fails in CI</span> on the base branch's unresolved npm imports</td></tr>
 <tr><td>Lint</td><td>N/A: no lint script in this repo</td></tr>
-<tr><td>Deno tests: <code>books-test.ts</code> (related)</td><td><span class="pass">pass</span> <span class="numeral">20 passed · 0 failed</span></td></tr>
-<tr><td>Guard test without the guard</td><td><span class="pass">fails as expected</span> <span class="numeral">1 failed · 2 passed</span>, then passes with the guard restored</td></tr>
+<tr><td>Deno tests related to the change (uploadFinish, books, BloomParseServer, BookData, fs-handler)</td><td><span class="pass">pass</span> <span class="numeral">62 passed · 0 failed</span></td></tr>
+<tr><td>New upload-finish tests on phase8-books's code</td><td><span class="pass">fail as expected</span> <span class="numeral">4 failed · 1 passed</span>: the re-upload case writes an ACL without the uploader's own entry</td></tr>
 <tr><td>Other Deno test files</td><td>not run: the diff doesn't reach them</td></tr>
 <tr><td>Merge with base</td><td>up to date with <code>origin/phase8-books</code></td></tr>
 </table></div>
@@ -93,25 +93,25 @@ th{font-weight:600;background:#f7f4ee}
 
 <div class="card">
 <h2>What changed this run</h2>
-<p>Ported the fix with its tests, then made one walkaround cleanup (one shared constant for the expected uploader pointer in the tests). Pushed and opened the draft PR against <code>phase8-books</code>. <a href="https://github.com/BloomBooks/bloom-core-supabase/pull/18/commits" target="_blank" rel="noopener">Commits</a>.</p>
+<p>Replaced the uploader-handover fix with PR 92's design: always write the canonical ACL, and choose the super user from the stored ACL. Added the upload-finish tests and made <code>isUploader</code> private. <a href="https://github.com/BloomBooks/bloom-core-supabase/pull/18/commits" target="_blank" rel="noopener">Commits</a>.</p>
 </div>
 
 <div class="card">
 <h2>Reviewer outcomes</h2>
 <div class="tablewrap"><table>
 <tr><th>Reviewer</th><th>Outcome</th></tr>
-<tr><td>Local review (light sub-agent pass)</td><td>Clean: no findings.</td></tr>
-<tr><td>Walkaround + /simplify</td><td>1 change (shared test constant); 1 proposal (drop the early return) sent to the decisions. Skipped: inferring the return type, reusing <code>isUploader</code>/<code>Book</code> (would need casts in the tests).</td></tr>
-<tr><td>Devin</td><td>Complete: no bugs, nothing to investigate, one informational note (collection-editor takeovers still pick the super-user session from the previous uploader, which this PR leaves unchanged).</td></tr>
-<tr><td>Greptile</td><td>Complete: "Low impact", no inline comments.</td></tr>
-<tr><td>CI</td><td>Complete: <a href="https://github.com/BloomBooks/bloom-core-supabase/actions/runs/48186357749" target="_blank" rel="noopener">failed</a> at "Type-check functions": <code>npm:@aws-sdk/client-s3@3</code> not found. That import is in <code>_shared/s3.ts</code>, which this PR doesn't touch; phase8-books has the same problem.</td></tr>
+<tr><td>Local review (light sub-agent pass)</td><td>Clean. Its open question, whether Parse returns <code>ACL</code> to the server's anonymous query, was checked on a production book: it does.</td></tr>
+<tr><td>Walkaround + /simplify</td><td>1 change (<code>isUploader</code> private); no proposals.</td></tr>
+<tr><td>Devin</td><td>Complete: one bug, <a href="https://github.com/BloomBooks/bloom-core-supabase/pull/18#discussion_r4849630589" target="_blank" rel="noopener">overlapping uploads strip new uploader access</a>, open for your decision; two informational notes.</td></tr>
+<tr><td>Greptile</td><td>Complete after a re-trigger: "Medium impact", the <a href="https://github.com/BloomBooks/bloom-core-supabase/pull/18#discussion_r4849913805" target="_blank" rel="noopener">same race</a> as a P1, open for your decision.</td></tr>
+<tr><td>CI</td><td>Complete: <a href="https://github.com/BloomBooks/bloom-core-supabase/actions/runs/48192370327" target="_blank" rel="noopener">failed</a> at "Type-check functions" on <code>npm:@aws-sdk/client-s3@3</code>, the base branch's problem, left as is by your decision.</td></tr>
 </table></div>
 </div>
 
 <div class="card">
 <h2>Worth knowing</h2>
 <ul>
-<li>Books this bug already stripped are not repaired by the fix: their uploader's own save is still refused until a moderator restores the entry.</li>
+<li><code>bookACL</code> repeats the ACL that bloom-parse-server's books <code>beforeSave</code> gives a new book; if that changes, this must change with it.</li>
 <li>Nothing has been tried against a running Supabase server; the books function isn't serving Bloom yet.</li>
 </ul>
 </div>
@@ -120,21 +120,14 @@ th{font-weight:600;background:#f7f4ee}
 <div>
 <div class="card">
 <h2>Open decisions</h2>
-<p class="note">Answer these in Andrew's Claude chat, where preflight asked them.</p>
+<p class="note">Answer this in Andrew's Claude chat, where preflight asked it.</p>
 
 <section data-decision>
-<h3>CI fails on phase8-books itself; how should the base branch's Deno test setup be fixed?</h3>
-<p>Phase 8 added <code>npm:</code> imports (<code>@aws-sdk/client-s3</code>, <code>@aws-sdk/client-sts</code>, <code>@supabase/supabase-js</code>) that are in neither <code>package.json</code> nor <code>deno.lock</code>. Because the repo has a <code>package.json</code>, Deno looks for them only in <code>node_modules</code>, so CI's type-check and <code>pnpm test</code> fail on unchanged files.</p>
-<div class="opt rec"><span class="tag">Recommended</span> <strong>Fix it on phase8-books in its own commit.</strong> The failure comes from phase 8, so every branch made from it goes green once it lands. Risk low (picking versions inside the 7-day cooldown). About 30 lines: deno.json and deno.lock, or package.json and pnpm-lock.yaml.</div>
-<div class="opt"><strong>Fix it in this PR.</strong> Gets #18 green alone, but mixes a dependency setup change into a one-function fix. Risk medium (two PRs fixing it differently). About 30 lines.</div>
-<div class="opt"><strong>Leave as is:</strong> #18's CI stays red until someone fixes phase8-books.</div>
-</section>
-
-<section data-decision>
-<h3>Should changesToBecomeUploader drop its "already the uploader" early return?</h3>
-<p>The function deletes the previous uploader's entry before adding the user's, so the same user would keep write access even without the early return. Users would see no difference: a healthy book's ACL gets rewritten with the same values, and an already-stripped book stays stripped either way.</p>
-<div class="opt"><strong>Drop the early return.</strong> One path, no <code>| undefined</code>; the first test would check that write access is kept. Risk low (rewrites unchanged values on each self re-upload). About 12 lines in 3 files.</div>
-<div class="opt rec"><span class="tag">Recommended</span> <strong>Leave as is:</strong> it is what the task specified, it matches the Azure fix, and it says outright that nothing changes for the current uploader.</div>
+<h3>Should upload-finish guard against an overlapping takeover before it writes the rebuilt ACL?</h3>
+<p>Raised by <a href="https://github.com/BloomBooks/bloom-core-supabase/pull/18#discussion_r4849630589" target="_blank" rel="noopener">Devin</a> and <a href="https://github.com/BloomBooks/bloom-core-supabase/pull/18#discussion_r4849913805" target="_blank" rel="noopener">Greptile</a>. An upload without a takeover now writes the ACL built from the uploader it read at the start, but not the pointer. If another editor's takeover lands during its language lookups, the book ends with the new uploader's pointer and the old uploader's write entry. The new uploader's next upload repairs it. PR 92 has the same race.</p>
+<div class="opt"><strong>Re-read the uploader just before the write.</strong> Shrinks the window to one round trip (Parse has no conditional update). Risk low. About 20 lines.</div>
+<div class="opt"><strong>Write the uploader pointer on every upload too.</strong> Pointer and ACL always agree, but an overlapping takeover is silently undone. Risk medium. About 10 lines.</div>
+<div class="opt rec"><span class="tag">Recommended</span> <strong>Leave as is:</strong> rare, repairs itself on the new uploader's next upload, and keeps this PR identical to PR 92. Preflight replies on both threads and resolves them.</div>
 </section>
 </div>
 </div>
