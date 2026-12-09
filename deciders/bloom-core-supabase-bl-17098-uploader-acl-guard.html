@@ -43,7 +43,7 @@ th{font-weight:600;background:#f7f4ee}
 <body>
 <div class="header">
 <h1>Preflight: always give a book the ACL it should have when an upload finishes</h1>
-<p>BL-17098 on bloom-core-supabase, branch <code>BL-17098-uploader-acl-guard</code> (based on <code>phase8-books</code>), at <span class="numeral">09532c3</span>. PR 18 now matches bloom-azure-functions PR 92. The tests, the light review and the walkaround are clean. Devin and Greptile both found one race, which Andrew decided to leave as is. CI stays red on the base branch, as you decided.</p>
+<p>BL-17098 on bloom-core-supabase, branch <code>BL-17098-uploader-acl-guard</code> (based on <code>phase8-books</code>), at <span class="numeral">562a107</span>. PR 18 now matches the merged bloom-azure-functions change (PR 92, commit 7b2f354) except where Deno differs. The tests, the light review and the walkaround are clean. Devin and Greptile both found one race, which Andrew decided to leave as is. CI stays red on the base branch, as you decided.</p>
 <div class="chips">
 <!-- pr-state:begin --><span class="chip" data-pr-state="draft"><a href="https://github.com/BloomBooks/bloom-core-supabase/pull/18" target="_blank" rel="noopener">Draft PR</a></span><!-- pr-state:end -->
 <span class="chip good">Mergeable</span>
@@ -72,9 +72,8 @@ th{font-weight:600;background:#f7f4ee}
 <p>On phase8-books, upload-finish hands write access to the new uploader by editing the stored ACL: it adds the user's entry, then deletes the current uploader's, which is the same entry when they are the same user. And because the server picks the save session by asking "is this user the uploader?", a locked-out uploader saves with their own session, which Parse refuses, so nothing can repair the book.</p>
 <h3>What the PR does</h3>
 <ul>
-<li>On phase8-books, upload-finish edits the stored ACL only when <code>becomeUploader</code> is set. With this PR, every upload-finish will write the ACL that Parse cloud code gives a new book (anyone reads; moderators and the uploader write), built by a new <a href="https://github.com/BloomBooks/bloom-core-supabase/blob/09532c3792cdfa7d1d3aeec477474ec78c5b6a9c/supabase/functions/books/utils.ts#L23-L34" target="_blank" rel="noopener"><code>bookACL</code></a> from the uploader alone. All but the three repaired production books already had exactly this ACL.</li>
+<li>On phase8-books, upload-finish edits the stored ACL only when <code>becomeUploader</code> is set. With this PR, every upload-finish will write the ACL that Parse cloud code gives a new book (anyone reads; moderators and the uploader write), built by a new <a href="https://github.com/BloomBooks/bloom-core-supabase/blob/562a1077868bf0a55d9245e68dbadd8fcab80f31/supabase/functions/books/utils.ts#L23-L34" target="_blank" rel="noopener"><code>bookACL</code></a> from the uploader alone. All but the three repaired production books already had exactly this ACL.</li>
 <li>On phase8-books, <code>loginAsApiSuperUserIfNeeded</code> uses the super user when the user isn't the uploader. With this PR, it will use it whenever the stored ACL gives the user no write entry, so a locked-out uploader's re-upload writes the record and repairs it. Upload-start and book delete use the same helper.</li>
-<li><code>isUploader</code> is now private to <code>BloomParseServer</code>.</li>
 </ul>
 </div>
 
@@ -93,7 +92,7 @@ th{font-weight:600;background:#f7f4ee}
 
 <div class="card">
 <h2>What changed this run</h2>
-<p>Replaced the uploader-handover fix with PR 92's design: always write the canonical ACL, and choose the super user from the stored ACL. Added the upload-finish tests and made <code>isUploader</code> private. <a href="https://github.com/BloomBooks/bloom-core-supabase/pull/18/commits" target="_blank" rel="noopener">Commits</a>.</p>
+<p>Matched the merged Azure change file by file: renamed <code>BookACL</code> to <code>ParseACL</code>, took its super-user comments word for word, left <code>isUploader</code> public, and dropped the one test assertion the Azure test doesn't have. The delete handler's comment was reworded at Andrew's request. <a href="https://github.com/BloomBooks/bloom-core-supabase/pull/18/commits" target="_blank" rel="noopener">Commits</a>.</p>
 </div>
 
 <div class="card">
@@ -101,10 +100,10 @@ th{font-weight:600;background:#f7f4ee}
 <div class="tablewrap"><table>
 <tr><th>Reviewer</th><th>Outcome</th></tr>
 <tr><td>Local review (light sub-agent pass)</td><td>Clean. Its open question, whether Parse returns <code>ACL</code> to the server's anonymous query, was checked on a production book: it does.</td></tr>
-<tr><td>Walkaround + /simplify</td><td>1 change (<code>isUploader</code> private); no proposals.</td></tr>
-<tr><td>Devin</td><td>Complete: one bug, <a href="https://github.com/BloomBooks/bloom-core-supabase/pull/18#discussion_r4849630589" target="_blank" rel="noopener">overlapping uploads strip new uploader access</a>, left as is by Andrew's decision; two informational notes.</td></tr>
-<tr><td>Greptile</td><td>Complete after a re-trigger: "Medium impact", the <a href="https://github.com/BloomBooks/bloom-core-supabase/pull/18#discussion_r4849913805" target="_blank" rel="noopener">same race</a> as a P1, left as is by Andrew's decision.</td></tr>
-<tr><td>CI</td><td>Complete: <a href="https://github.com/BloomBooks/bloom-core-supabase/actions/runs/48192370327" target="_blank" rel="noopener">failed</a> at "Type-check functions" on <code>npm:@aws-sdk/client-s3@3</code>, the base branch's problem, left as is by your decision.</td></tr>
+<tr><td>Walkaround</td><td>Nothing to change. /simplify not needed: since the last walkaround, only a rename, comments, a visibility keyword and one test assertion changed.</td></tr>
+<tr><td>Devin</td><td>Complete at 562a107: nothing new. Its one bug, <a href="https://github.com/BloomBooks/bloom-core-supabase/pull/18#discussion_r4849630589" target="_blank" rel="noopener">overlapping uploads strip new uploader access</a>, left as is by Andrew's decision; two informational notes.</td></tr>
+<tr><td>Greptile</td><td>Has not reviewed 562a107; its last review (09532c3, after a re-trigger) rated it "Medium impact" and raised the <a href="https://github.com/BloomBooks/bloom-core-supabase/pull/18#discussion_r4849913805" target="_blank" rel="noopener">same race</a> as a P1, left as is by Andrew's decision.</td></tr>
+<tr><td>CI</td><td>Complete: <a href="https://github.com/BloomBooks/bloom-core-supabase/actions/runs/48380412819" target="_blank" rel="noopener">failed</a> at "Type-check functions" on <code>npm:@aws-sdk/client-s3@3</code>, the base branch's problem, left as is by your decision.</td></tr>
 </table></div>
 </div>
 
