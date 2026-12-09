@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preflight: bloom-image-gallery PR #29 (BL-17414)</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  body { margin: 0; background: #faf8f4; color: #2b2a28; font: 15px/1.55 -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  h1, h2, h3 { font-family: Georgia, "Times New Roman", serif; font-weight: 600; color: #1f1e1c; }
+  h1 { font-size: 1.5rem; margin: 0 0 .4rem; }
+  h2 { font-size: 1.15rem; margin: 0 0 .6rem; }
+  h3 { font-size: 1rem; margin: 1rem 0 .3rem; }
+  a { color: #1d6f7a; }
+  header { padding: 1.4rem 2rem 1rem; border-bottom: 1px solid #e6e1d8; background: #fff; }
+  .chips { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .6rem; }
+  .chip { display: inline-block; padding: .15rem .6rem; border: 1px solid #d9d3c7; border-radius: 999px; font-size: .85rem; background: #fbfaf7; }
+  .chip.ok { border-color: #9cc9a5; background: #eef7f0; }
+  .chip.link { background: #fff; }
+  main { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 1.4rem; padding: 1.4rem 2rem 3rem; }
+  main > * { min-width: 0; }
+  @media (max-width: 900px) { main { grid-template-columns: minmax(0, 1fr); } }
+  .card { background: #fff; border: 1px solid #e6e1d8; border-radius: 8px; padding: 1rem 1.2rem; margin-bottom: 1.2rem; }
+  table { border-collapse: collapse; width: 100%; font-size: .92rem; }
+  th, td { text-align: left; vertical-align: top; padding: .4rem .5rem; border-top: 1px solid #eee9df; }
+  th { font-weight: 600; width: 28%; }
+  .numeral { font-family: Consolas, Menlo, monospace; font-variant-numeric: tabular-nums; }
+  code { font-family: Consolas, Menlo, monospace; font-size: .88em; background: #f3f0ea; padding: 0 .25em; border-radius: 3px; }
+  ul { padding-left: 1.2rem; margin: .3rem 0; }
+  li { margin: .25rem 0; }
+  .muted { color: #6b665d; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Send the Bloom Library login to the Pixabay gateway (BL-17414)</h1>
+  <div>Preflight is clean: every gate passed, both review bots' findings were fixed, and nothing waits on a decision.</div>
+  <div class="chips">
+    <!-- pr-state:begin --><span class="chip" data-pr-state="draft"><a href="https://github.com/BloomBooks/bloom-image-gallery/pull/29" target="_blank" rel="noopener">Draft PR</a></span><!-- pr-state:end -->
+    <span class="chip ok">Mergeable</span>
+    <span class="chip ok">Bots quiet</span>
+    <span class="chip ok">0 decisions waiting</span>
+  </div>
+  <div class="chips">
+    <a class="chip link" href="https://github.com/BloomBooks/bloom-image-gallery/pull/29" target="_blank" rel="noopener">PR #29</a>
+    <a class="chip link" href="https://github.com/BloomBooks/bloom-image-gallery/pull/29/files" target="_blank" rel="noopener">Files changed</a>
+    <a class="chip link" href="https://github.com/BloomBooks/bloom-image-gallery/pull/29/commits" target="_blank" rel="noopener">Commits</a>
+    <a class="chip link" href="https://issues.bloomlibrary.org/youtrack/issue/BL-17414" target="_blank" rel="noopener">BL-17414</a>
+    <a class="chip link" href="https://devinreview.com/BloomBooks/bloom-image-gallery/pull/29" target="_blank" rel="noopener">Devin review</a>
+  </div>
+</header>
+<main>
+<div>
+  <section class="card">
+    <h2>What this PR is about</h2>
+    <h3>Purpose</h3>
+    <p>Bloom's Pixabay gateway (added in BL-17152) will soon require the caller to be logged in to Bloom Library, so that each use of Bloom's Pixabay key is tied to an account that can be limited or blocked. This PR is the image gallery's part of that plan (part 1 of BL-17414). It sends the Editor's login with each gateway search, and when the gateway refuses a search for want of a login, it tells the user and offers to log them in. BloomDesktop's part will pass the token and wire up the login button.</p>
+    <h3>What the PR does</h3>
+    <ul>
+      <li><strong>New host props.</strong> On master, the gallery knows nothing about the user's login. With this PR, the host can pass <code>bloomSessionToken</code> and <code>onBloomLibraryLogin</code> (<a href="https://github.com/BloomBooks/bloom-image-gallery/blob/13f8729ca5e70b50fbed53b27b0cde83ec29eced/src/App.tsx#L75" target="_blank" rel="noopener">App.tsx:75</a>), and may change the token while the gallery is open.</li>
+      <li><strong>The token goes to the gateway only.</strong> On master, gateway searches carry no credentials. With this PR, they send it in the <code>X-Bloom-Session-Token</code> header (<code>kBloomSessionTokenHeader</code>, exported). A search made with the user's own Pixabay key never carries it.</li>
+      <li><strong>A 401 from the gateway asks for a login.</strong> On master, it would show the raw fetch error. With this PR, it shows a message offering to log in to Bloom Library or use one's own key, with a login button when the host supplied the callback.</li>
+      <li><strong>A login re-runs the refused request.</strong> New: when the host's token differs from the one that the refused request carried, the gallery asks again for that page: the first page, or the next page after the images already shown, which stay.</li>
+      <li><strong>The gateway is one value.</strong> On master, the base URL is threaded through each source's constructor. With this PR, <code>App</code> makes one <code>IBloomGateway</code>, and <a href="https://github.com/BloomBooks/bloom-image-gallery/blob/13f8729ca5e70b50fbed53b27b0cde83ec29eced/src/search-providers/bloomGateway.ts#L37" target="_blank" rel="noopener"><code>gatewayRequest</code></a> builds every gateway URL with its headers.</li>
+      <li><strong>Two new strings</strong> in <code>ALL_GALLERY_STRINGS</code>; their trans-units go in BloomDesktop's <code>Bloom.xlf</code>.</li>
+    </ul>
+  </section>
+
+  <section class="card">
+    <h2>Quality gate</h2>
+    <table>
+      <tr><th>Typecheck (tsc)</th><td>No errors in the changed files; <span class="numeral">13</span> errors in files this PR does not touch, the same before and after.</td></tr>
+      <tr><th>Lint (eslint)</th><td><span class="numeral">0</span> errors; warnings only, none new from this PR's logic.</td></tr>
+      <tr><th>TypeScript tests (vitest)</th><td><span class="numeral">74 passed · 0 failed</span> across 9 files, run at the final code (the whole suite is small, so the related tests are all of it).</td></tr>
+      <tr><th>C# / other stacks</th><td>N/A: none in this repo.</td></tr>
+      <tr><th>Merge with master</th><td>Already up to date; mergeable.</td></tr>
+      <tr><th>CI</th><td>N/A: this repo has no CI checks.</td></tr>
+    </table>
+  </section>
+
+  <section class="card">
+    <h2>What changed this run</h2>
+    <p>Built part 1 of the card with its tests (14 new tests, plus jsdom and Testing Library as dev dependencies). Then fixed two findings from the local review, and the walkaround made the gateway a single value. The second commit fixed Devin's and Greptile's findings: after a login, the refused page is retried and the images already loaded stay.</p>
+    <p><a href="https://github.com/BloomBooks/bloom-image-gallery/pull/29/commits" target="_blank" rel="noopener">Commits</a>: <a href="https://github.com/BloomBooks/bloom-image-gallery/commit/9a5c9b4602038aa51b48006033d2da112de36532" target="_blank" rel="noopener">9a5c9b4</a>, <a href="https://github.com/BloomBooks/bloom-image-gallery/commit/13f8729ca5e70b50fbed53b27b0cde83ec29eced" target="_blank" rel="noopener">13f8729</a>.</p>
+  </section>
+
+  <section class="card">
+    <h2>Reviewer outcomes</h2>
+    <table>
+      <tr><th>Local review (light sub-agent pass)</th><td>2 found, 2 fixed: a login that finished during a search was lost, and the pasted-link lookup sent no token.</td></tr>
+      <tr><th>Walkaround + /simplify</th><td>Two passes. Changes: a stale comment, test helpers shared, and the gateway made one <code>IBloomGateway</code> value with a <code>gatewayRequest</code> helper. No proposals.</td></tr>
+      <tr><th>Devin</th><td>Complete. One bug on the first commit, fixed in 13f8729, which Devin now marks resolved (<a href="https://github.com/BloomBooks/bloom-image-gallery/pull/29#discussion_r4861122656" target="_blank" rel="noopener">thread</a>). Its re-review of 13f8729 is clean.</td></tr>
+      <tr><th>Greptile</th><td>Complete. One finding on the first commit, "Refused login clears loaded images", fixed in 13f8729 (<a href="https://github.com/BloomBooks/bloom-image-gallery/pull/29#discussion_r4861089561" target="_blank" rel="noopener">thread</a>). Its re-review of 13f8729 says no actionable issues remain.</td></tr>
+      <tr><th>CI</th><td>None on this repo.</td></tr>
+    </table>
+  </section>
+
+  <section class="card">
+    <h2>Worth knowing</h2>
+    <ul>
+      <li>No one has seen a real refusal yet: the gateway does not yet require a login, so the behavior is checked only by tests that answer as the gateway will.</li>
+      <li>BloomDesktop must pass <code>bloomSessionToken</code> and <code>onBloomLibraryLogin</code>, and add the two strings' trans-units to <code>Bloom.xlf</code>. The gateway worker must accept <code>X-Bloom-Session-Token</code>, including in its CORS preflight.</li>
+      <li>The full vitest run sometimes fails to exit after every test has passed; it is a run-time hang, not a test failure.</li>
+    </ul>
+  </section>
+</div>
+<div>
+  <section class="card">
+    <h2>Open decisions</h2>
+    <p class="muted">None. Nothing in this run needs the developer's decision.</p>
+  </section>
+</div>
+</main>
+</body>
+</html>
