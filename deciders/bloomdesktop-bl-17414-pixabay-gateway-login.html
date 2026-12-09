@@ -34,11 +34,11 @@ code{font-family:ui-monospace,Consolas,monospace;font-size:13px;background:#f3f0
 <body><div class="wrap">
 <div class="head">
 <h1>[6.5] Send the Bloom Library login to the Pixabay gateway</h1>
-<p>Preflight ran end to end on HEAD <span class="numeral">652821354f</span>. The local gates and CI came back clean. Devin and Greptile each found a real problem with keeping the login token in the front end, and those wait on your decision.</p>
+<p>Preflight ran again on HEAD <span class="numeral">ef0d081ff2</span>, after the rework in which Bloom forwards gateway searches itself. Tests, the walkaround, Devin and CI came back clean; Greptile raised one new finding, which waits on your decision with two smaller questions.</p>
 <div class="chips">
 <!-- pr-state:begin --><span class="chip" data-pr-state="draft">Draft PR</span><!-- pr-state:end -->
 <span class="chip">Mergeable</span>
-<span class="chip warn">Bots: 2 open findings</span>
+<span class="chip warn">Bots: 1 open finding</span>
 <span class="chip warn">3 decisions waiting</span>
 </div>
 <div class="chips links">
@@ -56,14 +56,14 @@ code{font-family:ui-monospace,Consolas,monospace;font-size:13px;background:#f3f0
 <div class="card">
 <h2>What this PR is about</h2>
 <h3>Purpose</h3>
-<p>In 6.5, the Image Chooser can search Pixabay without a key of the user's own, through Bloom's gateway, and anyone who finds the gateway's URL can use Bloom's key. This PR is Bloom's half of tying each such search to a Bloom Library login. The Image Chooser will send the user's session token with each gateway search, and it will tell the user to log in when the gateway refuses. The gateway's own check of the token comes later, after a beta ships with this.</p>
+<p>In 6.5, the Image Chooser can search Pixabay without a key of the user's own, through Bloom's gateway at <code>api.bloomlibrary.org</code>. On Version6.5, anyone who finds the gateway's URL can use it with Bloom's Pixabay key. This PR is Bloom's half of tying each search to a Bloom Library login: Bloom will add the user's login to each gateway search, and the Image Chooser will tell the user to log in when the gateway refuses. The gateway's own check of the login will come later, after a beta ships with this.</p>
 <h3>What the PR does</h3>
 <ul>
-<li><b>New endpoint.</b> On Version6.5, the front end cannot get the login token. With this PR, <code>GET account/sessionToken</code> will answer with the token, or an empty string when nobody is logged in.</li>
-<li><b>Guarded against other websites.</b> Bloom's server lets any origin read its replies, so the endpoint will answer 403 to a request with a non-localhost, https or <code>null</code> Origin, or with <code>Sec-Fetch-Site: cross-site</code>, which covers a <code>&lt;script src&gt;</code> on another site's page. It will still serve Bloom's own pages and the Vite dev server.</li>
-<li><b>The Image Chooser gets the token.</b> A new hook will fetch it when the chooser opens and again on each <code>loginStateChanged</code>, so the token never travels over the websocket. The dialog will pass it, plus a "log in" callback, to the gallery.</li>
-<li><b>Gallery pinned</b> at <code>1bdd08e</code>: 6.5's <code>d158c4a</code> plus the three commits of gallery PR #29, which send the header and show the 401/403 messages.</li>
-<li><b>Three new strings</b> for those messages, going to Crowdin.</li>
+<li><b>Bloom passes gateway searches on.</b> On Version6.5, the gallery calls the gateway directly from the page. With this PR, the Image Chooser points the gallery at a new local endpoint, <code>gateway/pixabay</code>, and Bloom's C# (<code>GatewayApi</code>) sends the query on with the session token in <code>X-Bloom-Session-Token</code> when the user is logged in. The token never reaches JavaScript, and with no custom header from the browser there is no CORS preflight.</li>
+<li><b>The gateway's answers come back as sent.</b> On Version6.5 nothing sits in between. With this PR, Bloom replies with the gateway's status and JSON, so the gallery still tells a 401 (log in) from a 403 (this account cannot) and a busy countdown; an unreachable gateway answers 502 <code>{"code":"unreachable"}</code>, which the gallery shows as offline.</li>
+<li><b>A login marker in place of the token.</b> On Version6.5, <code>account/status</code> and <code>loginStateChanged</code> carry only the email. With this PR, they also carry <code>loginId</code>, a 16-character hash of the token that changes with every login; the chooser passes it to the gallery so a refused search runs again after a login. The chooser's login button calls the existing <code>account/login</code>.</li>
+<li><b>Gallery pinned</b> at <code>4f41fd2</code>, the head of gallery PR #29 (on Version6.5, <code>d158c4a</code>).</li>
+<li><b>Three new strings</b> for the messages, going to Crowdin.</li>
 </ul>
 </div>
 
@@ -71,12 +71,13 @@ code{font-family:ui-monospace,Consolas,monospace;font-size:13px;background:#f3f0
 <h2>Quality gate</h2>
 <div class="tw"><table>
 <tr><th>Check</th><th>Result</th></tr>
-<tr><td>Typecheck</td><td>pass</td></tr>
+<tr><td>Typecheck (front end)</td><td>pass</td></tr>
 <tr><td>Lint (changed front-end files)</td><td>pass</td></tr>
-<tr><td>C# tests (AccountApiTests, RequestInfoTests)</td><td><span class="numeral">29 passed</span></td></tr>
-<tr><td>Vitest, related to the change</td><td><span class="numeral">432 passed · 5 skipped</span> in 25 files</td></tr>
-<tr><td>E2E suite</td><td>not run: preflight runs only specs named by a repo check, and none applies</td></tr>
-<tr><td>Merge with Version6.5</td><td>already up to date</td></tr>
+<tr><td>C# tests related to the change</td><td><span class="numeral">235 passed</span></td></tr>
+<tr><td>Vitest, related to the change</td><td><span class="numeral">438 passed</span></td></tr>
+<tr><td>Gallery tests (bloom-image-gallery#29)</td><td><span class="numeral">75 passed</span>; gallery lint 0 errors (its one tsc error, in WikipediaProvider.tsx, predates the PR)</td></tr>
+<tr><td>E2E suite</td><td>not run: no spec opens the Image Chooser's online search, which needs the network; checked live instead (see the PR's E2E Coverage)</td></tr>
+<tr><td>Merge with Version6.5</td><td>mergeable</td></tr>
 <tr><td>CI (pr-automation)</td><td>pass</td></tr>
 </table></div>
 </div>
@@ -84,9 +85,9 @@ code{font-family:ui-monospace,Consolas,monospace;font-size:13px;background:#f3f0
 <div class="card">
 <h2>What changed this run</h2>
 <ul>
-<li>Closed a gap that the light review found: a cross-site <code>&lt;script src&gt;</code> sends no Origin, so the endpoint now also refuses <code>Sec-Fetch-Site: cross-site</code>. A live check confirmed the 403.</li>
-<li>The walkaround trimmed repeated comments and merged two tests.</li>
-<li>Pushed the branch, opened the draft PR and linked it on the card.</li>
+<li>Reworked both PRs to your forwarding choice: Bloom's C# forwards <code>gateway/pixabay</code> and adds the token; <code>account/sessionToken</code> and its guard are gone; the gallery takes a login marker.</li>
+<li>The walkaround moved the gateway URL into <code>BloomLibraryBookApiClient</code> and shared a test client; Devin's lockfile checksum finding is fixed.</li>
+<li>Live checks in a running Bloom, the PR description, gallery PR #29's description and the card's test ideas are all updated.</li>
 </ul>
 <p><a href="https://github.com/BloomBooks/BloomDesktop/pull/9127/commits" target="_blank" rel="noopener">Commits</a></p>
 </div>
@@ -95,19 +96,19 @@ code{font-family:ui-monospace,Consolas,monospace;font-size:13px;background:#f3f0
 <h2>Reviewer outcomes</h2>
 <div class="tw"><table>
 <tr><th>Reviewer</th><th>Outcome</th></tr>
-<tr><td>Local review (light sub-agent pass)</td><td>No bugs. It raised one gap, the cross-site script tag, which is now fixed.</td></tr>
-<tr><td>Walkaround + /simplify</td><td>Made 4 changes (comments, tests, visibility) and raised 1 proposal: a guard at endpoint registration (decision 2). It skipped two efficiency notes as negligible, and skipped reusing <code>useLoginState</code>, which would add a request.</td></tr>
-<tr><td>Devin</td><td>Complete. It found <a href="https://github.com/BloomBooks/BloomDesktop/pull/9127#discussion_r4863226706" target="_blank" rel="noopener">1 bug, confirmed</a>: the gateway's CORS preflight blocks the token header. That thread is open for decision 1.</td></tr>
-<tr><td>Greptile</td><td>Complete. It found <a href="https://github.com/BloomBooks/BloomDesktop/pull/9127#discussion_r4863236772" target="_blank" rel="noopener">1 P1, confirmed</a>: a book's own scripts can read the token. That thread is open for decision 1.</td></tr>
-<tr><td>CI</td><td>Passed.</td></tr>
+<tr><td>Local review (light sub-agent pass)</td><td>No bugs. It asked what happens to a sandbox (dev-site) login sent to the production gateway: decision 2.</td></tr>
+<tr><td>Walkaround + /simplify</td><td>Desktop: 4 changes; gallery: 2 changes. One proposal, dropping a login on a 401: decision 3.</td></tr>
+<tr><td>Devin</td><td>Complete, clean at <span class="numeral">ef0d081</span>. Its <a href="https://github.com/BloomBooks/BloomDesktop/pull/9127#discussion_r4864104876" target="_blank" rel="noopener">lockfile checksum bug</a> is fixed and resolved. Gallery PR #29: no open findings.</td></tr>
+<tr><td>Greptile</td><td>Complete. One new P1, <a href="https://github.com/BloomBooks/BloomDesktop/pull/9127#discussion_r4864143801" target="_blank" rel="noopener">"Websites borrow the user's login"</a>, confirmed; open for decision 1. Its earlier book-script finding is resolved by the rework.</td></tr>
+<tr><td>CI</td><td>Passed. Reviewable's check waits on a human, as usual.</td></tr>
 </table></div>
 </div>
 
 <div class="card">
 <h2>Worth knowing</h2>
 <ul>
-<li>As it stands, this PR must not ship. Inside Bloom, a gateway fetch carrying the header failed, and without the header it got 200, so logged-in users with no key of their own could not search Pixabay.</li>
-<li>The test-ideas comment on the card is updated: there is still nothing for a tester to try until the gateway side is ready.</li>
+<li>A logged-out search was not tried live, to keep your saved login; the unit tests cover it.</li>
+<li>Gallery PR #29 got the description, Devin, the walkaround and its tests in this run, but not a separate preflight run of its own.</li>
 </ul>
 </div>
 </div>
@@ -118,26 +119,26 @@ code{font-family:ui-monospace,Consolas,monospace;font-size:13px;background:#f3f0
 <p>Answer these in the decider form in your Claude chat.</p>
 
 <section data-decision>
-<h3>1. Should the login token stay in the front end, or should Bloom's C# add it when forwarding gateway searches?</h3>
-<p>Devin: the gateway's CORS preflight doesn't allow <code>X-Bloom-Session-Token</code>, so logged-in searches without a key fail. Greptile: book activities run unsandboxed on Bloom's own origin, so a hostile book can read the token. The gallery already takes a <code>gatewayBaseUrl</code>, so Bloom could forward searches through a local endpoint and add the token in C#. That fixes both.</p>
-<div class="opt rec">Recommended: Bloom forwards gateway searches and adds the token. This fixes both findings, needs no gateway deploy first, and removes the token endpoint. Medium risk; about 200 lines across both repos.</div>
-<div class="opt">Keep the token in the front end and fix the gateway's CORS. The design stays as it is, and a hostile book could take the login. High risk; about 12 lines.</div>
-<div class="opt">Go back to the signed-token design (plan A). Medium risk; about 300 lines across three repos.</div>
+<h3>1. Should gateway/* refuse requests from other websites before adding the user's login?</h3>
+<p>Greptile: Bloom's local server answers any origin, so a web page in the user's browser can search through <code>localhost</code> under the user's account and read the results. The token doesn't leak, but the account's allowance does. The same-origin check we removed with <code>account/sessionToken</code> (commit <code>e5dfb40</code>) could come back as a guard on <code>gateway/*</code>.</p>
+<div class="opt rec">Recommended: restore the same-origin guard on gateway/*. The guard and its tests exist in history, and every future gateway service gets it. Low risk; about 70 lines.</div>
+<div class="opt">Send no login on cross-site requests, but still answer. Low risk; about 65 lines.</div>
+<div class="opt">Leave as is: any web page can search through Bloom with the user's login.</div>
 </section>
 
 <section data-decision>
-<h3>2. Should the "only Bloom's own pages" guard become a setting on the endpoint's registration, and cover the API keys too?</h3>
-<p><code>serviceKeys/key(s)</code> hand the user's Pixabay and OpenRouter keys to any web page, and this predates the PR.</p>
-<div class="opt rec">Recommended: ask for a card for the general guard. Low risk; no code in this PR.</div>
-<div class="opt">Do it in this PR. Medium risk; about 45 lines in the shared dispatcher.</div>
-<div class="opt">Leave as is: only the session token is guarded.</div>
+<h3>2. What should Bloom send to the production gateway when the user is logged in to the sandbox Bloom Library?</h3>
+<p>The gateway URL is always production, but a sandbox login's token is from dev Parse. Once the gateway checks logins, sandbox users would get a 401. Nothing breaks until part 4 exists.</p>
+<div class="opt">Send no login while in the sandbox. Low risk; about 15 lines.</div>
+<div class="opt">Tell the gateway which Parse server the token is for. Medium risk; about 20 lines plus part 4's handling.</div>
+<div class="opt rec">Recommended: leave as is and settle it with part 4, where the gateway's handling gets written.</div>
 </section>
 
 <section data-decision>
-<h3>3. Where should 6.5's bloom-image-gallery pin point once the gallery PR is reviewed?</h3>
-<p>The pin <code>1bdd08e</code> lives only on gallery PR #29's branch. A squash merge to the gallery's master would leave it reachable only through the PR's ref.</p>
-<div class="opt rec">Recommended: keep the commit on a gallery <code>Version6.5</code> branch. Low risk.</div>
-<div class="opt">Leave as is: the pin stays on the PR branch's commit.</div>
+<h3>3. When the gateway answers 401 while Bloom thinks the user is logged in, should Bloom drop that login?</h3>
+<p>The gateway's 401 will be Bloom's first sign of an expired login. Today only the Image Chooser reacts, with one-click recovery.</p>
+<div class="opt">Log the user out on a gateway 401. Medium risk (a 401 that isn't an expiry logs out a working login); about 25 lines.</div>
+<div class="opt rec">Recommended: leave as is; the chooser already recovers, and a sandbox 401 would log out a working login.</div>
 </section>
 </div>
 </div>
