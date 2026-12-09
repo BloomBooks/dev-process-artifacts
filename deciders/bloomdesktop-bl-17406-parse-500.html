@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preflight BL-17406</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#faf7f2;color:#2a2622;font:15px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif;padding:24px 16px}
+h1,h2,h3{font-family:Georgia,"Times New Roman",serif;font-weight:600}
+h1{font-size:22px;margin-bottom:6px}
+h2{font-size:17px;margin-bottom:10px}
+h3{font-size:14px;margin:12px 0 4px}
+p,li{margin-bottom:6px}
+ul{padding-left:20px}
+a{color:#2e6b3a}
+.wrap{max-width:1150px;margin:0 auto}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.chip{border:1px solid #d9d2c6;border-radius:999px;padding:2px 10px;background:#fff;font-size:13px;text-decoration:none;color:#2a2622}
+.grid{display:grid;grid-template-columns:2fr 1fr;gap:16px;margin-top:16px}
+.grid>*{min-width:0}
+.card{background:#fff;border:1px solid #e4ddd1;border-radius:8px;padding:16px;margin-bottom:16px}
+table{border-collapse:collapse;width:100%}
+td,th{border-top:1px solid #eee7dc;padding:6px 8px;text-align:left;vertical-align:top}
+.numeral{font-variant-numeric:tabular-nums;font-family:ui-monospace,Consolas,monospace}
+@media (max-width:800px){.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Preflight report: BL-17406, sandbox reads wait out a parse-server outage</h1>
+<p>Preflight ran on <span class="numeral">27f6353311</span>, a change that touches only tests. Every gate and reviewer finished clean. No decisions are open.</p>
+<div class="chips">
+<!-- pr-state:begin --><span class="chip" data-pr-state="draft">Draft PR</span><!-- pr-state:end -->
+<span class="chip">Mergeable</span><span class="chip">Bots quiet</span><span class="chip">0 decisions waiting</span>
+</div>
+<div class="chips">
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9107" target="_blank" rel="noopener">PR #9107</a>
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9107/files" target="_blank" rel="noopener">Files changed</a>
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9107/commits" target="_blank" rel="noopener">Commits</a>
+<a class="chip" href="https://issues.bloomlibrary.org/youtrack/issue/BL-17406" target="_blank" rel="noopener">BL-17406</a>
+<a class="chip" href="https://devinreview.com/BloomBooks/BloomDesktop/pull/9107" target="_blank" rel="noopener">Devin review</a>
+</div>
+<div class="grid">
+<div>
+<section class="card">
+<h2>What this PR is about</h2>
+<h3>Problem</h3>
+<p>The 2026-12-09 nightly failed <code>reupload-permission-levels.spec.ts</code> because the dev.bloomlibrary.org parse-server answered 500 to a query for books. The test's cleanup then got a second 500.</p>
+<h3>Cause</h3>
+<p>The parse-server had a short outage, and the test helpers fail on its first 500. The query that failed was an anonymous one that had already been answered twice in the same test, and the next test in the shard used the same server and passed. So the test's account and roles played no part. The fault is in the helpers, not in Bloom.</p>
+<h3>What the PR does</h3>
+<ul>
+<li>On master, the sandbox book query fails on any 5xx. With this PR, it tries again after 2, 5, 15 and 40 seconds while the server answers 5xx or gives no answer, and returns any other answer at once.</li>
+<li>On master, the sandbox count of books in a language and the read of a sandbox book's record also fail on the first 5xx. With this PR, both use the same retry.</li>
+<li>Writes and S3 reads are not retried.</li>
+</ul>
+</section>
+<section class="card">
+<h2>Quality gate</h2>
+<table>
+<tr><th>Check</th><th>Result</th></tr>
+<tr><td>Typecheck (BloomE2E, with its timeout check)</td><td>passed</td></tr>
+<tr><td>Lint / formatting</td><td>passed (prettier in the commit hook)</td></tr>
+<tr><td>E2E: <code>sandbox-read-retries-server-errors.spec.ts</code> at the nightly's window size (repo check)</td><td><span class="numeral">4 passed</span></td></tr>
+<tr><td>E2E specs that reach the real sandbox</td><td>not run: preflight never runs the whole e2e suite, and no test can make the sandbox fail on demand. The changed reads were tried once against the real sandbox and got their answers.</td></tr>
+<tr><td>C# tests</td><td>not run: no C# in the diff</td></tr>
+<tr><td>Front-end (Vitest) tests</td><td>not run: no front-end code in the diff</td></tr>
+<tr><td>Merge with master</td><td>already up to date</td></tr>
+</table>
+</section>
+<section class="card">
+<h2>What changed this run</h2>
+<p>This was the first run. It routed two more sandbox reads through the retry and tidied the helper and its spec after the walkaround. See the <a href="https://github.com/BloomBooks/BloomDesktop/pull/9107/commits" target="_blank" rel="noopener">commits</a>.</p>
+</section>
+<section class="card">
+<h2>Reviewer outcomes</h2>
+<table>
+<tr><td>Local review (light sub-agent pass)</td><td>Clean, no findings.</td></tr>
+<tr><td>Walkaround and /simplify</td><td>7 changes kept (simpler retry loop and message, a timeout on each try, two more reads routed through the retry, a shorter spec), no proposals.</td></tr>
+<tr><td><a href="https://devinreview.com/BloomBooks/BloomDesktop/pull/9107" target="_blank" rel="noopener">Devin</a></td><td>Complete on <span class="numeral">27f6353311</span>: no bugs, no flags.</td></tr>
+<tr><td>Greptile</td><td>Complete: no actionable issues.</td></tr>
+<tr><td>CI</td><td>Complete: pr-automation and Greptile passed; no-dependency-changes skipped.</td></tr>
+</table>
+</section>
+</div>
+<div>
+<section class="card">
+<h2>Open decisions</h2>
+<p>None. This PR changes only tests, so the Greenhouse worker will merge it once it is clean, as its order allows.</p>
+</section>
+</div>
+</div>
+</div>
+</body>
+</html>
