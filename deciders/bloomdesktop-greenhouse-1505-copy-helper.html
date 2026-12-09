@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Copy Helper Preflight</title>
+<style>
+:root { --bg:#fff; --fg:#1b1f24; --muted:#57606a; --line:#d0d7de; --ok:#1a7f37; --warn:#9a6700; }
+@media (prefers-color-scheme: dark) { :root { --bg:#0d1117; --fg:#e6edf3; --muted:#8d96a0; --line:#30363d; --ok:#3fb950; --warn:#d29922; } }
+body { background:var(--bg); color:var(--fg); font:16px/1.55 system-ui, sans-serif; max-width:820px; margin:0 auto; padding:24px 16px; }
+h1 { font-size:1.5rem; } h2 { font-size:1.15rem; margin-top:2em; border-bottom:1px solid var(--line); }
+table { border-collapse:collapse; width:100%; } td, th { border:1px solid var(--line); padding:6px 8px; text-align:left; vertical-align:top; }
+.ok { color:var(--ok); font-weight:600; } .warn { color:var(--warn); font-weight:600; } .muted { color:var(--muted); }
+code { font-size:.92em; }
+</style>
+</head>
+<body>
+<p class="muted">[🐝 Greenhouse Worker for work item 1505. Andrew Polk's machine, Opus 5.5]</p>
+<h1>Preflight: the browser's copy and paste in e2e tests stay off the Windows clipboard</h1>
+<p><a href="https://github.com/BloomBooks/BloomDesktop/pull/9116">BloomDesktop PR 9116</a> · branch <code>greenhouse-1505-copy-helper</code> · head <code>593b20d7ce</code> · test-only change</p>
+
+<h2>Purpose</h2>
+<p>Under <code>--e2e</code>, Bloom keeps an in-memory clipboard so that a test never touches the developer's Windows clipboard or another e2e run's. On master, however, a test that needs a copy in a page has no stand-in for Ctrl+C, so <code>talking-book-paste.spec.ts</code> and a step of <code>tables-extended.spec.ts</code> press the real keys and go through the Windows clipboard. This PR pays down that entry of <code>AUTOMATION-DEBT.md</code>.</p>
+
+<h2>What the PR does</h2>
+<ul>
+<li><b>A copy helper (new).</b> <code>copyFromSelection</code> sends the focused element the copy event that Ctrl+C would produce and stores on Bloom's clipboard what the page's handler (CKEditor) put in it, or else the selection's text and HTML. It keeps any custom types of the copy (CKEditor's <code>cke/id</code>) and adds them to the next paste while Bloom's clipboard still holds that copy, so CKEditor treats the paste as its own and its paste filter does not strip the sentence markers.</li>
+<li><b>Real key presses without the Windows clipboard (new).</b> <code>pressCopyKeys</code> and <code>pressPasteKeys</code> press the real Ctrl+C or Ctrl+V, so the page's own key handlers run; the browser's own copy or paste is cancelled, and the helpers stand in for it only when no handler of the page took the key.</li>
+<li><b>The two specs.</b> On master they press bare Ctrl+C and Ctrl+V. With this PR they use the new helpers.</li>
+<li><b>Docs.</b> The debt entry now lists only what still reaches the Windows clipboard; the add-e2e-test skill names the new helpers.</li>
+</ul>
+
+<h2>Gates</h2>
+<table>
+<tr><th>Step</th><th>State</th></tr>
+<tr><td>Local review (light)</td><td class="ok">done; its finding (a double paste on canvas pages) fixed</td></tr>
+<tr><td>Walkaround + /simplify</td><td class="ok">ran twice; small cleanups applied, nothing proposed</td></tr>
+<tr><td>Typecheck</td><td class="ok">clean</td></tr>
+<tr><td>Related e2e tests</td><td class="ok">both specs passed 4 of 5 runs with the final mechanism; the failure was a known flake in an earlier test of the file (an Undo button that did not enable), before any clipboard step</td></tr>
+<tr><td>Greptile</td><td class="ok">one finding (lost <code>cke/id</code>), fixed in 593b20d7ce and resolved</td></tr>
+<tr><td>Devin</td><td class="ok">no bugs, no flags on 593b20d7ce</td></tr>
+<tr><td>CI</td><td class="ok">pr-automation passed; nothing else ran for a test-only change</td></tr>
+</table>
+
+<h2>Decisions</h2>
+<p>None. Every changed file is under <code>src/BloomE2E/**</code> or <code>.claude/skills/**</code>, so the order lets a worker merge this pull request once preflight is clean.</p>
+</body>
+</html>
