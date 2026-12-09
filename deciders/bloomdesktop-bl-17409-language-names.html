@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preflight BL-17409</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#faf8f4;color:#222;font:15px/1.55 -apple-system,"Segoe UI",Roboto,sans-serif;padding:24px 16px}
+h1,h2,h3{font-family:Georgia,"Times New Roman",serif;font-weight:600}
+h1{font-size:1.5rem;margin-bottom:8px}
+h2{font-size:1.15rem;margin-bottom:10px}
+h3{font-size:1rem;margin:12px 0 4px}
+p,li{margin-bottom:6px}
+ul{padding-left:20px}
+a{color:#1d5fa8}
+.wrap{max-width:1200px;margin:0 auto}
+.grid{display:grid;grid-template-columns:1fr;gap:18px;margin-top:18px}
+@media(min-width:900px){.grid{grid-template-columns:2fr 1fr}}
+.grid>div{min-width:0}
+.card{background:#fff;border:1px solid #e3ded4;border-radius:8px;padding:16px 18px;margin-bottom:18px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.chip{display:inline-block;border:1px solid #d6d0c4;border-radius:999px;padding:2px 10px;font-size:.85rem;background:#fff;text-decoration:none;color:#222}
+.ok{border-color:#9cc9a0;background:#eef7ef}
+table{border-collapse:collapse;width:100%}
+td,th{border-bottom:1px solid #eee;padding:6px 8px;text-align:left;vertical-align:top}
+.numeral{font-family:Consolas,monospace;font-variant-numeric:tabular-nums}
+.tablewrap{overflow-x:auto}
+code{font-family:Consolas,monospace;font-size:.9em;background:#f3f0ea;padding:0 3px;border-radius:3px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Preflight: BL-17409, Update Book errors in settings/languageNames</h1>
+<p>Preflight on branch <code>BL-17409-language-names</code> at <span class="numeral">f015ec1821</span> came back clean: no reviewer finding and no decision left open.</p>
+<div class="chips">
+<!-- pr-state:begin --><span class="chip" data-pr-state="draft">Draft PR</span><!-- pr-state:end -->
+<span class="chip ok">Mergeable</span>
+<span class="chip ok">Bots quiet</span>
+<span class="chip ok">0 decisions waiting</span>
+</div>
+<div class="chips">
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9118" target="_blank" rel="noopener">PR #9118</a>
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9118/files" target="_blank" rel="noopener">Files changed</a>
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9118/commits" target="_blank" rel="noopener">Commits</a>
+<a class="chip" href="https://issues.bloomlibrary.org/youtrack/issue/BL-17409" target="_blank" rel="noopener">BL-17409</a>
+<a class="chip" href="https://devinreview.com/BloomBooks/BloomDesktop/pull/9118" target="_blank" rel="noopener">Devin review</a>
+</div>
+<div class="grid">
+<div>
+<div class="card">
+<h2>What this PR is about</h2>
+<h3>Problem</h3>
+<p>In 6.6.1702 Alpha, choosing <b>Update Book</b> from a book's menu in the Collection tab brought up an error toast, "Object reference not set to an instance of an object" in <code>/bloom/api/settings/languageNames</code>. When the user closed it, another opened, and then another.</p>
+<h3>Cause</h3>
+<p>Update Book deselects the book while it rewrites it, and then loads each page of the book in an off-screen browser. As a page loads, its scripts (table editing, the canvas element controls and others) ask <code>settings/languageNames</code> for the collection's languages. On master, that handler reads the selected book's settings, which throws when no book is selected, so each such page gave the user one more error report. The automatic page layout update keeps the book selected, so only the Update Book command hit this.</p>
+<h3>What the PR does</h3>
+<ul>
+<li>On master, <code>settings/languageNames</code> throws when no book is selected. With this PR, it will answer from the selected book's collection settings when a book is selected, as before, and from the open collection's settings when none is (<a href="https://github.com/BloomBooks/BloomDesktop/blob/f015ec1821db4a17e996c29d8cf171c87b50314b/src/BloomExe/web/controllers/CollectionSettingsApi.cs#L462" target="_blank" rel="noopener">CollectionSettingsApi.cs:462</a>).</li>
+<li>A new unit test covers the case with no book selected. On master's code it fails with the same exception that the card reports.</li>
+</ul>
+</div>
+<div class="card">
+<h2>Quality gate</h2>
+<div class="tablewrap"><table>
+<tr><th>Check</th><th>Result</th></tr>
+<tr><td>C# build</td><td>passed, no warnings in the changed files</td></tr>
+<tr><td>C# tests (<code>dotnet test</code>, CollectionSettingsApiTests)</td><td><span class="numeral">5 passed · 0 failed</span></td></tr>
+<tr><td>TypeScript tests, typecheck, lint</td><td>not run: no TypeScript in the diff</td></tr>
+<tr><td>CSharpier formatting</td><td>clean</td></tr>
+<tr><td>Merge with master</td><td>already up to date</td></tr>
+<tr><td>Repo check: e2e specs at the nightly's window size</td><td>did not apply: the diff changes no e2e spec</td></tr>
+</table></div>
+</div>
+<div class="card">
+<h2>What changed this run</h2>
+<p>The fix and its test were written and committed in one <a href="https://github.com/BloomBooks/BloomDesktop/pull/9118/commits" target="_blank" rel="noopener">commit</a>. The walkaround made the endpoint call the new method directly, and moved a sanity check in the test before the call.</p>
+</div>
+<div class="card">
+<h2>Reviewer outcomes</h2>
+<div class="tablewrap"><table>
+<tr><th>Reviewer</th><th>Outcome</th></tr>
+<tr><td>Local review (light sub-agent pass)</td><td>clean: no findings</td></tr>
+<tr><td>Walkaround</td><td>2 changes (the endpoint calls <code>GetLanguageNamesJson</code> directly; a test's sanity check moved before the call); <code>/simplify</code> ran; 0 proposals</td></tr>
+<tr><td>Devin</td><td>complete: no bugs, no flags</td></tr>
+<tr><td>Greptile</td><td>complete: no actionable issues</td></tr>
+<tr><td>CI</td><td>all checks pass</td></tr>
+</table></div>
+</div>
+<div class="card">
+<h2>Worth knowing</h2>
+<ul>
+<li>The Update Book flow was not run by hand in a live Bloom. The unit test reaches the code that failed, and the card's book (from BL-17156) was not attached to the report.</li>
+<li>A broader fix, making the book being processed available to every endpoint during Update Book, would touch shared code and is outside this card. No other endpoint that pages call as they load was found to fail the same way.</li>
+</ul>
+</div>
+</div>
+<div>
+<div class="card">
+<h2>Open decisions</h2>
+<p>None. Nothing waits on a person but the code review.</p>
+</div>
+</div>
+</div>
+</div>
+</body>
+</html>
