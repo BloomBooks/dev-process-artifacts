@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preflight: BL-17414 login for the Pixabay gateway</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#faf8f4;color:#222;font:15px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif;padding:24px 16px}
+h1,h2,h3{font-family:Georgia,"Times New Roman",serif;font-weight:600;line-height:1.25}
+h1{font-size:24px;margin-bottom:8px}h2{font-size:19px;margin-bottom:10px}h3{font-size:15px;margin:12px 0 4px}
+a{color:#1f5f8b}
+.wrap{max-width:1240px;margin:0 auto}
+.head{margin-bottom:18px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.chip{display:inline-block;border:1px solid #d8d2c6;background:#fff;border-radius:12px;padding:2px 10px;font-size:13px}
+.chip.warn{border-color:#c98a2b;background:#fff6e6}
+.links .chip{text-decoration:none}
+.grid{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:18px}
+.grid>div{min-width:0}
+@media (max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+.card{background:#fff;border:1px solid #e2ddd3;border-radius:8px;padding:16px 18px;margin-bottom:16px}
+ul{padding-left:20px}li{margin:4px 0}p{margin:6px 0}
+table{border-collapse:collapse;width:100%;font-size:14px}
+td,th{border-top:1px solid #eee;padding:6px 8px;text-align:left;vertical-align:top}
+th{font-weight:600;background:#f6f3ee}
+.numeral{font-family:ui-monospace,Consolas,monospace;font-variant-numeric:tabular-nums}
+.tw{overflow-x:auto}
+section[data-decision]{border-left:3px solid #1f5f8b;padding-left:12px;margin:14px 0}
+.opt{margin:6px 0 6px 4px}.rec{font-weight:600}
+code{font-family:ui-monospace,Consolas,monospace;font-size:13px;background:#f3f0ea;padding:0 3px;border-radius:3px}
+</style>
+</head>
+<body><div class="wrap">
+<div class="head">
+<h1>[6.5] Send the Bloom Library login to the Pixabay gateway</h1>
+<p>Preflight ran end to end on HEAD <span class="numeral">652821354f</span>. The local gates and CI came back clean. Devin and Greptile each found a real problem with keeping the login token in the front end, and those wait on your decision.</p>
+<div class="chips">
+<!-- pr-state:begin --><span class="chip" data-pr-state="draft">Draft PR</span><!-- pr-state:end -->
+<span class="chip">Mergeable</span>
+<span class="chip warn">Bots: 2 open findings</span>
+<span class="chip warn">3 decisions waiting</span>
+</div>
+<div class="chips links">
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9127" target="_blank" rel="noopener">PR #9127</a>
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9127/files" target="_blank" rel="noopener">Files changed</a>
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9127/commits" target="_blank" rel="noopener">Commits</a>
+<a class="chip" href="https://issues.bloomlibrary.org/youtrack/issue/BL-17414" target="_blank" rel="noopener">BL-17414</a>
+<a class="chip" href="https://devinreview.com/BloomBooks/BloomDesktop/pull/9127" target="_blank" rel="noopener">Devin review</a>
+<a class="chip" href="https://github.com/BloomBooks/bloom-image-gallery/pull/29" target="_blank" rel="noopener">Gallery PR #29</a>
+</div>
+</div>
+
+<div class="grid">
+<div>
+<div class="card">
+<h2>What this PR is about</h2>
+<h3>Purpose</h3>
+<p>In 6.5, the Image Chooser can search Pixabay without a key of the user's own, through Bloom's gateway, and anyone who finds the gateway's URL can use Bloom's key. This PR is Bloom's half of tying each such search to a Bloom Library login. The Image Chooser will send the user's session token with each gateway search, and it will tell the user to log in when the gateway refuses. The gateway's own check of the token comes later, after a beta ships with this.</p>
+<h3>What the PR does</h3>
+<ul>
+<li><b>New endpoint.</b> On Version6.5, the front end cannot get the login token. With this PR, <code>GET account/sessionToken</code> will answer with the token, or an empty string when nobody is logged in.</li>
+<li><b>Guarded against other websites.</b> Bloom's server lets any origin read its replies, so the endpoint will answer 403 to a request with a non-localhost, https or <code>null</code> Origin, or with <code>Sec-Fetch-Site: cross-site</code>, which covers a <code>&lt;script src&gt;</code> on another site's page. It will still serve Bloom's own pages and the Vite dev server.</li>
+<li><b>The Image Chooser gets the token.</b> A new hook will fetch it when the chooser opens and again on each <code>loginStateChanged</code>, so the token never travels over the websocket. The dialog will pass it, plus a "log in" callback, to the gallery.</li>
+<li><b>Gallery pinned</b> at <code>1bdd08e</code>: 6.5's <code>d158c4a</code> plus the three commits of gallery PR #29, which send the header and show the 401/403 messages.</li>
+<li><b>Three new strings</b> for those messages, going to Crowdin.</li>
+</ul>
+</div>
+
+<div class="card">
+<h2>Quality gate</h2>
+<div class="tw"><table>
+<tr><th>Check</th><th>Result</th></tr>
+<tr><td>Typecheck</td><td>pass</td></tr>
+<tr><td>Lint (changed front-end files)</td><td>pass</td></tr>
+<tr><td>C# tests (AccountApiTests, RequestInfoTests)</td><td><span class="numeral">29 passed</span></td></tr>
+<tr><td>Vitest, related to the change</td><td><span class="numeral">432 passed · 5 skipped</span> in 25 files</td></tr>
+<tr><td>E2E suite</td><td>not run: preflight runs only specs named by a repo check, and none applies</td></tr>
+<tr><td>Merge with Version6.5</td><td>already up to date</td></tr>
+<tr><td>CI (pr-automation)</td><td>pass</td></tr>
+</table></div>
+</div>
+
+<div class="card">
+<h2>What changed this run</h2>
+<ul>
+<li>Closed a gap that the light review found: a cross-site <code>&lt;script src&gt;</code> sends no Origin, so the endpoint now also refuses <code>Sec-Fetch-Site: cross-site</code>. A live check confirmed the 403.</li>
+<li>The walkaround trimmed repeated comments and merged two tests.</li>
+<li>Pushed the branch, opened the draft PR and linked it on the card.</li>
+</ul>
+<p><a href="https://github.com/BloomBooks/BloomDesktop/pull/9127/commits" target="_blank" rel="noopener">Commits</a></p>
+</div>
+
+<div class="card">
+<h2>Reviewer outcomes</h2>
+<div class="tw"><table>
+<tr><th>Reviewer</th><th>Outcome</th></tr>
+<tr><td>Local review (light sub-agent pass)</td><td>No bugs. It raised one gap, the cross-site script tag, which is now fixed.</td></tr>
+<tr><td>Walkaround + /simplify</td><td>Made 4 changes (comments, tests, visibility) and raised 1 proposal: a guard at endpoint registration (decision 2). It skipped two efficiency notes as negligible, and skipped reusing <code>useLoginState</code>, which would add a request.</td></tr>
+<tr><td>Devin</td><td>Complete. It found <a href="https://github.com/BloomBooks/BloomDesktop/pull/9127#discussion_r4863226706" target="_blank" rel="noopener">1 bug, confirmed</a>: the gateway's CORS preflight blocks the token header. That thread is open for decision 1.</td></tr>
+<tr><td>Greptile</td><td>Complete. It found <a href="https://github.com/BloomBooks/BloomDesktop/pull/9127#discussion_r4863236772" target="_blank" rel="noopener">1 P1, confirmed</a>: a book's own scripts can read the token. That thread is open for decision 1.</td></tr>
+<tr><td>CI</td><td>Passed.</td></tr>
+</table></div>
+</div>
+
+<div class="card">
+<h2>Worth knowing</h2>
+<ul>
+<li>As it stands, this PR must not ship. Inside Bloom, a gateway fetch carrying the header failed, and without the header it got 200, so logged-in users with no key of their own could not search Pixabay.</li>
+<li>The test-ideas comment on the card is updated: there is still nothing for a tester to try until the gateway side is ready.</li>
+</ul>
+</div>
+</div>
+
+<div>
+<div class="card">
+<h2>Open decisions</h2>
+<p>Answer these in the decider form in your Claude chat.</p>
+
+<section data-decision>
+<h3>1. Should the login token stay in the front end, or should Bloom's C# add it when forwarding gateway searches?</h3>
+<p>Devin: the gateway's CORS preflight doesn't allow <code>X-Bloom-Session-Token</code>, so logged-in searches without a key fail. Greptile: book activities run unsandboxed on Bloom's own origin, so a hostile book can read the token. The gallery already takes a <code>gatewayBaseUrl</code>, so Bloom could forward searches through a local endpoint and add the token in C#. That fixes both.</p>
+<div class="opt rec">Recommended: Bloom forwards gateway searches and adds the token. This fixes both findings, needs no gateway deploy first, and removes the token endpoint. Medium risk; about 200 lines across both repos.</div>
+<div class="opt">Keep the token in the front end and fix the gateway's CORS. The design stays as it is, and a hostile book could take the login. High risk; about 12 lines.</div>
+<div class="opt">Go back to the signed-token design (plan A). Medium risk; about 300 lines across three repos.</div>
+</section>
+
+<section data-decision>
+<h3>2. Should the "only Bloom's own pages" guard become a setting on the endpoint's registration, and cover the API keys too?</h3>
+<p><code>serviceKeys/key(s)</code> hand the user's Pixabay and OpenRouter keys to any web page, and this predates the PR.</p>
+<div class="opt rec">Recommended: ask for a card for the general guard. Low risk; no code in this PR.</div>
+<div class="opt">Do it in this PR. Medium risk; about 45 lines in the shared dispatcher.</div>
+<div class="opt">Leave as is: only the session token is guarded.</div>
+</section>
+
+<section data-decision>
+<h3>3. Where should 6.5's bloom-image-gallery pin point once the gallery PR is reviewed?</h3>
+<p>The pin <code>1bdd08e</code> lives only on gallery PR #29's branch. A squash merge to the gallery's master would leave it reachable only through the PR's ref.</p>
+<div class="opt rec">Recommended: keep the commit on a gallery <code>Version6.5</code> branch. Low risk.</div>
+<div class="opt">Leave as is: the pin stays on the PR branch's commit.</div>
+</section>
+</div>
+</div>
+</div>
+</div></body>
+</html>
