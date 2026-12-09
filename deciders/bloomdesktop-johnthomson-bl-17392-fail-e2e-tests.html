@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preflight BL-17392</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#faf8f4;color:#222;font:15px/1.55 -apple-system,"Segoe UI",Roboto,sans-serif;padding:24px 16px}
+h1,h2,h3{font-family:Georgia,"Times New Roman",serif;font-weight:600;color:#1d2433}
+h1{font-size:24px;margin-bottom:8px}h2{font-size:19px;margin-bottom:10px}h3{font-size:16px;margin:14px 0 6px}
+p,ul{margin-bottom:10px}ul{padding-left:20px}li{margin-bottom:5px}
+a{color:#1f5fa8}
+.wrap{max-width:1280px;margin:0 auto}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.chip{display:inline-block;border:1px solid #d6d1c6;background:#fff;border-radius:14px;padding:2px 11px;font-size:13px}
+.chip.ok{border-color:#9cc8a0;background:#eef7ef}.chip.wait{border-color:#e3c27a;background:#fdf6e4}
+.grid{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:20px;margin-top:16px}
+.grid>*{min-width:0}
+.card{background:#fff;border:1px solid #e2ddd2;border-radius:8px;padding:16px 18px;margin-bottom:16px}
+table{border-collapse:collapse;width:100%;font-size:14px}td,th{border-bottom:1px solid #eee;padding:6px 8px;text-align:left;vertical-align:top}
+.numeral{font-family:Consolas,monospace;font-variant-numeric:tabular-nums}
+code{font-family:Consolas,monospace;font-size:13px;background:#f3f0ea;padding:0 3px;border-radius:3px}
+.rec{color:#2d6a35;font-weight:600}
+.opt{border-left:3px solid #d6d1c6;padding-left:10px;margin:8px 0}
+@media (max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body><div class="wrap">
+<h1>Preflight: fail e2e tests on would-be dialogs, and fix Play's game sounds</h1>
+<p>BL-17392 · branch <code>JohnThomson-BL-17392-Fail-e2e-tests</code> · HEAD <code>7f9431d6dc</code>. All gates and reviewers finished; three decisions wait on you.</p>
+<div class="chips">
+<!-- pr-state:begin --><span class="chip" data-pr-state="draft">Draft PR</span><!-- pr-state:end -->
+<span class="chip ok">Mergeable</span><span class="chip ok">Bots quiet</span><span class="chip wait">3 decisions waiting</span>
+</div>
+<div class="chips">
+<a class="chip" target="_blank" rel="noopener" href="https://github.com/BloomBooks/BloomDesktop/pull/9129">PR #9129</a>
+<a class="chip" target="_blank" rel="noopener" href="https://github.com/BloomBooks/BloomDesktop/pull/9129/files">Files changed</a>
+<a class="chip" target="_blank" rel="noopener" href="https://github.com/BloomBooks/BloomDesktop/pull/9129/commits">Commits</a>
+<a class="chip" target="_blank" rel="noopener" href="https://issues.bloomlibrary.org/youtrack/issue/BL-17392">BL-17392</a>
+<a class="chip" target="_blank" rel="noopener" href="https://devinreview.com/BloomBooks/BloomDesktop/pull/9129">Devin</a>
+</div>
+
+<div class="grid">
+<div>
+<div class="card">
+<h2>What this PR is about</h2>
+<p>It does what BL-17392 asks, and turning that check on found a real bug, which it also fixes.</p>
+<h3>(1/2) E2E tests passed while Bloom reported problems a person would have seen as dialogs</h3>
+<p><b>Problem.</b> Under <code>--e2e</code>, Bloom shows no problem to anyone and writes it to stderr. On master nothing fails a test that ignores such a line, so a test can pass while Bloom reports something that a user would see as a "Bloom had a problem" dialog.</p>
+<p><b>Fix.</b></p>
+<ul>
+<li>On master, every problem gets one marker. With this PR, Bloom decides whether a person on this build's channel would have seen a dialog, using the real path's threshold rules, and marks those separately, with their details on the same line.</li>
+<li>New: the fixture keeps would-be dialogs in their own list and fails a test that leaves any; a test that means to cause one takes it with <code>takeWouldBeDialogProblems()</code>.</li>
+<li>On master, two specs took their expected problem as an ordinary one. With this PR, they take it as a would-be dialog.</li>
+<li>On master, <code>/bloom/test-dialog</code> never answers. With this PR, it answers, so a test can wait for it.</li>
+</ul>
+<h3>(2/2) Play could not load a game's own sounds unless the Game tool was open</h3>
+<p><b>Problem.</b> With another tool open, Play on a game page could not find the page's chosen right/wrong-answer sounds, so the game was silent and Bloom reported missing files.</p>
+<p><b>Cause.</b> bloom-player finds those sounds through an address kept in a module variable, and on master only the Game tool sets it.</p>
+<p><b>Fix.</b> On master, the Game tool sets the address and default sounds. With this PR, Play sets them itself just before the game starts, whichever tool is open.</p>
+</div>
+
+<div class="card">
+<h2>Quality gate</h2>
+<table>
+<tr><th>Check</th><th>Result</th></tr>
+<tr><td>Typecheck (front end, e2e)</td><td>pass</td></tr>
+<tr><td>Lint and Prettier (changed files)</td><td>pass</td></tr>
+<tr><td>TypeScript tests (vitest, games folder)</td><td><span class="numeral">20 passed</span></td></tr>
+<tr><td>C# tests (<code>NonFatalProblemTests</code>)</td><td><span class="numeral">10 passed</span></td></tr>
+<tr><td>E2E repo check: changed specs + game-play-tab, headless, nightly window size</td><td><span class="numeral">6 passed</span> (one is the expected-fail fixture test)</td></tr>
+<tr><td>Merge with master</td><td>clean, merged at <code>7d3e430b63</code></td></tr>
+<tr><td>Full e2e suite</td><td>not run by preflight; the nightly runs it. An earlier branch CI run found only the Play bug above.</td></tr>
+</table>
+</div>
+
+<div class="card">
+<h2>What changed this run</h2>
+<p>The walkaround and <code>/simplify</code> tidied the branch (one parsing table for the three stderr markers, a one-caller helper inlined, the duplicate sound setup in the Game tool removed, an error answer from <code>/bloom/test-dialog</code> now fails at once). Master was merged, and a comment now says that a self-relaunched Bloom's problems are not collected. <a target="_blank" rel="noopener" href="https://github.com/BloomBooks/BloomDesktop/pull/9129/commits">Commits</a>.</p>
+</div>
+
+<div class="card">
+<h2>Reviewer outcomes</h2>
+<table>
+<tr><td>Local review (light sub-agent pass)</td><td>3 found, 2 fixed, 1 to decide (the startup gap, now decision 1).</td></tr>
+<tr><td>Walkaround + /simplify</td><td>7 changes kept; 1 proposal (decision 3).</td></tr>
+<tr><td>Devin</td><td>Complete at <code>7f9431d6dc</code>: no bugs, no investigate flags. <a target="_blank" rel="noopener" href="https://devinreview.com/BloomBooks/BloomDesktop/pull/9129">Review</a>.</td></tr>
+<tr><td>Greptile</td><td>Complete: 2 findings, both accurate, threads left open for decisions 1 and 2 (<a target="_blank" rel="noopener" href="https://github.com/BloomBooks/BloomDesktop/pull/9129#discussion_r4863456463">startup</a>, <a target="_blank" rel="noopener" href="https://github.com/BloomBooks/BloomDesktop/pull/9129#discussion_r4863456478">relaunch</a>).</td></tr>
+<tr><td>CI</td><td>pr-automation and the Greptile check pass. Reviewable waits on your own review.</td></tr>
+</table>
+</div>
+
+<div class="card">
+<h2>Worth knowing</h2>
+<ul>
+<li>Every e2e test now runs under the new check, so the first nightly after merge may show tests that have been silently provoking dialog-level problems. Each such failure names the problem and its details.</li>
+<li>Whether the game sounds are actually audible in Play is on the card's test ideas for a person.</li>
+</ul>
+</div>
+</div>
+
+<div>
+<div class="card">
+<h2>Open decisions</h2>
+<p>Answer these in your Claude chat, where preflight asked them as a form.</p>
+
+<section data-decision>
+<h3>1. Should a would-be dialog reported while Bloom starts up count against the first test that uses it?</h3>
+<p>Greptile (<a target="_blank" rel="noopener" href="https://github.com/BloomBooks/BloomDesktop/pull/9129#discussion_r4863456463">thread</a>) is right that the list is emptied as each test starts (<a target="_blank" rel="noopener" href="https://github.com/BloomBooks/BloomDesktop/blob/7f9431d6dc/src/BloomE2E/fixtures/bloomTest.ts#L853">bloomTest.ts:853</a>), after Bloom has launched, so startup and worker-shutdown problems fail nothing. The unwritten-changes check on master has the same gap.</p>
+<div class="opt"><span class="rec">Recommended:</span> keep startup reports for the first test. A startup dialog is what the card wants caught. Risk medium: an unknown number of nightly tests may go red at first, each for a real problem. About 6 lines.</div>
+<div class="opt">Leave as is: startup and shutdown dialogs stay uncounted.</div>
+</section>
+
+<section data-decision>
+<h3>2. What should the check do about a Bloom that relaunches itself?</h3>
+<p>Greptile (<a target="_blank" rel="noopener" href="https://github.com/BloomBooks/BloomDesktop/pull/9129#discussion_r4863456478">thread</a>) is right that a relaunched Bloom's stderr never reaches the fixture. The unwritten-changes list has the same, documented limit; the new list's comment now says so too.</p>
+<div class="opt"><span class="rec">Recommended:</span> leave as is. Same limit as today; only the collection-rename spec relaunches.</div>
+<div class="opt">Card: have Bloom also write e2e problems to a file the fixture reads. Risk medium, about 50 lines.</div>
+</section>
+
+<section data-decision>
+<h3>3. Should bloom-player work out a page's book address itself?</h3>
+<p>The Play bug came from a rule that every caller must set bloom-player's address and default sounds before <code>prepareActivity</code>. bloom-player could take them from the page it is given, which removes the rule. That is a bloom-player change and release, so not this PR.</p>
+<div class="opt"><span class="rec">Recommended:</span> make a follow-up card. No code now.</div>
+<div class="opt">Leave as is: Bloom keeps setting them just before Play.</div>
+</section>
+</div>
+</div>
+</div>
+</div></body>
+</html>
