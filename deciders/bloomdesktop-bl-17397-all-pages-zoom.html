@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preflight BL-17397</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#faf8f3;color:#2a2722;font:15px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif;padding:24px 16px}
+h1,h2,h3{font-family:Georgia,"Times New Roman",serif;font-weight:600}
+h1{font-size:1.5rem;margin-bottom:6px}
+h2{font-size:1.15rem;margin-bottom:10px}
+h3{font-size:1rem;margin:12px 0 4px}
+p,ul{margin-bottom:8px}
+ul{padding-left:20px}
+a{color:#2e6b4f}
+.wrap{max-width:1180px;margin:0 auto}
+.chips,.links{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.chip{border:1px solid #d8d2c4;background:#fff;border-radius:999px;padding:2px 10px;font-size:.85rem}
+.grid{display:grid;grid-template-columns:2fr 1fr;gap:16px;margin-top:16px}
+.grid>*{min-width:0}
+.card{background:#fff;border:1px solid #e3ddd0;border-radius:8px;padding:16px;margin-bottom:16px}
+table{border-collapse:collapse;width:100%}
+td,th{border-bottom:1px solid #eee7da;padding:6px 8px;text-align:left;vertical-align:top}
+.numeral{font-variant-numeric:tabular-nums;font-family:ui-monospace,Consolas,monospace}
+@media (max-width:800px){.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Preflight: BL-17397, leaving the Edit tab while All Pages fits the zoom</h1>
+<p>Run of 2026-12-09 on commit <a href="https://github.com/BloomBooks/BloomDesktop/commit/0f85a38117a89c3384e4272d7340825469c7a891" target="_blank" rel="noopener">0f85a38117</a>, by a Greenhouse Worker (work item 1476, Steve McConnel's machine, Opus 5.5). Every gate and reviewer is clean; nothing waits on a decision.</p>
+<div class="chips">
+<!-- pr-state:begin --><span class="chip" data-pr-state="draft">Draft PR</span><!-- pr-state:end -->
+<span class="chip">Mergeable, up to date with master</span>
+<span class="chip">Bots quiet</span>
+<span class="chip">0 decisions waiting</span>
+</div>
+<div class="links">
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9102" target="_blank" rel="noopener">PR #9102</a>
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9102/files" target="_blank" rel="noopener">Files changed</a>
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9102/commits" target="_blank" rel="noopener">Commits</a>
+<a class="chip" href="https://issues.bloomlibrary.org/youtrack/issue/BL-17397" target="_blank" rel="noopener">BL-17397</a>
+<a class="chip" href="https://devinreview.com/BloomBooks/BloomDesktop/pull/9102" target="_blank" rel="noopener">Devin review</a>
+</div>
+<div class="grid">
+<div>
+<section class="card">
+<h2>What this PR is about</h2>
+<h3>Problem</h3>
+<p>A user in the Edit tab's All Pages view clicked the Collections tab just as a page finished loading, and Bloom showed "Bloom had a problem" (A JavaScript error occurred: Cannot read properties of null (reading 'contentDocument')). Nothing was lost, and Bloom carried on once the dialog closed. A slow computer, or a Bloom busy saving, makes it more likely.</p>
+<h3>Cause</h3>
+<p>When a page finishes loading in All Pages, the top bar asks Bloom for the zoom and, when the answer comes, fits a spread to the page frame. Leaving the Edit tab removes the page frame, so an answer that arrived after the user left found no frame, and reading it threw.</p>
+<h3>What the PR does</h3>
+<ul>
+<li>On master, the zoom fit (<a href="https://github.com/BloomBooks/BloomDesktop/blob/0f85a38117a89c3384e4272d7340825469c7a891/src/BloomBrowserUI/react_components/TopBar/workspaceTopRightControls/PageViewChooser.tsx#L212" target="_blank" rel="noopener"><code>zoomOutToFitASpread</code></a>) assumes that the page frame exists and throws when it does not. With this PR, it keeps the zoom as it is when there is no page frame. A change between One Page and All Pages goes through the same function, so it is covered too.</li>
+<li>New: an end-to-end test that holds Bloom's answer about the zoom back until it has left the Edit tab, then checks that no script error was reported and Bloom recorded no problem. On master it fails with the user's exact error.</li>
+</ul>
+</section>
+<section class="card">
+<h2>Quality gate</h2>
+<table>
+<tr><th>Check</th><th>Result</th></tr>
+<tr><td>TypeScript typecheck (BloomBrowserUI, BloomE2E)</td><td>passed</td></tr>
+<tr><td>ESLint and Prettier on the changed files</td><td>passed</td></tr>
+<tr><td>Merge with master</td><td>already up to date</td></tr>
+<tr><td>TypeScript unit tests (vitest related)</td><td>not run: no unit test imports the changed file</td></tr>
+<tr><td>C# tests</td><td>not run: no C# in the diff</td></tr>
+<tr><td>Repo check: changed e2e spec at the nightly window size, headless</td><td><span class="numeral">3 of 3 passed</span></td></tr>
+</table>
+</section>
+<section class="card">
+<h2>What changed this run</h2>
+<p>First run. Wrote the fix and reworked the card's failing test to use the suite's request-holding and script-error helpers instead of a fixed four-second wait; opened the draft PR. See the <a href="https://github.com/BloomBooks/BloomDesktop/pull/9102/commits" target="_blank" rel="noopener">commits</a>.</p>
+</section>
+<section class="card">
+<h2>Reviewer outcomes</h2>
+<table>
+<tr><td>Local review</td><td>Light sub-agent pass: clean, no findings.</td></tr>
+<tr><td>Walkaround</td><td>2 changes (the test now uses <code>holdNextRequest</code> and <code>watchForScriptErrors</code>; a clearer comment on the guard), 0 proposals; <code>/simplify</code> ran.</td></tr>
+<tr><td>Devin</td><td>Complete: no bugs, no flags (<a href="https://devinreview.com/BloomBooks/BloomDesktop/pull/9102" target="_blank" rel="noopener">review</a>).</td></tr>
+<tr><td>Greptile</td><td>Complete: no actionable issues.</td></tr>
+<tr><td>CI</td><td>Complete: pr-automation passed.</td></tr>
+</table>
+</section>
+</div>
+<div>
+<section class="card">
+<h2>Open decisions</h2>
+<p>None. Nothing in this PR waits on a person's decision.</p>
+</section>
+</div>
+</div>
+</div>
+</body>
+</html>
