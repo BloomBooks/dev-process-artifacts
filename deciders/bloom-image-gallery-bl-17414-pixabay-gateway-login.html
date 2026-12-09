@@ -19,7 +19,7 @@
   .chip.link { background: #fff; }
   main { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 1.4rem; padding: 1.4rem 2rem 3rem; }
   main > * { min-width: 0; }
-  @media (max-width: 900px) { main { grid-template-columns: minmax(0, 1fr); } }
+  @media (max-width: 900px) { main { grid-template-columns: minmax(0, 1fr); padding: 1rem; } header { padding: 1rem; } }
   .card { background: #fff; border: 1px solid #e6e1d8; border-radius: 8px; padding: 1rem 1.2rem; margin-bottom: 1.2rem; }
   table { border-collapse: collapse; width: 100%; font-size: .92rem; }
   th, td { text-align: left; vertical-align: top; padding: .4rem .5rem; border-top: 1px solid #eee9df; }
@@ -34,7 +34,7 @@
 <body>
 <header>
   <h1>Send the Bloom Library login to the Pixabay gateway (BL-17414)</h1>
-  <div>Preflight is clean: every gate passed, both review bots' findings were fixed, and nothing waits on a decision.</div>
+  <div>Preflight is clean at <span class="numeral">9476048</span>: the gallery now requires the host to give the gateway's URL, every reviewer came back clean, and nothing waits on a decision.</div>
   <div class="chips">
     <!-- pr-state:begin --><span class="chip" data-pr-state="draft"><a href="https://github.com/BloomBooks/bloom-image-gallery/pull/29" target="_blank" rel="noopener">Draft PR</a></span><!-- pr-state:end -->
     <span class="chip ok">Mergeable</span>
@@ -47,6 +47,7 @@
     <a class="chip link" href="https://github.com/BloomBooks/bloom-image-gallery/pull/29/commits" target="_blank" rel="noopener">Commits</a>
     <a class="chip link" href="https://issues.bloomlibrary.org/youtrack/issue/BL-17414" target="_blank" rel="noopener">BL-17414</a>
     <a class="chip link" href="https://devinreview.com/BloomBooks/bloom-image-gallery/pull/29" target="_blank" rel="noopener">Devin review</a>
+    <a class="chip link" href="https://github.com/BloomBooks/BloomDesktop/pull/9127" target="_blank" rel="noopener">BloomDesktop PR #9127</a>
   </div>
 </header>
 <main>
@@ -54,44 +55,43 @@
   <section class="card">
     <h2>What this PR is about</h2>
     <h3>Purpose</h3>
-    <p>Bloom's Pixabay gateway (added in BL-17152) will soon require the caller to be logged in to Bloom Library, so that each use of Bloom's Pixabay key is tied to an account that can be limited or blocked. This PR is the image gallery's part of that plan (part 1 of BL-17414). It sends the Editor's login with each gateway search. When the gateway refuses a search for want of a login, the gallery tells the user and offers to log them in; when it refuses an account on its blocked list, the gallery says that account cannot use Bloom's key. BloomDesktop's part will pass the token and wire up the login button.</p>
+    <p>Bloom's Pixabay gateway (added in BL-17152) will soon require the caller to be logged in to Bloom Library, so that each use of Bloom's Pixabay key is tied to an account that can be limited or blocked. This PR is the image gallery's part of BL-17414. Bloom itself adds the login to each gateway search, so the gallery never handles the login token and always sends its gateway searches through Bloom. The gallery's part is what the user sees: when the gateway refuses a search for want of a login, the gallery says so and offers to log them in; when it refuses an account, the gallery says that account cannot use Bloom's key; and once the host says the login has changed, the refused search runs again.</p>
     <h3>What the PR does</h3>
     <ul>
-      <li><strong>New host props.</strong> On master, the gallery knows nothing about the user's login. With this PR, the host can pass <code>bloomSessionToken</code> and <code>onBloomLibraryLogin</code> (<a href="https://github.com/BloomBooks/bloom-image-gallery/blob/1bdd08ed48d798e2b4455b113836eb230b27f622/src/App.tsx#L76" target="_blank" rel="noopener">App.tsx:76</a>), and may change the token while the gallery is open.</li>
-      <li><strong>The token goes to the gateway only.</strong> On master, gateway searches carry no credentials. With this PR, they send it in the <code>X-Bloom-Session-Token</code> header (<code>kBloomSessionTokenHeader</code>, exported). A search made with the user's own Pixabay key never carries it.</li>
+      <li><strong>The host must give the gateway's URL.</strong> On master, <code>gatewayBaseUrl</code> is optional, and without it the gallery calls the production gateway itself. With this PR, it is required on <code>ImageGallery</code> and the Pixabay providers, and the built-in production URL is gone, because only the host can add the login. The standalone dev page names the production gateway itself.</li>
+      <li><strong>New host props for the login.</strong> On master, the gallery knows nothing about the login. With this PR, the host can pass <code>bloomLogin</code>, an opaque value that changes whenever the login does, and <code>onBloomLibraryLogin</code>, which starts the host's login. The gallery sends <code>bloomLogin</code> nowhere.</li>
       <li><strong>A 401 from the gateway asks for a login.</strong> On master, it would show the raw fetch error. With this PR, it shows a message offering to log in to Bloom Library or use one's own key, with a login button when the host supplied the callback.</li>
-      <li><strong>A 403 from the gateway says the account is blocked.</strong> On master, it would show the raw error. With this PR, it says this account cannot search Pixabay with Bloom's key and offers the user's own key, with no login button. Both refusals go by the HTTP status alone, because the gateway's error codes are not settled.</li>
-      <li><strong>A login re-runs the refused request.</strong> New: when the host's token differs from the one that the refused request carried, the gallery asks again for that page: the first page, or the next page after the images already shown, which stay.</li>
-      <li><strong>The gateway is one value.</strong> On master, the base URL is threaded through each source's constructor. With this PR, <code>App</code> makes one <code>IBloomGateway</code>, and <a href="https://github.com/BloomBooks/bloom-image-gallery/blob/1bdd08ed48d798e2b4455b113836eb230b27f622/src/search-providers/bloomGateway.ts#L45" target="_blank" rel="noopener"><code>gatewayRequest</code></a> builds every gateway URL with its headers.</li>
-      <li><strong>Three new strings</strong> in <code>ALL_GALLERY_STRINGS</code>; their trans-units go in BloomDesktop's <code>Bloom.xlf</code>.</li>
+      <li><strong>A 403 from the gateway says the account is blocked.</strong> On master, it would show the raw error. With this PR, it says this account cannot search Pixabay with Bloom's key, with no login button. Both refusals go by the HTTP status alone.</li>
+      <li><strong>A login re-runs the refused request.</strong> New: when <code>bloomLogin</code> differs from its value when the refused request was sent, the gallery asks again for that page; a refused later page is added after the images already shown.</li>
+      <li><strong>The gateway's answers are read only for gateway searches.</strong> On master, the busy wait is read whichever server answered. With this PR, the busy wait, the refusals and the host's 502 <code>{"code":"unreachable"}</code> are read only for gateway searches, so Pixabay's own 401 or 403 with the user's key is never taken for a missing login.</li>
+      <li><strong>Three new strings</strong> in <code>ALL_GALLERY_STRINGS</code>; their trans-units are in BloomDesktop PR 9127.</li>
     </ul>
   </section>
 
   <section class="card">
     <h2>Quality gate</h2>
     <table>
-      <tr><th>Typecheck (tsc)</th><td>No errors in the changed files; <span class="numeral">13</span> errors in files this PR does not touch, the same before and after.</td></tr>
-      <tr><th>Lint (eslint)</th><td><span class="numeral">0</span> errors; warnings only, none new from this PR's logic.</td></tr>
-      <tr><th>TypeScript tests (vitest)</th><td><span class="numeral">77 passed · 0 failed</span> across 9 files, run at the final code (the whole suite is small, so the related tests are all of it).</td></tr>
-      <tr><th>C# / other stacks</th><td>N/A: none in this repo.</td></tr>
-      <tr><th>Merge with master</th><td>Already up to date; mergeable.</td></tr>
-      <tr><th>CI</th><td>N/A: this repo has no CI checks.</td></tr>
+      <tr><th>Typecheck (tsc)</th><td>No errors in the changed files; <span class="numeral">12</span> errors in files this PR does not touch, as before the change.</td></tr>
+      <tr><th>Lint (eslint)</th><td><span class="numeral">0</span> errors; warnings only, none from this run's change.</td></tr>
+      <tr><th>TypeScript tests (vitest)</th><td><span class="numeral">76 passed · 0 failed</span> at the PR's head; <span class="numeral">73 passed</span> at <span class="numeral">61fb2b3</span>, the commit Bloom pins.</td></tr>
+      <tr><th>Merge with master</th><td>Merged master in (it brought BL-17350's <code>discoverSources</code>), and gave its new test the now-required URL; mergeable.</td></tr>
+      <tr><th>CI</th><td>N/A: this repo has no CI checks; Reviewable waits on a human.</td></tr>
     </table>
   </section>
 
   <section class="card">
     <h2>What changed this run</h2>
-    <p>Added the gateway's 403 for a blocked account, which the card's plan now includes. A refusal is now one value, "needsLogin" or "blocked", read from the HTTP status. A 403 gets its own message with no login button, and three new tests cover it. The walkaround merged the two messages into one and tidied the tests.</p>
-    <p><a href="https://github.com/BloomBooks/bloom-image-gallery/pull/29/commits" target="_blank" rel="noopener">Commits</a>: <a href="https://github.com/BloomBooks/bloom-image-gallery/commit/1bdd08ed48d798e2b4455b113836eb230b27f622" target="_blank" rel="noopener">1bdd08e</a> (this run), after 9a5c9b4 and 13f8729.</p>
+    <p><code>gatewayBaseUrl</code> is now required and the gallery's built-in production gateway URL is gone, so the gallery never calls the gateway itself unless its host tells it to. Two master tests that compared the default with a host's URL were removed, as the no-key tests now all use a host's URL. Live in Bloom at <span class="numeral">1c8bb9e</span> (gallery <span class="numeral">61fb2b3</span>), keyless searches went through Bloom's <code>gateway/pixabay</code> and the 401 and 403 messages showed.</p>
+    <p><a href="https://github.com/BloomBooks/bloom-image-gallery/pull/29/commits" target="_blank" rel="noopener">Commits</a>: <a href="https://github.com/BloomBooks/bloom-image-gallery/commit/64783d8" target="_blank" rel="noopener">64783d8</a>, <a href="https://github.com/BloomBooks/bloom-image-gallery/commit/61fb2b3" target="_blank" rel="noopener">61fb2b3</a>, the master merge and <a href="https://github.com/BloomBooks/bloom-image-gallery/commit/9476048" target="_blank" rel="noopener">9476048</a>.</p>
   </section>
 
   <section class="card">
     <h2>Reviewer outcomes</h2>
     <table>
-      <tr><th>Local review (light sub-agent pass)</th><td>Clean on the 403 change. An earlier run's pass found 2, both fixed.</td></tr>
-      <tr><th>Walkaround + /simplify</th><td>Ran on the 403 change: one message area for both refusals, a proper 403 fixture, and the 401/403 provider tests as one table. No proposals.</td></tr>
-      <tr><th>Devin</th><td>Complete and clean on 1bdd08e. Its one bug, raised on the first commit, was fixed in 13f8729 and is still marked resolved (<a href="https://github.com/BloomBooks/bloom-image-gallery/pull/29#discussion_r4861122656" target="_blank" rel="noopener">thread</a>).</td></tr>
-      <tr><th>Greptile</th><td>Complete. One finding on the first commit, "Refused login clears loaded images", fixed in 13f8729 (<a href="https://github.com/BloomBooks/bloom-image-gallery/pull/29#discussion_r4861089561" target="_blank" rel="noopener">thread</a>). Its re-review of 1bdd08e found no new actionable issues.</td></tr>
+      <tr><th>Local review (light sub-agent pass)</th><td>Clean. It confirmed every caller passes the URL, including Bloom's Image Chooser.</td></tr>
+      <tr><th>Walkaround</th><td>2 changes: a leftover optional chain on the now-required options, and the <code>gatewayBaseUrl</code> doc reworded. <code>/simplify</code> not needed: this pass removed code and added none. No proposals.</td></tr>
+      <tr><th>Devin</th><td>Complete, clean at <span class="numeral">9476048</span>; its one earlier bug is still marked resolved (<a href="https://github.com/BloomBooks/bloom-image-gallery/pull/29#issuecomment-7569851579" target="_blank" rel="noopener">record</a>).</td></tr>
+      <tr><th>Greptile</th><td>Re-asked to review, as it had last seen <span class="numeral">1bdd08e</span>. Complete at <span class="numeral">9476048</span>: no new actionable issues.</td></tr>
       <tr><th>CI</th><td>None on this repo.</td></tr>
     </table>
   </section>
@@ -99,10 +99,8 @@
   <section class="card">
     <h2>Worth knowing</h2>
     <ul>
-      <li>No one has seen a real refusal yet: the gateway checks neither the login nor the blocked list until part 4, after a beta ships, so the behavior is checked only by tests that answer as the gateway will.</li>
-      <li>A 403 from anything in front of the gateway (a proxy, say) would also read as a blocked account, since only the status counts until the gateway's error codes are settled.</li>
-      <li>BloomDesktop must pass <code>bloomSessionToken</code> and <code>onBloomLibraryLogin</code>, and add the three strings' trans-units to <code>Bloom.xlf</code>. The gateway worker must accept <code>X-Bloom-Session-Token</code>, including in its CORS preflight, and answer 401 for no login and 403 for a blocked account.</li>
-      <li>The full vitest run sometimes fails to exit after every test has passed; it is a run-time hang, not a test failure.</li>
+      <li>BloomDesktop PR 9127 targets 6.5 and pins <span class="numeral">61fb2b3</span>, this branch before its master merge, so that BL-17350's gallery change does not also reach 6.5.</li>
+      <li>No one has seen a real refusal yet: the gateway checks neither the login nor the blocked list until part 4, so refusals are checked by tests and simulated answers.</li>
     </ul>
   </section>
 </div>
