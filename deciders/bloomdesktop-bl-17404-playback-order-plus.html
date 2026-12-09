@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preflight BL-17404</title>
+<style>
+  :root {
+    --ground: #f7f4ee; --card: #ffffff; --line: #e2ddd3; --ink: #2a2723; --muted: #6b655c;
+    --accent: #2e6b4f; --accent-soft: #e5f0ea; --warn: #8a5a12;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--ground); color: var(--ink); font: 15px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; padding: 24px 16px 48px; }
+  h1, h2, h3 { font-family: Georgia, "Times New Roman", serif; font-weight: 600; }
+  h1 { font-size: 1.6rem; margin-bottom: 6px; }
+  h2 { font-size: 1.15rem; margin-bottom: 10px; }
+  h3 { font-size: 0.98rem; margin: 12px 0 4px; }
+  p + p, ul + p, p + ul { margin-top: 8px; }
+  ul { padding-left: 20px; }
+  a { color: var(--accent); }
+  .wrap { max-width: 1180px; margin: 0 auto; }
+  header { margin-bottom: 20px; }
+  .summary { color: var(--muted); margin-bottom: 12px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+  .chip { display: inline-block; border: 1px solid var(--line); background: var(--card); border-radius: 999px; padding: 3px 12px; font-size: 0.85rem; }
+  .chip.ok { background: var(--accent-soft); border-color: #b9d6c6; }
+  .links .chip { text-decoration: none; }
+  .grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 20px; }
+  .grid > * { min-width: 0; }
+  @media (max-width: 860px) { .grid { grid-template-columns: minmax(0, 1fr); } }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 18px 20px; margin-bottom: 16px; }
+  table { border-collapse: collapse; width: 100%; font-size: 0.92rem; }
+  th, td { text-align: left; border-bottom: 1px solid var(--line); padding: 7px 8px; vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; }
+  .table-wrap { overflow-x: auto; }
+  .numeral { font-family: ui-monospace, Consolas, monospace; font-variant-numeric: tabular-nums; font-size: 0.88rem; }
+  .pass { color: var(--accent); font-weight: 600; }
+  .muted { color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>Preflight: playback order + and - buttons (BL-17404)</h1>
+  <p class="summary">A Greenhouse Worker ran preflight on the fix for a nightly Talking Book test failure. Every gate passed, and every reviewer finished with nothing left open.</p>
+  <div class="chips">
+    <!-- pr-state:begin --><span class="chip" data-pr-state="draft"><a href="https://github.com/BloomBooks/BloomDesktop/pull/9114" target="_blank" rel="noopener">Draft PR</a></span><!-- pr-state:end -->
+    <span class="chip ok">No conflict with master</span>
+    <span class="chip ok">Bots quiet</span>
+    <span class="chip ok">0 decisions waiting</span>
+  </div>
+  <div class="chips links">
+    <a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9114" target="_blank" rel="noopener">PR #9114</a>
+    <a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9114/files" target="_blank" rel="noopener">Files changed</a>
+    <a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9114/commits" target="_blank" rel="noopener">Commits</a>
+    <a class="chip" href="https://issues.bloomlibrary.org/youtrack/issue/BL-17404" target="_blank" rel="noopener">BL-17404</a>
+    <a class="chip" href="https://devinreview.com/BloomBooks/BloomDesktop/pull/9114" target="_blank" rel="noopener">Devin</a>
+  </div>
+</header>
+
+<div class="grid">
+<main>
+  <section class="card">
+    <h2>What this PR is about</h2>
+    <h3>Problem</h3>
+    <p>In the 2026-12-09 nightly run, the end-to-end test of Talking Book playback order on speech bubbles (Test Case 320) failed. It clicked a speech bubble's + button, and the bubble did not move later in the order. The test had passed in the 12-07 and 12-08 runs. On master it failed in 2 of 2 local runs at that click.</p>
+    <h3>Cause</h3>
+    <p>While the playback order buttons show, Bloom can make the page ready again, and <a href="https://github.com/BloomBooks/BloomDesktop/blob/5e1de0b91f662633894245c92acb2bc56b3318e0/src/BloomBrowserUI/bookEdit/toolbox/talkingBook/audioRecording.ts#L2447" target="_blank" rel="noopener"><code>showPlaybackOrderUi</code></a> then runs a second time. On master that second run added a second set of controls to every text box. Its check that each text box has exactly one set then skipped every box, so the list that + and - work from stayed empty, and the buttons did nothing.</p>
+    <h3>What the PR does</h3>
+    <ul>
+      <li><code>showPlaybackOrderUi</code> now takes off the old controls, unmounting each one's React root, before it puts new ones on. Each text box therefore keeps one set, wired to the list that the same run builds.</li>
+      <li>The removal is one helper, <a href="https://github.com/BloomBooks/BloomDesktop/blob/5e1de0b91f662633894245c92acb2bc56b3318e0/src/BloomBrowserUI/bookEdit/toolbox/talkingBook/audioRecording.ts#L2590" target="_blank" rel="noopener"><code>removePlaybackOrderContainers</code></a>, which turning the buttons off uses too.</li>
+      <li>A new unit test <a href="https://github.com/BloomBooks/BloomDesktop/blob/5e1de0b91f662633894245c92acb2bc56b3318e0/src/BloomBrowserUI/bookEdit/toolbox/talkingBook/audioRecordingSpec.ts#L3042" target="_blank" rel="noopener">makes the page ready again while the buttons show</a>, then checks that there is one set per text box and that + reorders. It fails on master.</li>
+    </ul>
+  </section>
+
+  <section class="card">
+    <h2>Quality gate</h2>
+    <div class="table-wrap">
+    <table>
+      <tr><th>Check</th><th>Result</th></tr>
+      <tr><td>TypeScript typecheck</td><td class="pass">Pass</td></tr>
+      <tr><td>ESLint</td><td class="pass">Pass</td></tr>
+      <tr><td>Prettier</td><td class="pass">Pass</td></tr>
+      <tr><td>Merge with master</td><td class="pass">Clean <span class="muted">(master merged in, no conflict)</span></td></tr>
+      <tr><td>TypeScript tests (vitest)</td><td class="pass"><span class="numeral">289 passed</span> <span class="muted">(talkingBook and react_components folders)</span></td></tr>
+      <tr><td>End-to-end test (Playwright), Test Case 320</td><td class="pass"><span class="numeral">3 of 3 passed</span> <span class="muted">with the fix, at the nightly window size; 0 of 2 on master</span></td></tr>
+      <tr><td>C# tests (dotnet test)</td><td class="muted">Not run: no C# in the diff</td></tr>
+    </table>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>What changed this run</h2>
+    <p>This run found the cause from a traced run of the failing test, made the fix and its unit test, and merged master. See the <a href="https://github.com/BloomBooks/BloomDesktop/pull/9114/commits" target="_blank" rel="noopener">commit list</a>.</p>
+  </section>
+
+  <section class="card">
+    <h2>Reviewer outcomes</h2>
+    <div class="table-wrap">
+    <table>
+      <tr><th>Reviewer</th><th>Outcome</th></tr>
+      <tr><td>Local review (light sub-agent pass)</td><td>Clean: no findings.</td></tr>
+      <tr><td>Walkaround and /simplify</td><td>Complete: 2 changes made, 0 proposals.</td></tr>
+      <tr><td><a href="https://devinreview.com/BloomBooks/BloomDesktop/pull/9114" target="_blank" rel="noopener">Devin</a></td><td>Complete: no bugs and no flags.</td></tr>
+      <tr><td>Greptile</td><td>Complete: low impact, safe to merge, no findings.</td></tr>
+      <tr><td>CI (pr-automation)</td><td>Complete: passed.</td></tr>
+    </table>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Worth knowing</h2>
+    <ul>
+      <li>An older, separate fault remains: when two text boxes share a parent element, only the first gets playback order buttons. This PR does not change that, and it is filed as <a href="https://issues.bloomlibrary.org/youtrack/issue/BL-17413" target="_blank" rel="noopener">BL-17413</a>.</li>
+      <li>In one traced local run, the end-to-end test failed at a later step ("Bloom Player never played three recordings"). That happened once. All three untraced runs with the fix passed that step.</li>
+    </ul>
+  </section>
+</main>
+
+<aside>
+  <section class="card">
+    <h2>Open decisions</h2>
+    <p>None. Nothing in this PR waits on a decision.</p>
+  </section>
+</aside>
+</div>
+</div>
+</body>
+</html>
