@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preflight: BL-17403 Table tooltip test</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#faf8f4;color:#2a2a2a;font:15px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif;padding:24px 16px}
+main{max-width:1150px;margin:0 auto}
+h1,h2,h3{font-family:Georgia,"Times New Roman",serif;font-weight:600}
+h1{font-size:1.5rem;margin-bottom:6px}
+h2{font-size:1.15rem;margin-bottom:10px}
+h3{font-size:1rem;margin:12px 0 4px}
+p,li{margin-bottom:6px}
+ul{padding-left:20px}
+a{color:#1f5f8b}
+code{font-family:ui-monospace,Consolas,monospace;font-size:.9em;background:#f1eee8;padding:1px 4px;border-radius:3px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.chip{display:inline-block;border:1px solid #d8d2c6;background:#fff;border-radius:999px;padding:2px 10px;font-size:.85rem}
+.ok{border-color:#8fbf9a;background:#eef7f0}
+.grid{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:16px;margin-top:16px}
+.grid>*{min-width:0}
+.card{background:#fff;border:1px solid #e3ddd2;border-radius:8px;padding:16px;margin-bottom:16px}
+table{border-collapse:collapse;width:100%}
+td,th{border-bottom:1px solid #eee7da;padding:6px 8px;text-align:left;vertical-align:top}
+.numeral{font-variant-numeric:tabular-nums;font-family:ui-monospace,Consolas,monospace;font-size:.9em}
+@media (max-width:800px){.grid{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<main>
+<h1>Preflight: BL-17403, the Table tooltip test waits for its wording</h1>
+<p>Preflight finished clean on <span class="numeral">1de7d12849</span>: every gate and reviewer passed, and nothing waits on a person. The PR changes only tests.</p>
+<div class="chips">
+<!-- pr-state:begin --><span class="chip" data-pr-state="ready">Ready for review</span><!-- pr-state:end -->
+<span class="chip ok">Mergeable</span>
+<span class="chip ok">Bots quiet</span>
+<span class="chip ok">0 decisions waiting</span>
+</div>
+<div class="chips">
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9110" target="_blank" rel="noopener">PR #9110</a>
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9110/files" target="_blank" rel="noopener">Files changed</a>
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9110/commits" target="_blank" rel="noopener">Commits</a>
+<a class="chip" href="https://issues.bloomlibrary.org/youtrack/issue/BL-17403" target="_blank" rel="noopener">BL-17403</a>
+<a class="chip" href="https://devinreview.com/BloomBooks/BloomDesktop/pull/9110" target="_blank" rel="noopener">Devin review</a>
+</div>
+
+<div class="grid">
+<div>
+<section class="card">
+<h2>What this PR is about</h2>
+<h3>Problem</h3>
+<p>The nightly of 2026-12-09 failed <code>tables-ui-language.spec.ts</code> › "in Pseudo-English, the first table on a Canvas page shows its buttons with localized tooltips": the test read the Canvas tool's Table icon tooltip as empty. The same test passed in the two nightlies before it, and the rest of the serial file did not run.</p>
+<h3>Cause</h3>
+<p>The fault is in the test, not in Bloom. The Table icon's tooltip has no English of its own, so it shows empty until Bloom answers the request for its wording. On master, <code>getPaletteItemTooltip</code> reads the tooltip's text as soon as the tooltip shows; on the nightly, Bloom had not answered about 375 ms later, when the test read it.</p>
+<h3>What the PR does</h3>
+<ul><li>On master, <code>getPaletteItemTooltip</code> returns whatever the tooltip holds the moment it shows. With this PR, it will wait for the tooltip to hold some wording, as a person resting the pointer would, and fail with a clear message when none arrives.</li></ul>
+</section>
+
+<section class="card">
+<h2>Quality gate</h2>
+<table>
+<tr><th>Check</th><th>Result</th></tr>
+<tr><td>Typecheck (e2e package)</td><td>passed</td></tr>
+<tr><td>Timeout check (<code>checkTimeouts.mjs</code>)</td><td>passed</td></tr>
+<tr><td>Formatting (Prettier)</td><td>passed</td></tr>
+<tr><td>E2E: the fixed test, nightly window size, headless</td><td><span class="numeral">10/10</span> passed in a row</td></tr>
+<tr><td>E2E: the whole <code>tables-ui-language.spec.ts</code></td><td><span class="numeral">12 passed</span></td></tr>
+<tr><td>TypeScript unit tests (vitest)</td><td>not run: no front-end code in the diff</td></tr>
+<tr><td>C# tests</td><td>not run: no C# in the diff</td></tr>
+<tr><td>Repo check: e2e specs at the nightly's window size</td><td>did not apply: the diff changes no spec file (the spec that uses the helper ran anyway, above)</td></tr>
+<tr><td>Merge with master</td><td>already up to date</td></tr>
+</table>
+</section>
+
+<section class="card">
+<h2>What changed this run</h2>
+<p>Added the wait to <code>getPaletteItemTooltip</code> in one commit. A version that also held back Bloom's answer in the spec was dropped after review, because it tested the helper rather than Bloom.</p>
+</section>
+
+<section class="card">
+<h2>Reviewer outcomes</h2>
+<table>
+<tr><td>Local review</td><td>Light sub-agent pass: clean, no findings.</td></tr>
+<tr><td>Walkaround</td><td>Two changes (an unused hook argument, then the hook and the spec's hold-back), <code>/simplify</code> ran; no proposals.</td></tr>
+<tr><td>Devin</td><td>Complete: no bugs, no flags.</td></tr>
+<tr><td>Greptile</td><td>Complete: "Low impact", no comments.</td></tr>
+<tr><td>CI</td><td>Complete: every check passed or skipped.</td></tr>
+</table>
+</section>
+
+<section class="card">
+<h2>Worth knowing</h2>
+<ul><li>The empty tooltip is a small fault in Bloom too, filed as <a href="https://issues.bloomlibrary.org/youtrack/issue/BL-17408" target="_blank" rel="noopener">BL-17408</a>; this PR leaves it as it is.</li></ul>
+</section>
+</div>
+
+<div>
+<section class="card">
+<h2>Open decisions</h2>
+<p>None. The order lets a Greenhouse worker merge a PR that changes only tests, so this PR merges without a person's review.</p>
+</section>
+</div>
+</div>
+</main>
+</body>
+</html>
