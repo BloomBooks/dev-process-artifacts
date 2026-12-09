@@ -39,8 +39,8 @@ th{font-weight:600;color:var(--muted);font-size:.85rem}
 <body>
 <div class="wrap">
 <header>
-<h1>Preflight: keep the uploader's own write access (BL-17098)</h1>
-<p>Run on <a href="https://github.com/BloomBooks/bloom-azure-functions/commit/cc23957b5ac6db4386f449bc7439cc19be695e3b" target="_blank" rel="noopener"><code>cc23957</code></a>. All reviewers are done and found nothing to fix; one scope question is open.</p>
+<h1>Preflight: always give a book the ACL it should have (BL-17098)</h1>
+<p>Run on <a href="https://github.com/BloomBooks/bloom-azure-functions/commit/aa23653afb054eabd10a0533d705fe32e1b355cf" target="_blank" rel="noopener"><code>aa23653</code></a>. All reviewers are done and found nothing to fix; one proposal from the walkaround is open.</p>
 <div class="chips">
 <!-- pr-state:begin --><span class="chip" data-pr-state="draft">Draft PR</span><!-- pr-state:end -->
 <span class="chip ok">Mergeable</span>
@@ -63,11 +63,11 @@ th{font-weight:600;color:var(--muted);font-size:.85rem}
 <h3>Problem</h3>
 <p>Re-uploading a book sometimes fails with "Unable to modify book record". After that, the uploader can never update the book again, and only a moderator can change it, because the book's ACL no longer has a write entry for its own uploader.</p>
 <h3>Cause</h3>
-<p>When a re-upload asks to make the user the book's uploader, upload-finish adds the user's write entry and then deletes the previous uploader's. When the user already is the uploader, the delete removes the entry it just added. Bloom desktop offers "Change the official uploader" on a user's own book when their email and username differ only in letter case, which is how Peter Knapp's books lost their entries. Those accounts were corrected on 2026-12-08; this PR removes the damage itself.</p>
+<p>When a re-upload asks to make the user the book's uploader, upload-finish on master adds the user's write entry and then deletes the previous uploader's. When the user already is the uploader, the delete removes the entry it just added. Bloom desktop offers "Change the official uploader" on a user's own book when their email and username differ only in letter case. Those accounts were corrected on 2026-12-08.</p>
 <h3>What the PR does</h3>
 <ul>
-<li><strong>Taking over a book:</strong> on master, the user's entry is added and then the previous uploader's deleted, which leaves a user who was already the uploader with none. With this PR, <a href="https://github.com/BloomBooks/bloom-azure-functions/blob/cc23957b5ac6db4386f449bc7439cc19be695e3b/books/utils.ts#L28" target="_blank" rel="noopener"><code>changesToBecomeUploader</code></a> deletes first and adds second, so the user keeps write access either way. A takeover by a different user gives the same ACL as before.</li>
-<li><strong>The book's ACL object:</strong> on master, upload-finish edits the ACL it read from the book in place. With this PR it builds the new ACL from a copy.</li>
+<li><strong>The book's ACL after an upload:</strong> on master, upload-finish edits the stored ACL, and only when the user becomes the uploader. With this PR, it always writes the ACL that cloud code gives a new book: public read, moderator write, and write for the uploader (<a href="https://github.com/BloomBooks/bloom-azure-functions/blob/aa23653afb054eabd10a0533d705fe32e1b355cf/books/utils.ts#L24" target="_blank" rel="noopener"><code>bookACL</code></a>). A user who re-uploads their own book keeps write access, and a book whose uploader had lost it gets it back on the next upload.</li>
+<li><strong>Which session writes the record:</strong> on master, upload-start, upload-finish and delete use api-super-user when the user is not the uploader. With this PR, they use it whenever the stored ACL gives the user no write entry, so a locked-out uploader can re-upload (which repairs the book) or delete it. Who may do these things is still decided first, as before.</li>
 </ul>
 </section>
 
@@ -75,48 +75,47 @@ th{font-weight:600;color:var(--muted);font-size:.85rem}
 <h2>Quality gate</h2>
 <div class="tbl"><table>
 <tr><th>Check</th><th>Result</th></tr>
-<tr><td>Typecheck (<code>tsc</code> build)</td><td>passed</td></tr>
-<tr><td>Lint (eslint)</td><td>passed; <span class="numeral">3</span> <code>any</code> warnings already on master</td></tr>
+<tr><td>Typecheck (<code>tsc</code>)</td><td>passed</td></tr>
+<tr><td>Lint (eslint)</td><td>passed; 0 errors (the warnings are <code>any</code>s already on master)</td></tr>
 <tr><td>Merge with master</td><td>already up to date; mergeable</td></tr>
-<tr><td>TypeScript tests (jest)</td><td><span class="numeral">7 passed</span> in <code>books/utils.test.ts</code>, the only test the change reaches</td></tr>
+<tr><td>TypeScript tests (jest)</td><td><span class="numeral">9 passed</span>: the new <code>books/uploadFinish.test.ts</code> (5) and <code>books/utils.test.ts</code> (4). On master's code, 4 of the 5 new cases fail.</td></tr>
 <tr><td>Other stacks</td><td>N/A: the repo has only TypeScript</td></tr>
 </table></div>
 </section>
 
 <section class="card">
 <h2>What changed this run</h2>
-<p>The walkaround restructured the fix: instead of skipping the handover when the user is already the uploader, the helper now removes the previous uploader's entry before adding the user's, which fixes the same case with no special branch. The tests were tidied to match. The branch was pushed and the draft PR opened. <a href="https://github.com/BloomBooks/bloom-azure-functions/pull/92/commits" target="_blank" rel="noopener">Commits</a></p>
+<p>Following the answer "set the ACL to what it should be, always", upload-finish now rebuilds the ACL on every upload, and the super-user rule follows the stored ACL. The walkaround simplified the helper and replaced its unit tests with a test of upload-finish itself. The Supabase port (<a href="https://github.com/BloomBooks/bloom-core-supabase/pull/18" target="_blank" rel="noopener">bloom-core-supabase PR 18</a>) was handed the same change. <a href="https://github.com/BloomBooks/bloom-azure-functions/pull/92/commits" target="_blank" rel="noopener">Commits</a></p>
 </section>
 
 <section class="card">
 <h2>Reviewer outcomes</h2>
 <div class="tbl"><table>
 <tr><th>Reviewer</th><th>Outcome</th></tr>
-<tr><td>Local review (light sub-agent pass)</td><td>Clean: no correctness findings. Its one note, that already-damaged books stay locked, is the open decision.</td></tr>
-<tr><td>Walkaround</td><td>2 changes: the helper restructured to delete-then-add, and the tests deduplicated; <code>/simplify</code> ran.</td></tr>
-<tr><td>Devin</td><td>Complete: no bugs, no flags. <a href="https://devinreview.com/BloomBooks/bloom-azure-functions/pull/92" target="_blank" rel="noopener">Review</a></td></tr>
-<tr><td>Greptile</td><td>Complete: "safe to merge", no comments. <a href="https://github.com/BloomBooks/bloom-azure-functions/pull/92#issuecomment-7534671697" target="_blank" rel="noopener">Summary</a></td></tr>
-<tr><td>CI</td><td>Build passed; deploy jobs skip on a pull request.</td></tr>
+<tr><td>Local review (light sub-agent pass)</td><td>Clean: no correctness findings.</td></tr>
+<tr><td>Walkaround</td><td>5 changes (named <code>BookACL</code> type, import order, <code>bookACL</code> in place of a flagged helper, an upload-finish test in place of helper tests, the ACL check inlined); <code>/simplify</code> ran; 1 proposal, the open decision.</td></tr>
+<tr><td>Devin</td><td>Complete on <code>aa23653</code>: no bugs, no flags. <a href="https://devinreview.com/BloomBooks/bloom-azure-functions/pull/92" target="_blank" rel="noopener">Review</a></td></tr>
+<tr><td>Greptile</td><td>Complete on <code>aa23653</code> (re-requested): "safe to merge", no comments. <a href="https://github.com/BloomBooks/bloom-azure-functions/pull/92#issuecomment-7534671697" target="_blank" rel="noopener">Summary</a></td></tr>
+<tr><td>CI</td><td>Build passed; the deploy jobs are skipped on a pull request.</td></tr>
 </table></div>
 </section>
 
 <section class="card">
 <h2>Worth knowing</h2>
 <ul>
-<li>Not exercised against a running server: the repo has no end-to-end test of upload-finish. The tester notes on the card cover it.</li>
-<li>bloom-core-supabase's <code>phase8-books</code> has the same code; its fix is a separate PR (branch <code>BL-17098-uploader-acl-guard</code>).</li>
+<li>Every upload now replaces the book's ACL. On 2026-12-04, 30,421 of production's 30,424 books already had exactly this ACL; the other 3 were the locked books, since repaired. A write entry added to a book by hand in future would be dropped by its next upload.</li>
+<li>Not exercised against a running server: whether api-super-user can really write a locked book is in the tester notes on the card.</li>
 </ul>
 </section>
 </div>
 
 <div>
 <section class="card" data-decision>
-<h2>Should a re-upload also repair a book whose uploader has already lost write access?</h2>
+<h2>Should the rule for a book's ACL move into Parse cloud code, so every save of a book applies it?</h2>
 <p class="muted">Answered in the developer's Claude chat.</p>
-<p>The PR stops upload-finish from removing the uploader's own write entry. It does not repair a book that already lost it, whether through this bug or through whatever damaged B9 (<code>VLNbgnLVQP</code>) and K01 (<code>K01DB9dRgR</code>). On such a book the upload runs with the uploader's own session, and Parse refuses it until a moderator fixes the ACL by hand. No book is known to be in that state today.</p>
-<div class="opt rec"><strong>Leave as is (recommended)</strong><p>A locked book stays locked until a moderator repairs it. Recommended because no book needs it now, the understood cause is fixed, and a self-repair would make a super-user write on the strength of the uploader pointer alone.</p></div>
-<div class="opt"><strong>Repair it during the upload</strong><p>Use the api-super-user session when the uploader has no write entry, and restore it. Risk: medium (a super-user write decided by the uploader pointer). About <span class="numeral">40</span> lines in 2 files plus tests.</p></div>
-<div class="opt"><strong>Report such books instead of repairing them</strong><p>A daily check lists books whose uploader has no write entry, for a moderator to fix. Risk: low (read-only). About <span class="numeral">60</span> lines, separate PR.</p></div>
+<p>The rule is now in two places: cloud code's <code>books</code> beforeSave applies it to new books, and <code>bookACL</code> applies it on every upload-finish. Applying it in beforeSave on every save would keep it in one place and cover every writer, but it would run on every book save (the harvester's, moderators' edits) and needs a coordinated bloom-parse-server deploy.</p>
+<div class="opt rec"><strong>Leave as is (recommended)</strong><p>Only upload changes a book's ACL today, so the two copies cover every path that matters, and moving the rule would put every book save behind it for little gain.</p></div>
+<div class="opt"><strong>Apply the ACL rule in cloud code on every save</strong><p>One copy of the rule for every writer. Risk: medium (a mistake would affect every book, and a hand-edited ACL would be undone). About <span class="numeral">40</span> lines across 2 repos.</p></div>
 </section>
 </div>
 </div>
