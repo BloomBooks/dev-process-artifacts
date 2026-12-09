@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preflight: Vitest browser port</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#faf8f4;color:#2a2722;font:15px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif;padding:24px 16px}
+main{max-width:1180px;margin:0 auto}
+h1,h2,h3{font-family:Georgia,"Times New Roman",serif;font-weight:600}
+h1{font-size:1.5rem;margin-bottom:8px}
+h2{font-size:1.15rem;margin-bottom:10px}
+h3{font-size:1rem;margin:12px 0 4px}
+p,ul{margin-bottom:8px}
+ul{padding-left:20px}
+a{color:#2e6b4f}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.chip{border:1px solid #d9d3c7;background:#fff;border-radius:999px;padding:2px 10px;font-size:.85rem}
+.grid{display:grid;grid-template-columns:2fr 1fr;gap:16px;margin-top:16px}
+.grid>*{min-width:0}
+.card{background:#fff;border:1px solid #e4dfd5;border-radius:8px;padding:16px;margin-bottom:16px}
+table{border-collapse:collapse;width:100%}
+td,th{border-bottom:1px solid #eee8dd;padding:6px 8px;text-align:left;vertical-align:top}
+.numeral{font-family:ui-monospace,Consolas,monospace;font-variant-numeric:tabular-nums}
+code{font-family:ui-monospace,Consolas,monospace;font-size:.9em}
+@media (max-width:800px){.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<main>
+<h1>Preflight: Vitest's browser tests and Windows' reserved ports</h1>
+<p>Preflight is clean: the gates passed, every reviewer finished with no findings, and nothing waits on a person.</p>
+<div class="chips">
+<!-- pr-state:begin --><span class="chip" data-pr-state="draft">Draft PR</span><!-- pr-state:end -->
+<span class="chip">Mergeable</span><span class="chip">Bots quiet</span><span class="chip">0 decisions waiting</span>
+</div>
+<div class="chips">
+<a class="chip" target="_blank" rel="noopener" href="https://github.com/BloomBooks/BloomDesktop/pull/9104">PR #9104</a>
+<a class="chip" target="_blank" rel="noopener" href="https://github.com/BloomBooks/BloomDesktop/pull/9104/files">Files changed</a>
+<a class="chip" target="_blank" rel="noopener" href="https://github.com/BloomBooks/BloomDesktop/pull/9104/commits">Commits</a>
+<a class="chip" target="_blank" rel="noopener" href="https://devinreview.com/BloomBooks/BloomDesktop/pull/9104">Devin review</a>
+</div>
+<div class="grid">
+<div>
+<section class="card">
+<h2>What this PR is about</h2>
+<h3>Problem</h3>
+<p>On master, <code>pnpm test</code> in <code>src/BloomBrowserUI</code> runs no <code>*.browser.spec.ts</code> file on a Windows machine where Hyper-V, WSL or WinNAT has started. The browser project fails with <code>listen EACCES ::1:63315</code>, while the summary still shows the unit tests as passed.</p>
+<h3>Cause</h3>
+<p>The browser project uses Vitest's default API port, 63315. Windows reserves TCP ranges inside its dynamic range (49152-65535) that often hold 63315. Vite moves to another port only when a port is in use, not when it is refused, and <code>--browser.api.port</code> does not reach this inline project.</p>
+<h3>What the PR does</h3>
+<ul><li>On master, the browser project listens on 63315. With this PR, it will listen on 41315, below Windows' dynamic range, as <a target="_blank" rel="noopener" href="https://github.com/BloomBooks/BloomDesktop/blob/f2708e66cbbad9cbacb276df9b3bf2724ebbd295/src/BloomBrowserUI/vite.config.mts#L891-L899">vite.config.mts</a> says in a comment. No product code changes.</li></ul>
+</section>
+<section class="card">
+<h2>Quality gate</h2>
+<table>
+<tr><th>Check</th><th>Result</th></tr>
+<tr><td>Typecheck</td><td>No error at the change; the config's existing untyped imports are unchanged</td></tr>
+<tr><td>Lint (eslint on vite.config.mts)</td><td>Passed</td></tr>
+<tr><td>Merge with master</td><td>Clean</td></tr>
+<tr><td>Vitest, browser project</td><td><span class="numeral">12 files, 308 passed</span>, on port 41315</td></tr>
+<tr><td>Vitest, unit project</td><td><span class="numeral">165 files, 2014 passed</span></td></tr>
+<tr><td>C# tests</td><td>Not run: no C# in the diff</td></tr>
+<tr><td>E2E specs (repo check)</td><td>Did not apply: no <code>src/BloomE2E/tests/*.spec.ts</code> in the diff</td></tr>
+</table>
+</section>
+<section class="card">
+<h2>What changed this run</h2>
+<p>Set the browser project's API port, tightened the comment's wording after the local review, and merged master. <a target="_blank" rel="noopener" href="https://github.com/BloomBooks/BloomDesktop/pull/9104/commits">Commits</a>.</p>
+</section>
+<section class="card">
+<h2>Reviewer outcomes</h2>
+<table>
+<tr><td>Local review (light sub-agent pass)</td><td>Clean: no findings.</td></tr>
+<tr><td>Walkaround and /simplify</td><td>Nothing to change. Two altitude notes were left out of scope: a machine whose dynamic range was moved below 41315, and failing a run in which no browser test ran.</td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://devinreview.com/BloomBooks/BloomDesktop/pull/9104">Devin</a></td><td>Complete: no bugs, no flags.</td></tr>
+<tr><td>Greptile</td><td>Complete: low impact, no comments.</td></tr>
+<tr><td>CI</td><td>pr-automation passed; no-dependency-changes skipped.</td></tr>
+</table>
+</section>
+</div>
+<div>
+<section class="card">
+<h2>Open decisions</h2>
+<p>None.</p>
+</section>
+</div>
+</div>
+</main>
+</body>
+</html>
