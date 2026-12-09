@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bloom Button Preflight</title>
+<style>
+/* VOICE work: a review report for a developer
+   IDEA a reviewer's worksheet: findings left, open questions right
+   PICTURE the gate table and the reviewer rows
+   COLOUR warm off-white ground, white cards, one ink-blue accent
+   TYPE system serif headings + system sans body
+   LAYOUT two columns on a laptop (report | decisions), one column on a phone */
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--bg:#f7f4ee;--card:#fff;--ink:#1c1b19;--muted:#5f5b53;--line:#e2ddd3;--accent:#1f4fbf;--ok:#1d7a46;--warn:#a5600b}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Georgia,"Times New Roman",serif;font-weight:600;line-height:1.15}
+h1{font-size:clamp(26px,3.4vw,38px);letter-spacing:-.01em}
+h2{font-size:22px;margin-bottom:10px}
+h3{font-size:17px;margin:14px 0 4px}
+a{color:var(--accent)}
+code{font:13.5px/1.4 ui-monospace,Consolas,monospace;background:#f1ede4;padding:1px 4px;border-radius:3px;overflow-wrap:anywhere}
+.wrap{max-width:1240px;margin:0 auto;padding:28px max(5vw,16px) 48px}
+header{margin-bottom:22px}
+header p{color:var(--muted);margin:8px 0 12px;max-width:70ch}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.chip{display:inline-block;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:3px 12px;font-size:14px}
+.chip.ok{border-color:#b9dcc7;color:var(--ok)}
+.chip.warn{border-color:#ecd1a8;color:var(--warn)}
+.links a{text-decoration:none}
+.grid{display:grid;gap:20px}
+@media(min-width:960px){.grid{grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);align-items:start}}
+.grid>*{min-width:0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:20px 22px;margin-bottom:20px}
+.card p,.card li{max-width:72ch}
+.card p+p{margin-top:8px}
+ul{padding-left:20px}
+li+li{margin-top:5px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;color:var(--muted)}
+.numeral{font-variant-numeric:tabular-nums;font-family:ui-monospace,Consolas,monospace;font-size:14px}
+.pass{color:var(--ok);font-weight:600}
+.open{color:var(--warn);font-weight:600}
+.decisions-note{color:var(--muted);margin-bottom:14px}
+section[data-decision]{border-top:1px solid var(--line);padding-top:14px;margin-top:14px}
+section[data-decision]:first-of-type{border-top:0;padding-top:0;margin-top:0}
+.opt{border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin-top:10px}
+.opt.rec{border-color:#9db4ea;background:#f4f7fe}
+.opt b{display:block}
+.meta{font-size:14px;color:var(--muted);margin-top:4px}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+<h1>Bloom button: follow force-pushed PRs, start Bloom after building</h1>
+<p>Preflight ran on commit <code>adb2cfe</code> on 2026-12-09. CI, the related tests and Devin are clean; two decisions wait on you.</p>
+<div class="chips">
+<!-- pr-state:begin --><span class="chip" data-pr-state="draft"><a href="https://github.com/BloomBooks/bloom-team-skills/pull/33" target="_blank" rel="noopener">Draft PR</a></span><!-- pr-state:end -->
+<span class="chip ok">Mergeable</span>
+<span class="chip ok">Devin and CI clean</span>
+<span class="chip warn">1 Greptile thread open</span>
+<span class="chip warn">2 decisions waiting</span>
+</div>
+<div class="chips links">
+<a class="chip" href="https://github.com/BloomBooks/bloom-team-skills/pull/33" target="_blank" rel="noopener">PR #33</a>
+<a class="chip" href="https://github.com/BloomBooks/bloom-team-skills/pull/33/files" target="_blank" rel="noopener">Files changed</a>
+<a class="chip" href="https://github.com/BloomBooks/bloom-team-skills/pull/33/commits" target="_blank" rel="noopener">Commits</a>
+<a class="chip" href="https://devinreview.com/BloomBooks/bloom-team-skills/pull/33" target="_blank" rel="noopener">Devin review</a>
+</div>
+</header>
+
+<div class="grid">
+<main>
+<div class="card">
+<h2>What this PR is about</h2>
+<p>Reviewing BloomDesktop PR 9080 with the dashboard's Bloom button turned up two separate problems with that button.</p>
+<h3>(1/2) After the PR's author force-pushed, the button ran the old build</h3>
+<p><strong>Problem.</strong> The author of PR 9080 rebased and force-pushed it after the reviewer had built it. The next click ran the build of the old code, with only a short note saying the worktree had not been updated.</p>
+<p><strong>Cause.</strong> The review worktree's branch and the PR's branch on GitHub had split (1 commit only locally, 62 only on GitHub). <code>updateToPr</code> refused to move a split branch, in case the local commit was someone's own work.</p>
+<p><strong>Fix.</strong></p>
+<ul>
+<li>On main, <code>updateToPr</code> moves a worktree only by a fast-forward. With this PR, it will also reset to GitHub's commit after a rebase, an amend or a rewind, when every commit that the reset drops came to this clone by a fetch of the PR's branch (the remote-tracking reflog says so) and none by a push of the developer's own.</li>
+<li>On main, a move that git refused threw an error. With this PR, the move will check that HEAD is still the commit it judged, and a refusal will leave the worktree where it is with a note.</li>
+<li>On main, <code>createWorktree</code> kept its own copy of the old rule. With this PR, it will call <code>updateToPr</code>.</li>
+</ul>
+<h3>(2/2) A build that the button started did not run Bloom</h3>
+<p><strong>Problem.</strong> On main, a click that found new code built it and left Bloom unstarted, so the reviewer had to come back after several minutes and click again.</p>
+<p><strong>Fix.</strong> With this PR, the service will save Bloom's arguments in the build's status file, and <code>test-build.mjs</code> will start Bloom when the build succeeds and the worktree still holds the code it built. A changed worktree or a failed start leaves the build ready, and the build's tab says why.</p>
+</div>
+
+<div class="card">
+<h2>Quality gate</h2>
+<div class="scroll"><table>
+<tr><th>Check</th><th>Result</th></tr>
+<tr><td>Typecheck</td><td>N/A — plain JavaScript modules, no type checker in this repo</td></tr>
+<tr><td>Lint</td><td>N/A — no linter in this repo</td></tr>
+<tr><td>Node tests (<code>node --test</code>), related</td><td><span class="pass">pass</span> <span class="numeral">41 / 41</span> at <code>adb2cfe</code></td></tr>
+<tr><td>Node tests, whole suite (CI)</td><td><span class="pass">pass</span> on every push; locally <span class="numeral">506 passed · 0 failed</span> at <code>30634a6</code></td></tr>
+<tr><td>Other stacks</td><td>N/A — none in this repo</td></tr>
+<tr><td>Merge with main</td><td><span class="pass">clean</span>, already up to date</td></tr>
+</table></div>
+</div>
+
+<div class="card">
+<h2>What changed this run</h2>
+<p>Preflight opened the PR, then fixed seven findings over three review rounds: two from the light review, four from Devin and Greptile on the force-push rule, and Greptile's point that a build must not start Bloom when the worktree changed while it ran. Two <code>/simplify</code> passes reduced <code>updateToPr</code> to one rule. See the <a href="https://github.com/BloomBooks/bloom-team-skills/pull/33/commits" target="_blank" rel="noopener">commit list</a>.</p>
+</div>
+
+<div class="card">
+<h2>Reviewer outcomes</h2>
+<div class="scroll"><table>
+<tr><th>Reviewer</th><th>Outcome</th></tr>
+<tr><td>Local review (light sub-agent pass)</td><td>2 raised, 2 fixed: the reset moved a branch other than the checked-out one, and could drop the developer's pushed commit.</td></tr>
+<tr><td>Walkaround</td><td>Ran three times, each with <code>/simplify</code>; 14 changes kept, no proposals. The biggest: the reflog's "update by push" replaced a <code>user.email</code> guess, and <code>updateToPr</code> became one rule.</td></tr>
+<tr><td>Devin</td><td>Complete for <code>adb2cfe</code> (round 3). Four findings over three rounds; three are marked resolved by Devin, and <a href="https://github.com/BloomBooks/bloom-team-skills/pull/33#discussion_r4861038183" target="_blank" rel="noopener">the fourth</a> is fixed and tested, though Devin repeats its first-round text.</td></tr>
+<tr><td>Greptile</td><td>Reviewed <code>cdf987b</code> and <code>30634a6</code>; three findings fixed, <a href="https://github.com/BloomBooks/bloom-team-skills/pull/33#discussion_r4861204754" target="_blank" rel="noopener">one open</a> as decision 1. It has not reviewed <code>adb2cfe</code>, which only answers a Devin finding.</td></tr>
+<tr><td>CI (<code>test</code>)</td><td><span class="pass">pass</span> on every push.</td></tr>
+<tr><td>Repo checks</td><td>None declared.</td></tr>
+</table></div>
+</div>
+
+<div class="card">
+<h2>Worth knowing</h2>
+<ul>
+<li>Live checks on PR 9080's real worktree: put back on its pre-force-push commit, <code>updateToPr</code> moved it to GitHub's commit (on <code>adb2cfe</code>); and a button-started build launched Bloom by itself in the same second (on <code>effa9f1</code>).</li>
+<li>The dashboard service reloads itself when its code changes, so it is already running this branch's code from this checkout.</li>
+<li>This repo has no tracker, so no card was linked and no test-ideas comment was posted.</li>
+</ul>
+</div>
+</main>
+
+<aside class="card">
+<h2>Open decisions</h2>
+<p class="decisions-note">Answer these in your Claude chat, where preflight showed the form.</p>
+
+<section data-decision>
+<h3>1. Should a remote-tracking commit that the reflog has no record of count as fetched?</h3>
+<p><code>updateToPr</code> counts the PR branch's commit from before its fetch as fetched, so a clone whose reflog never recorded the original commit still follows a force-push (<a href="https://github.com/BloomBooks/bloom-team-skills/pull/33#discussion_r4861038884" target="_blank" rel="noopener">Devin</a>). <a href="https://github.com/BloomBooks/bloom-team-skills/pull/33#discussion_r4861204754" target="_blank" rel="noopener">Greptile</a>: a fix the reviewer pushed while the reflog was off, or whose push entry expired, would then count as fetched and could be reset away. Worktrees that the dashboard makes never need this rule.</p>
+<div class="opt rec"><b>Drop <code>before</code>: a commit needs a fetch record (recommended)</b>Recommended because when the evidence is missing, the safe failure is to stay put and say the branches split; losing a pushed fix is worse.<div class="meta">Risk low: a never-fetched clone reports the split instead of following · <span class="numeral">~10</span> lines, 2 files</div></div>
+<div class="opt"><b>Leave as is</b><code>before</code> stays: a force-push of a clone's original commit is followed, and a pushed fix with no push record could be reset away.</div>
+</section>
+
+<section data-decision>
+<h3>2. May the narrowed race in <code>updateToPr</code> go without an automated test?</h3>
+<p>A commit made between <code>updateToPr</code>'s checks and its move used to be dropped (<a href="https://github.com/BloomBooks/bloom-team-skills/pull/33#discussion_r4861222088" target="_blank" rel="noopener">Devin</a>). Now a fast-forward lets git refuse, and a reset first checks that HEAD has not moved. A test would need a hook between two git processes, there for the test alone.</p>
+<div class="opt rec"><b>Leave it untested (recommended)</b>Recommended because the guard is one comparison and one git refusal that a reader can check by eye.<div class="meta">Risk low: a later change could remove the check unnoticed · <span class="numeral">1</span> line, the PR description</div></div>
+<div class="opt"><b>Add a test hook and a test</b>Pins the guard down.<div class="meta">Risk low: an extra optional parameter · <span class="numeral">~25</span> lines, 2 files</div></div>
+</section>
+</aside>
+</div>
+</div>
+</body>
+</html>
