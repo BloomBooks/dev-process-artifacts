@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preflight BL-17375</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#faf8f4;color:#2a2722;font:15px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif;padding:24px 16px}
+h1,h2,h3{font-family:Georgia,"Times New Roman",serif;font-weight:600;color:#1f1c18}
+h1{font-size:24px;margin-bottom:6px}
+h2{font-size:18px;margin-bottom:10px}
+h3{font-size:15px;margin:14px 0 4px}
+p{margin:6px 0}
+ul{margin:6px 0 6px 20px}
+li{margin:3px 0}
+a{color:#8a4b14}
+code{font-family:Consolas,Menlo,monospace;font-size:13px;background:#f1ece3;padding:0 3px;border-radius:3px}
+.wrap{max-width:1200px;margin:0 auto}
+.summary{color:#5b554c;margin-bottom:10px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.chip{display:inline-block;border:1px solid #d9d1c3;background:#fff;border-radius:999px;padding:2px 10px;font-size:13px;text-decoration:none;color:#2a2722}
+.chip.ok{border-color:#9cc59a;background:#eef7ed}
+a.chip{color:#8a4b14}
+.grid{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:18px;margin-top:16px}
+.grid>*{min-width:0}
+.card{background:#fff;border:1px solid #e3dccf;border-radius:8px;padding:16px 18px;margin-bottom:16px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;border-bottom:1px solid #eee6d8;padding:6px 8px;vertical-align:top}
+th{font-weight:600;color:#5b554c}
+.numeral{font-family:Consolas,Menlo,monospace;font-variant-numeric:tabular-nums}
+.pass{color:#2f7a2d;font-weight:600}
+.na{color:#7a746a}
+@media (max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Preflight: BL-17375 stale overflow mark on a page thumbnail</h1>
+<p class="summary">Run complete on <a href="https://github.com/BloomBooks/BloomDesktop/commit/9c196b3663c37644e500556ef98dcb8c0ebd9cd2" target="_blank" rel="noopener"><code>9c196b3</code></a>. Every gate and reviewer is green, and nothing is waiting on a decision.</p>
+<div class="chips">
+<!-- pr-state:begin --><span class="chip" data-pr-state="draft">Draft PR</span><!-- pr-state:end -->
+<span class="chip ok">Mergeable</span>
+<span class="chip ok">Bots quiet</span>
+<span class="chip ok">0 decisions waiting</span>
+</div>
+<div class="chips">
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9120" target="_blank" rel="noopener">PR #9120</a>
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9120/files" target="_blank" rel="noopener">Files changed</a>
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9120/commits" target="_blank" rel="noopener">Commits</a>
+<a class="chip" href="https://issues.bloomlibrary.org/youtrack/issue/BL-17375" target="_blank" rel="noopener">BL-17375</a>
+<a class="chip" href="https://devinreview.com/BloomBooks/BloomDesktop/pull/9120" target="_blank" rel="noopener">Devin review</a>
+</div>
+
+<div class="grid">
+<div>
+<section class="card">
+<h2>What this PR is about</h2>
+<h3>Problem</h3>
+<p>A user deleted the overflowing speech bubbles from a canvas page, but the page's thumbnail kept showing the red overflow squiggle. Changing pages and reloading did not clear it.</p>
+<h3>Cause</h3>
+<p>The thumbnail's mark comes from the <code>pageOverflows</code> class on the page, and only a check of a text box updates that class. On master, deleting a canvas element runs no check, so the class stays and is saved with the page. When the deleted bubble was the page's last text box (as on page 1 of the problem book, which now holds only a background image), loading the page never checks anything either, so the mark can never go.</p>
+<h3>What the PR does</h3>
+<ul>
+<li>On master, deleting a canvas element leaves the page's overflow mark as it was. With this PR, the delete will update the page's mark from the marks on the text boxes that are left. A delete can't make another box overflow, so nothing is measured again.</li>
+<li>On master, setting up a page that has no text boxes leaves any saved <code>pageOverflows</code> class in place. With this PR, setting up such a page will remove it, which also repairs books already saved with the stale mark, such as the problem book.</li>
+</ul>
+<p>Both go through a new <a href="https://github.com/BloomBooks/BloomDesktop/blob/9c196b3663c37644e500556ef98dcb8c0ebd9cd2/src/BloomBrowserUI/bookEdit/OverflowChecker/OverflowChecker.ts#L974" target="_blank" rel="noopener"><code>OverflowChecker.UpdatePageOverflowMark</code></a>, called from <a href="https://github.com/BloomBooks/BloomDesktop/blob/9c196b3663c37644e500556ef98dcb8c0ebd9cd2/src/BloomBrowserUI/bookEdit/OverflowChecker/OverflowChecker.ts#L225" target="_blank" rel="noopener"><code>AddOverflowHandlers</code></a> and <a href="https://github.com/BloomBooks/BloomDesktop/blob/9c196b3663c37644e500556ef98dcb8c0ebd9cd2/src/BloomBrowserUI/bookEdit/js/canvasElementManager/CanvasElementManager.ts#L3085" target="_blank" rel="noopener"><code>deleteCanvasElement</code></a>.</p>
+</section>
+
+<section class="card">
+<h2>Quality gate</h2>
+<table>
+<tr><th>Check</th><th>Result</th></tr>
+<tr><td>Typecheck</td><td class="pass">passed</td></tr>
+<tr><td>Lint (eslint, changed files)</td><td class="pass">passed <span class="na">(warnings that were already in the file only)</span></td></tr>
+<tr><td>Merge with master</td><td class="pass">clean, fast-forward</td></tr>
+<tr><td>TypeScript tests (vitest, related to the change)</td><td><span class="pass">passed</span> <span class="numeral">1042 tests in 62 files</span></td></tr>
+<tr><td>C# tests</td><td class="na">not run: no C# in the diff</td></tr>
+<tr><td>Repo check: e2e specs at the nightly's window size</td><td class="na">did not apply: no e2e spec added or changed</td></tr>
+</table>
+</section>
+
+<section class="card">
+<h2>What changed this run</h2>
+<p>Added the fix and its tests, simplified the fix after <code>/simplify</code> (the delete now updates the page's mark from the boxes' existing marks instead of measuring the page again), merged master, and opened the draft PR. <a href="https://github.com/BloomBooks/BloomDesktop/pull/9120/commits" target="_blank" rel="noopener">Commits</a>.</p>
+</section>
+
+<section class="card">
+<h2>Reviewer outcomes</h2>
+<table>
+<tr><th>Reviewer</th><th>Outcome</th></tr>
+<tr><td>Local review (light sub-agent pass)</td><td>Clean: no findings.</td></tr>
+<tr><td>Walkaround</td><td><code>/simplify</code> ran; 3 changes kept (no re-measuring after a delete, a direct page update for pages with no boxes, the test's manager made in <code>beforeAll</code>), 0 proposals.</td></tr>
+<tr><td>Devin</td><td>Complete on HEAD: no bugs, no flags to investigate, one informational note (setting up one canvas leaves the page's mark alone, which is intended). <a href="https://github.com/BloomBooks/BloomDesktop/pull/9120#issuecomment-7558921194" target="_blank" rel="noopener">Consultation logged on the PR</a>.</td></tr>
+<tr><td>Greptile</td><td>Complete on HEAD: "Low impact", no comments.</td></tr>
+<tr><td>CI (pr-automation)</td><td class="pass">passed</td></tr>
+</table>
+</section>
+
+<section class="card">
+<h2>Worth knowing</h2>
+<ul>
+<li>Nobody has tried this in a running Bloom. The tests check the page's mark directly; the thumbnail reads that mark the same way as before.</li>
+<li>Other ways a text box can leave a page, such as closing a split pane, still leave a stale mark until the page is set up again. That is the same as on master and outside this card.</li>
+</ul>
+</section>
+</div>
+
+<div>
+<section class="card">
+<h2>Open decisions</h2>
+<p>None. The PR is ready for your own review.</p>
+</section>
+</div>
+</div>
+</div>
+</body>
+</html>
