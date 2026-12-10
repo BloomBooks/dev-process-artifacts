@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BL-17411 preflight report</title>
+<style>
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:#faf8f4;color:#2a2722;font:15px/1.55 -apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+h1,h2,h3{font-family:Georgia,"Times New Roman",serif;font-weight:600;line-height:1.25}
+h1{font-size:1.5rem;margin:0 0 .4rem}
+h2{font-size:1.15rem;margin:0 0 .7rem}
+h3{font-size:1rem;margin:1rem 0 .3rem}
+a{color:#1f5f8b}
+code{font:13px/1.4 Consolas,"SFMono-Regular",monospace;background:#f1ede5;padding:1px 4px;border-radius:3px;word-break:break-word}
+.wrap{max-width:1280px;margin:0 auto;padding:24px 16px 48px}
+header{margin-bottom:20px}
+.summary{margin:0 0 .7rem;color:#4a453d}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:.4rem 0}
+.chip{display:inline-block;border:1px solid #d9d2c4;background:#fff;border-radius:999px;padding:2px 10px;font-size:13px;color:#3a352d;text-decoration:none}
+.chip.ok{border-color:#9cc5a1;background:#eef7ef}
+.chip.wait{border-color:#e0c27a;background:#fdf6e3}
+a.chip:hover{background:#f1ede5}
+.grid{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:20px;align-items:start}
+.grid>*{min-width:0}
+@media (max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+.card{background:#fff;border:1px solid #e3ddd1;border-radius:8px;padding:16px 18px;margin-bottom:16px}
+table{border-collapse:collapse;width:100%}
+th,td{text-align:left;vertical-align:top;padding:6px 8px;border-top:1px solid #eee7da;font-size:14px}
+th{font-weight:600;color:#4a453d;border-top:none}
+.numeral{font-variant-numeric:tabular-nums;font-family:Consolas,monospace;font-size:13px}
+.tablewrap{overflow-x:auto}
+.pass{color:#2e7d32;font-weight:600}
+.na{color:#6b655a}
+ul{padding-left:1.2rem;margin:.3rem 0}
+li{margin:.2rem 0}
+.q{border-top:1px solid #eee7da;padding-top:10px;margin-top:10px}
+.opt{border:1px solid #e3ddd1;border-radius:6px;padding:8px 10px;margin:8px 0}
+.opt.rec{border-color:#9cc5a1;background:#f6fbf6}
+.meta{font-size:13px;color:#6b655a}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+<h1>BL-17411 preflight report</h1>
+<p class="summary">Preflight finished on the draft PR. The local review was clean, Devin and Greptile have reviewed it, the one Greptile finding is fixed, and the related C# tests pass. One decision waits on you.</p>
+<div class="chips">
+<!-- pr-state:begin --><span class="chip" data-pr-state="draft">Draft PR</span><!-- pr-state:end -->
+<span class="chip ok">Mergeable</span>
+<span class="chip ok">Bots quiet</span>
+<span class="chip wait">1 decision waiting</span>
+</div>
+<div class="chips">
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9179" target="_blank" rel="noopener">PR #9179</a>
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9179/files" target="_blank" rel="noopener">Files changed</a>
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9179/commits" target="_blank" rel="noopener">Commits</a>
+<a class="chip" href="https://issues.bloomlibrary.org/youtrack/issue/BL-17411" target="_blank" rel="noopener">BL-17411</a>
+<a class="chip" href="https://devinreview.com/BloomBooks/BloomDesktop/pull/9179" target="_blank" rel="noopener">Devin review</a>
+</div>
+</header>
+
+<div class="grid">
+<main>
+
+<section class="card">
+<h2>What this PR is about</h2>
+<p>Investigating the "Bloom has changes to this book that it did not save" report found two bugs, which this PR fixes. Neither one has been shown to cause that report: three replays of Colin's session on his book could not reproduce it.</p>
+
+<h3>(1/2) The "image is missing" alt text was saved into custom covers</h3>
+<p><strong>Problem.</strong> After a book with a custom front cover is edited, the cover picture in the saved file carries <code>alt="This image, &lt;file&gt;, is missing or was loading too slowly."</code>, even though the picture is there. Screen readers and the accessibility checker then report a missing picture.</p>
+<p><strong>Cause.</strong> The Edit tab puts that alt on every picture. On master, the page save cleaned it only in the book's copy of the page. However, a full save gathers the data div from the page as the browser sent it, and a custom cover keeps a copy of its whole margin box there. The data-div copy therefore kept the text, and the next full save wrote it back onto the cover.</p>
+<p><strong>Fix.</strong> On master, the alt pass runs on the book's copy of the page. With this PR, it runs on the page as the browser sent it, before anything is taken from that page, so the page and the data div both get the cleaned alt.</p>
+
+<h3>(2/2) Edit tab objects from a closed collection went on reacting</h3>
+<p><strong>Problem.</strong> A UI language change or a Collection Settings restart reopens the workspace in the same process. On master, the old Edit tab's view and model went on running after the reopen. Colin's log shows each rename handled once by every leftover Edit tab.</p>
+<p><strong>Cause.</strong> <code>EditingView</code> and <code>EditingModel</code> subscribed to application-wide objects (<code>BookRenamedEvent</code>, <code>BookSelection.SelectionChanged</code>) and never unsubscribed.</p>
+<p><strong>Fix.</strong></p>
+<ul>
+<li>On master, <code>EditingView.Dispose</code> leaves its rename handler subscribed. With this PR, it unsubscribes.</li>
+<li>On master, <code>EditingModel</code> is not disposable and stays subscribed for the whole session. With this PR, the collection's scope disposes it, and its <code>Dispose</code> unsubscribes.</li>
+</ul>
+</section>
+
+<section class="card">
+<h2>Quality gate</h2>
+<div class="tablewrap"><table>
+<tr><th>Check</th><th>Result</th></tr>
+<tr><td>C# formatting (csharpier)</td><td class="pass">clean</td></tr>
+<tr><td>C# tests (dotnet test, Book and Edit)</td><td><span class="pass">pass</span>: <span class="numeral">1409 passed</span> at 65ecd6a; <span class="numeral">346 passed</span> (Edit tests and BookTests) after the Greptile fix at 9770bcb</td></tr>
+<tr><td>TypeScript typecheck, lint and tests</td><td class="na">not run: the diff has no front-end code</td></tr>
+<tr><td>Merge with master</td><td class="pass">clean: master merged in 65ecd6a</td></tr>
+<tr><td>Repo check: E2E specs at the nightly's window size</td><td class="na">did not apply: no e2e spec changed</td></tr>
+</table></div>
+</section>
+
+<section class="card">
+<h2>What changed this run</h2>
+<p>Fixed the alt leak, made the Edit tab's view and model release their subscriptions, and added tests for both. The walkaround tidied the tests, and the run merged master. After Greptile's review, a final commit stopped the new test helper from replacing Bloom's shared server instances. <a href="https://github.com/BloomBooks/BloomDesktop/pull/9179/commits" target="_blank" rel="noopener">Commits</a></p>
+</section>
+
+<section class="card">
+<h2>Reviewer outcomes</h2>
+<div class="tablewrap"><table>
+<tr><th>Reviewer</th><th>Outcome</th></tr>
+<tr><td>Local review</td><td>Light sub-agent pass: clean, no findings.</td></tr>
+<tr><td>Walkaround</td><td>6 changes (comment wording, a shared test helper, unused usings, simpler attribute reads); 1 proposal, which is the decision on the right.</td></tr>
+<tr><td>Devin</td><td>Complete for 9770bcb: no bugs and nothing to investigate. Its one informational note confirms that disposing the Edit view twice is safe.</td></tr>
+<tr><td>Greptile</td><td>Complete for 65ecd6a. Its one finding, that the new test helper replaced the shared server instances, was <a href="https://github.com/BloomBooks/BloomDesktop/pull/9179#discussion_r4879777134" target="_blank" rel="noopener">fixed in 9770bcb</a>. Greptile was not asked to re-review that test-only fix.</td></tr>
+<tr><td>CI</td><td>pr-automation passed on 9770bcb; no-dependency-changes was skipped. The Reviewable check waits for the human review.</td></tr>
+</table></div>
+</section>
+
+<section class="card">
+<h2>Worth knowing</h2>
+<ul>
+<li>The original "did not save" dialog was never reproduced, so this PR may not stop it. The test ideas on the card ask testers to watch for it after work on a custom cover.</li>
+<li>Books that already carry the "missing" alt keep it until their cover is saved again.</li>
+</ul>
+</section>
+
+</main>
+<aside>
+<section class="card">
+<h2>Open decisions</h2>
+<p class="meta">You answer these in your Claude chat, in the decision form that preflight opened there.</p>
+<section class="q" data-decision>
+<h3>Should other objects that belong to one opening of a collection also stop listening to the app-wide events when the collection closes?</h3>
+<p>This PR makes <code>EditingView</code> and <code>EditingModel</code> unsubscribe from <code>BookRenamedEvent</code> and <code>BookSelection.SelectionChanged</code>, which live for the whole run of Bloom. The walkaround found four more objects of that kind that subscribe to those same objects and never unsubscribe: <code>WorkspaceModel</code>, <code>PageTemplatesApi</code>, <code>AccessibilityCheckApi</code> and <code>TeamCollectionManager</code>'s rename handler. I found these by reading the code, and I have not seen any of them misbehave. This is the third round of fixing one subscriber at a time. <code>BloomApiHandler</code> already solves the same problem for API handlers (BL-16678).</p>
+<div class="opt rec"><strong>Clear collection-level subscribers centrally, in a follow-up PR</strong> (recommended)<br>This fixes the whole class of leak at once, including subscribers added later, and copies a pattern that Bloom already uses for API handlers.<br><span class="meta">Risk: medium. The change touches startup and collection close, and an app-level subscriber recorded too late would be cleared by mistake. About 60 lines of code.</span></div>
+<div class="opt"><strong>Add Dispose unsubscribes to the four classes, in this PR</strong><br>It follows the same pattern as the rest of this PR, so it is easy to review. However, the next new subscriber would have to be found the same way.<br><span class="meta">Risk: low. About 50 lines of code.</span></div>
+<div class="opt"><strong>Leave as is</strong><br>Only EditingView and EditingModel unsubscribe. The other four keep their subscriptions until someone finds a bug they cause.</div>
+</section>
+</section>
+</aside>
+</div>
+</div>
+</body>
+</html>
