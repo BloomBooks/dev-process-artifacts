@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preflight BL-17164</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--bg:#faf8f4;--card:#fff;--ink:#1f1d1a;--muted:#6b665e;--line:#e4dfd6;--accent:#2f5d8a;--ok:#2e7d4f;--warn:#a5641a}
+body{background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,"Segoe UI",system-ui,sans-serif;padding:24px 16px}
+h1,h2,h3{font-family:Georgia,"Times New Roman",serif;font-weight:600}
+h1{font-size:1.5rem;margin-bottom:6px}h2{font-size:1.15rem;margin-bottom:10px}h3{font-size:1rem;margin:12px 0 4px}
+a{color:var(--accent)}
+.wrap{max-width:1250px;margin:0 auto}
+.grid{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:20px;margin-top:16px}
+.grid>*{min-width:0}
+@media (max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:16px 18px;margin-bottom:16px}
+p+p,ul+p,p+ul{margin-top:8px}ul{padding-left:20px}li{margin:4px 0}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.chip{display:inline-block;border:1px solid var(--line);background:#fff;border-radius:999px;padding:2px 10px;font-size:.85rem}
+.chip.ok{border-color:#b9dcc6;color:var(--ok)}.chip.warn{border-color:#ecd2ae;color:var(--warn)}
+table{width:100%;border-collapse:collapse;font-size:.92rem}
+td,th{text-align:left;border-top:1px solid var(--line);padding:6px 8px;vertical-align:top}
+th{color:var(--muted);font-weight:600}
+.numeral{font-variant-numeric:tabular-nums;font-family:Consolas,monospace;font-size:.88rem}
+.pass{color:var(--ok);font-weight:600}.fail{color:var(--warn);font-weight:600}
+section[data-decision]{border-left:3px solid var(--accent)}
+.opt{margin-top:8px;padding:8px 10px;background:#f6f4ef;border-radius:6px}
+.rec{font-size:.8rem;color:var(--ok);font-weight:600}
+.small{color:var(--muted);font-size:.88rem}
+code{font-family:Consolas,monospace;font-size:.88em;background:#f1eee8;padding:0 3px;border-radius:3px;overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Preflight: BL-17164 cover thumbnail centring</h1>
+<p>Preflight finished on PR 9106. Reviewers and tests are green, and four decisions are open.</p>
+<div class="chips">
+<!-- pr-state:begin --><span class="chip" data-pr-state="draft"><a href="https://github.com/BloomBooks/BloomDesktop/pull/9106" target="_blank" rel="noopener">Draft PR</a></span><!-- pr-state:end -->
+<span class="chip ok">Mergeable with master</span>
+<span class="chip warn">1 bot finding awaiting your decision</span>
+<span class="chip warn">4 decisions waiting</span>
+</div>
+<div class="chips">
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9106" target="_blank" rel="noopener">PR #9106</a>
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9106/files" target="_blank" rel="noopener">Files changed</a>
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9106/commits" target="_blank" rel="noopener">Commits</a>
+<a class="chip" href="https://issues.bloomlibrary.org/youtrack/issue/BL-17164" target="_blank" rel="noopener">BL-17164</a>
+<a class="chip" href="https://devinreview.com/BloomBooks/BloomDesktop/pull/9106" target="_blank" rel="noopener">Devin review</a>
+</div>
+
+<div class="grid">
+<div>
+<div class="card">
+<h2>What this PR is about</h2>
+<h3>Problem</h3>
+<p>After a user switches a book to the Edge to Edge theme, the front cover's thumbnail in the page list shows its picture pushed against the left edge of its area. The same happens to every page's thumbnail after a new page size or orientation, until each page is opened. A book in that state could also be sent elsewhere (BloomPack, <code>.bloomSource</code>, Team Collection check-in) with pages laid out for the old size.</p>
+<h3>Cause</h3>
+<p>The page list draws each page as last saved, and a page saves its picture's position in pixels for the layout it was edited in. Only opening the page, or Bloom's whole-book page layout update, recomputes it, and on master that update runs only in the All Pages view.</p>
+<h3>What the PR does</h3>
+<ul>
+<li>On master the update runs only in All Pages. With this PR, after a change that moves things on the pages, the Edit tab runs it at once in either view, behind the "Update Book" progress box, then comes back to the page.</li>
+<li>On master a layout change writes level 0 and bumps one session-wide counter. With this PR it records level -1 in the book itself, so the change survives a restart and belongs to that book alone. When the update is due is decided in a new class, <code>PageLayoutUpdateTrigger</code>.</li>
+<li>New: a single-book BloomPack, Save as <code>.bloomSource</code> and Team Collection check-in first bring a -1 book up to date. If that fails, Bloom warns and carries on. A check-in goes only to the book the user clicked.</li>
+<li>On master every appearance change marks the book for the update. With this PR colour changes and moving the page number do not.</li>
+<li>On master All Pages asks for the update as soon as its page is drawn. With this PR every page asks after C# has answered its page-loaded notice.</li>
+</ul>
+</div>
+
+<div class="card">
+<h2>Quality gate</h2>
+<table>
+<tr><th>Check</th><th>Result</th></tr>
+<tr><td>TypeScript typecheck (BloomBrowserUI, BloomE2E)</td><td class="pass">pass</td></tr>
+<tr><td>Lint (eslint, BloomBrowserUI)</td><td class="pass">pass</td></tr>
+<tr><td>Merge with master</td><td class="pass">clean (merged 4fc57882d3)</td></tr>
+<tr><td>C# tests (dotnet test, related classes)</td><td><span class="pass">pass</span> <span class="numeral">248 + 62 passed</span></td></tr>
+<tr><td>TypeScript unit tests (vitest)</td><td>not run: no vitest test reaches the changed front-end files</td></tr>
+<tr><td>E2E specs at the nightly window size (repo check)</td><td><span class="pass">pass</span> <span class="numeral">33 + 1 passed</span>, five changed specs plus the new page-number test</td></tr>
+</table>
+</div>
+
+<div class="card">
+<h2>What changed this run</h2>
+<p>This run added the update before the three exports and the failure warning, made the walkaround's simplifications, and merged master. It also fixed Devin's wrong-book check-in bug (<a href="https://github.com/BloomBooks/BloomDesktop/commit/c6c639cb90" target="_blank" rel="noopener">c6c639cb90</a>) and added the missing e2e test that moving the page number starts no update (<a href="https://github.com/BloomBooks/BloomDesktop/commit/888a0407b9" target="_blank" rel="noopener">888a0407b9</a>). <a href="https://github.com/BloomBooks/BloomDesktop/pull/9106/commits" target="_blank" rel="noopener">All commits</a>.</p>
+</div>
+
+<div class="card">
+<h2>Reviewer outcomes</h2>
+<table>
+<tr><th>Reviewer</th><th>Outcome</th></tr>
+<tr><td>Local review (light sub-agent pass)</td><td>One finding: a failed check-in update request left the panel busy. Fixed.</td></tr>
+<tr><td>Walkaround</td><td>/simplify ran. Eight changes, including one page layout state in place of two flags and the follow-up always on the UI thread. One proposal is in the decisions (where to bring books up to date).</td></tr>
+<tr><td>Devin</td><td>Complete. One bug (<a href="https://github.com/BloomBooks/BloomDesktop/pull/9106#discussion_r4875237721" target="_blank" rel="noopener">check-in could share another book</a>) was fixed, and the re-review at c6c639cb90 marks it resolved. It also left four informational notes.</td></tr>
+<tr><td>Greptile</td><td>Complete at c6c639cb90. One finding, <a href="https://github.com/BloomBooks/BloomDesktop/pull/9106#discussion_r4875313961" target="_blank" rel="noopener">after a failed update, later layout changes do not retry</a>, is right about the code. Its thread stays open until you decide.</td></tr>
+<tr><td>CI</td><td>pr-automation passed. Reviewable is waiting on your review.</td></tr>
+</table>
+</div>
+
+<div class="card">
+<h2>Worth knowing</h2>
+<ul>
+<li>Nothing automated covers the BloomPack and <code>.bloomSource</code> exports, because they start from a native save dialog. They are on the tester's list on the card.</li>
+<li>Report a Problem still sends the book as it is, as you decided.</li>
+</ul>
+</div>
+</div>
+
+<div>
+<div class="card">
+<h2>Open decisions</h2>
+<p class="small">Answer these in the Claude chat for this worktree, on the decider form there.</p>
+</div>
+
+<section class="card" data-decision>
+<h3>After an automatic update fails, should a later layout change in the same session start it again?</h3>
+<p>Greptile's finding. The trigger remembers a book whose update started, so that a failed update does not rerun on every page shown, and it forgets the book only once the book is up to date. A later theme change writes -1 again, which looks the same, so the Edit tab never retries in that session. Publish and the next session still run the update.</p>
+<div class="opt"><span class="rec">Recommended</span> <b>Forget the failed book when a new layout change is recorded on it.</b> This restores what the per-book count did. Low risk; about 35 lines with a test.</div>
+<div class="opt"><b>Leave as is:</b> after a failure, the Edit tab retries only after a restart.</div>
+</section>
+
+<section class="card" data-decision>
+<h3>May the warning shown when the update fails stay without an automated test?</h3>
+<p>Nothing can make <code>ProcessBook</code> fail today. A test would need a test-only hook that makes it throw, plus an e2e test.</p>
+<div class="opt"><b>Add a hook and an e2e test.</b> Low risk; about 60 lines.</div>
+<div class="opt"><span class="rec">Recommended</span> <b>Leave as is:</b> the path stays untested, because it is short, rare and reviewed, and the hook would exist only for this test.</div>
+</section>
+
+<section class="card" data-decision>
+<h3>Should the update before sending a book move to where -1 is recorded, or to one packaging gate?</h3>
+<p>This is the walkaround's altitude proposal. Today each of the three exports calls <code>UpdateChangedPageLayoutThen</code>. Moving the update would run it at unexpected moments (an import, a settings OK) or on background threads.</p>
+<div class="opt"><b>Update where -1 is recorded.</b> Medium risk; about 120 lines.</div>
+<div class="opt"><span class="rec">Recommended</span> <b>Leave as is:</b> the per-export calls are one line each and cover what you asked for.</div>
+</section>
+
+<section class="card" data-decision>
+<h3>Should the many-book operations get a card of their own?</h3>
+<p>Check In All, collection BloomPack, creating a Team Collection, bulk upload (UI and CLI), Save All BloomPUBs and the Reading App Builder export do not bring a -1 book up to date first.</p>
+<div class="opt"><span class="rec">Recommended</span> <b>Make a card on the board.</b> It makes no code change.</div>
+<div class="opt"><b>Leave as is:</b> no card.</div>
+</section>
+</div>
+</div>
+</div>
+</body>
+</html>
