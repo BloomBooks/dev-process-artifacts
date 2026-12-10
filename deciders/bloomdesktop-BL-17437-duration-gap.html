@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BL-17437 preflight report</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#faf8f4;color:#2a2622;font:15px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif;padding:24px 16px}
+main{max-width:1180px;margin:0 auto}
+h1,h2,h3{font-family:Georgia,"Times New Roman",serif;font-weight:600}
+h1{font-size:24px;margin-bottom:8px}
+h2{font-size:18px;margin-bottom:10px}
+h3{font-size:15px;margin:12px 0 4px}
+p,li{margin-bottom:6px}
+ul{padding-left:20px}
+a{color:#2d6a4f}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.chip{display:inline-block;border:1px solid #d9d2c5;background:#fff;border-radius:999px;padding:2px 10px;font-size:13px}
+.grid{display:grid;grid-template-columns:2fr 1fr;gap:16px;margin-top:16px}
+.grid>*{min-width:0}
+.card{background:#fff;border:1px solid #e4ddd0;border-radius:8px;padding:16px;margin-bottom:16px}
+table{border-collapse:collapse;width:100%}
+td,th{border-bottom:1px solid #eee6d8;padding:6px 8px;text-align:left;vertical-align:top}
+.numeral{font-family:ui-monospace,Consolas,monospace;font-variant-numeric:tabular-nums}
+code{font-family:ui-monospace,Consolas,monospace;font-size:13px;background:#f3efe7;padding:0 3px;border-radius:3px}
+@media (max-width:800px){.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<main>
+<h1>BL-17437: keep a recording's length that is within a frame of the player's</h1>
+<p>Preflight ran clean on commit <a href="https://github.com/BloomBooks/BloomDesktop/commit/0bcdc2b0546f020622aaf74cbd653983d10dc91c" target="_blank" rel="noopener"><span class="numeral">0bcdc2b054</span></a>: gates green, Devin and Greptile found nothing, CI passed.</p>
+<div class="chips">
+<!-- pr-state:begin --><span class="chip" data-pr-state="draft">Draft PR</span><!-- pr-state:end -->
+<span class="chip">Mergeable</span><span class="chip">Bots quiet</span><span class="chip">0 decisions waiting</span>
+</div>
+<div class="chips">
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9178" target="_blank" rel="noopener">PR #9178</a>
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9178/files" target="_blank" rel="noopener">Files changed</a>
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9178/commits" target="_blank" rel="noopener">Commits</a>
+<a class="chip" href="https://issues.bloomlibrary.org/youtrack/issue/BL-17437" target="_blank" rel="noopener">BL-17437</a>
+<a class="chip" href="https://devinreview.com/BloomBooks/BloomDesktop/pull/9178" target="_blank" rel="noopener">Devin review</a>
+</div>
+<div class="grid">
+<div>
+<section class="card">
+<h2>What this PR is about</h2>
+<h3>Problem</h3>
+<p>Bloom gives the same .mp3 recording two different lengths. When Bloom saves a page, its C# fills in any missing recording length (<code>data-duration</code>), and it measures an .mp3 0.02 s to 0.05 s longer than the browser does. On master, when the Talking Book tool later loads or plays that recording, it writes the browser's length over the C# one, so the page changes and Bloom saves it again with nothing visible changed. Which sentence the tool loads first depends on timing, so the nightly reference-book visit test fails on slow runs (BL-17398).</p>
+<h3>Cause</h3>
+<p>C# measures with NAudio, which counts the encoder's delay and padding; the browser leaves them out. On master the tool's <code>durationChanged</code> writes the player's length with no check.</p>
+<h3>What the PR does</h3>
+<ul>
+<li>On master, the tool writes the player's length over any length the element has. With this PR, it will leave an existing length alone when it is within 0.06 s of the player's (<a href="https://github.com/BloomBooks/BloomDesktop/blob/0bcdc2b0546f020622aaf74cbd653983d10dc91c/src/BloomBrowserUI/bookEdit/toolbox/talkingBook/audioRecording.ts#L1600" target="_blank" rel="noopener"><code>noteDuration</code></a>).</li>
+<li>A new recording still gets the player's length whatever the element had, and a missing or different recording's length is still replaced.</li>
+</ul>
+</section>
+<section class="card">
+<h2>Quality gate</h2>
+<table>
+<tr><th>Check</th><th>Result</th></tr>
+<tr><td>Typecheck (front end)</td><td>passed</td></tr>
+<tr><td>Lint (changed files)</td><td>passed, <span class="numeral">0</span> errors</td></tr>
+<tr><td>TypeScript tests (vitest, Talking Book folder)</td><td><span class="numeral">280 passed</span>; the 2 new "keeps" cases fail on master's code</td></tr>
+<tr><td>C# tests</td><td>not run: no C# in the diff</td></tr>
+<tr><td>E2E specs (repo check)</td><td>did not apply: no e2e spec in the diff</td></tr>
+<tr><td>Merge with master</td><td>already up to date</td></tr>
+</table>
+</section>
+<section class="card">
+<h2>What changed this run</h2>
+<p>First run: wrote the fix and its unit tests, tidied them after the walkaround, opened the draft PR. A follow-up to also count an imported recording as new was tried and dropped, because a corrupt imported file would then make the player retry forever.</p>
+</section>
+<section class="card">
+<h2>Reviewer outcomes</h2>
+<table>
+<tr><td>Local review (light sub-agent pass)</td><td>clean, no findings</td></tr>
+<tr><td>Walkaround</td><td>5 tidy-ups (constant placement, flag argument split, one attribute read, test helper and merged cases); no proposals</td></tr>
+<tr><td>Devin</td><td>complete: no bugs, no flags</td></tr>
+<tr><td>Greptile</td><td>complete on HEAD: no findings</td></tr>
+<tr><td>CI</td><td>complete: pr-automation passed</td></tr>
+</table>
+</section>
+<section class="card">
+<h2>Worth knowing</h2>
+<ul>
+<li>An imported .mp3 whose length is within 0.06 s of the old recording's keeps the old length, which is off by less than 0.06 s.</li>
+<li>Not exercised in a running Bloom; the decision is fully covered by unit tests of the two methods the player's events call.</li>
+</ul>
+</section>
+</div>
+<div>
+<section class="card">
+<h2>Open decisions</h2>
+<p>None.</p>
+</section>
+</div>
+</div>
+</main>
+</body>
+</html>
