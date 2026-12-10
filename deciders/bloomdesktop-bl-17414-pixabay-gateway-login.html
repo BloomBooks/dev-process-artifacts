@@ -26,15 +26,14 @@ td,th{border-top:1px solid #eee;padding:6px 8px;text-align:left;vertical-align:t
 th{font-weight:600;background:#f6f3ee}
 .numeral{font-family:ui-monospace,Consolas,monospace;font-variant-numeric:tabular-nums}
 .tw{overflow-x:auto}
-section[data-decision]{border-left:3px solid #1f5f8b;padding-left:12px;margin:14px 0}
-.opt{margin:6px 0 6px 4px}.rec{font-weight:600}
+img.shot{max-width:100%;height:auto;border:1px solid #e2ddd3;border-radius:6px;margin:6px 0}
 code{font-family:ui-monospace,Consolas,monospace;font-size:13px;background:#f3f0ea;padding:0 3px;border-radius:3px}
 </style>
 </head>
 <body><div class="wrap">
 <div class="head">
 <h1>[6.5] Send the Bloom Library login to the Pixabay gateway</h1>
-<p>Preflight ran again on HEAD <span class="numeral">1c8bb9e233</span>, which moves the gallery pin to <span class="numeral">61fb2b3</span>: the gallery now requires Bloom to give it the gateway's URL. Every reviewer came back clean, and nothing waits on you but your own review.</p>
+<p>Preflight ran on HEAD <span class="numeral">7be9679f34</span>: the branch rebased onto Version6.5, Hatton's new sign-in warning and refusal error, and the gallery pinned at <span class="numeral">6d6d579</span>. Every reviewer that looked came back clean, and nothing waits on you but your own review.</p>
 <div class="chips">
 <!-- pr-state:begin --><span class="chip" data-pr-state="draft">Draft PR</span><!-- pr-state:end -->
 <span class="chip">Mergeable</span>
@@ -56,28 +55,36 @@ code{font-family:ui-monospace,Consolas,monospace;font-size:13px;background:#f3f0
 <div class="card">
 <h2>What this PR is about</h2>
 <h3>Purpose</h3>
-<p>In 6.5, the Image Chooser can search Pixabay without a key of the user's own, through Bloom's gateway at <code>api.bloomlibrary.org</code>. On Version6.5, anyone who finds the gateway's URL can use it with Bloom's Pixabay key. This PR is Bloom's half of tying each search to a Bloom Library login: Bloom will add the user's login to each gateway search, and the Image Chooser will tell the user to log in when the gateway refuses. The gateway's own check of the login will come later, after a beta ships with this.</p>
+<p>In 6.5, the Image Chooser can search Pixabay without a key of the user's own, through Bloom's gateway at <code>api.bloomlibrary.org</code>. On Version6.5, anyone who finds the gateway's URL can use it with Bloom's Pixabay key. This PR is Bloom's half of tying each search to a Bloom Library login: Bloom will add the user's login to each gateway search, and the Image Chooser will ask the user to sign in when the gateway refuses. The gateway's own check of the login will come later, after a beta ships with this.</p>
 <h3>What the PR does</h3>
 <ul>
 <li><b>Bloom passes gateway searches on.</b> On Version6.5, the gallery calls the gateway directly from the page. With this PR, the Image Chooser points the gallery at a new local endpoint, <code>gateway/pixabay</code>, and Bloom's C# (<code>GatewayApi</code>) sends the query on with the session token in <code>X-Bloom-Session-Token</code> when the user is logged in, plus <code>X-Bloom-Parse-Env</code> (<code>dev</code> for a sandbox login, <code>prod</code> otherwise). The token never reaches JavaScript, and with no custom header from the browser there is no CORS preflight.</li>
 <li><b>Only Bloom's own pages may use it.</b> New: Bloom's local server lets any page read its answers, so <code>gateway/*</code> refuses with 403, before anything is sent, a request whose <code>Origin</code> is not Bloom's own or whose <code>Sec-Fetch-Site</code> is <code>cross-site</code>. Controllers read headers through a new <code>ApiRequest.GetHeader</code>.</li>
-<li><b>The gateway's answers come back as sent.</b> On Version6.5 nothing sits in between. With this PR, Bloom replies with the gateway's status and JSON, so the gallery still tells a 401 (log in) from a 403 (this account cannot) and a busy countdown; an unreachable gateway answers 502 <code>{"code":"unreachable"}</code>, which the gallery shows as offline.</li>
-<li><b>A login marker in place of the token.</b> On Version6.5, <code>account/status</code> and <code>loginStateChanged</code> carry only the email. With this PR, they also carry <code>loginId</code>, a 16-character hash of the token that changes with every login; the chooser passes it to the gallery so a refused search runs again after a login. The chooser's login button calls the existing <code>account/login</code>.</li>
-<li><b>Gallery pinned</b> at <code>61fb2b3</code> of gallery PR #29 (on Version6.5, <code>d158c4a</code>). That gallery commit requires the host to give the gateway's URL, so the gallery never calls the gateway itself. It is the PR's branch before its merge with the gallery's master, so the pin does not bring master's BL-17350 change into 6.5.</li>
-<li><b>Three new strings</b> for the messages, going to Crowdin.</li>
+<li><b>The gateway's answers come back as sent.</b> On Version6.5 nothing sits in between. With this PR, Bloom replies with the gateway's status and JSON, so the gallery still tells a 401 (sign in) from a 403 (account refused) and a busy countdown; an unreachable gateway answers 502 <code>{"code":"unreachable"}</code>, which the gallery shows as offline.</li>
+<li><b>A login marker in place of the token.</b> On Version6.5, <code>account/status</code> and <code>loginStateChanged</code> carry only the email. With this PR, they also carry <code>loginId</code>, a 16-character hash of the token that changes with every login; the chooser passes it to the gallery so a refused search runs again after a sign-in. The chooser's Sign In button calls the existing <code>account/login</code>.</li>
+<li><b>Gallery pinned</b> at <code>6d6d579</code>, gallery PR #29 rebased onto the gallery master <code>eab8d0d</code> that Version6.5 already pins. On a 401 it shows a yellow "To use this feature you need to be signed into Bloom." warning with a Sign In button and turns its search controls off; on a 403 it shows a red "There was a problem reaching Pixabay" error. A refused search runs again after a sign-in or a newly saved key of the user's own.</li>
+<li><b>Three new strings</b>, going to Crowdin: <code>Account.SignInToUseFeature</code> and <code>Account.SignIn</code> (Medium), <code>ImageLibrary.ProblemReachingSource</code> (Low).</li>
 </ul>
+</div>
+
+<div class="card">
+<h2>Screenshots, from Bloom's Image Chooser</h2>
+<p>Signed out (gateway answer simulated):</p>
+<img class="shot" alt="The Image Chooser with the yellow sign-in warning and the Sign In button, its search controls greyed out" src="https://github.com/user-attachments/assets/b7221911-c553-4794-b528-4c7b4a74e499">
+<p>Account refused (gateway answer simulated):</p>
+<img class="shot" alt="The Image Chooser with the red error about reaching Pixabay" src="https://github.com/user-attachments/assets/bad32dab-e3f2-4a6c-bc05-9656a1e19122">
 </div>
 
 <div class="card">
 <h2>Quality gate</h2>
 <div class="tw"><table>
 <tr><th>Check</th><th>Result</th></tr>
-<tr><td>Typecheck (front end)</td><td>pass at <span class="numeral">1c8bb9e</span>, against the new gallery pin</td></tr>
-<tr><td>C# tests</td><td>not run this run: no C# changed since <span class="numeral">4a804a3</span>, where <span class="numeral">467 passed</span></td></tr>
-<tr><td>Vitest, related to the change</td><td>none: no Bloom test reaches the gallery; <span class="numeral">438 passed</span> at <span class="numeral">ef0d081</span></td></tr>
-<tr><td>Gallery tests (bloom-image-gallery#29)</td><td><span class="numeral">73 passed</span> at <span class="numeral">61fb2b3</span>; <span class="numeral">76 passed</span> at the gallery PR's head</td></tr>
+<tr><td>Typecheck and lint (front end)</td><td>pass at <span class="numeral">7be9679</span></td></tr>
+<tr><td>C# tests related to the change</td><td><span class="numeral">69 passed</span> (<code>GatewayApiTests</code>, <code>AccountApiTests</code>, <code>RequestInfoTests</code>, <code>BloomLibraryBookApiClient</code>)</td></tr>
+<tr><td>Vitest, related to the change</td><td><span class="numeral">448 passed</span>, 5 skipped</td></tr>
+<tr><td>Gallery tests (bloom-image-gallery#29)</td><td><span class="numeral">85 passed</span> at <span class="numeral">6d6d579</span>, per the gallery's preflight</td></tr>
 <tr><td>E2E suite</td><td>not run: no spec opens the Image Chooser's online search, which needs the network; checked live instead (see the PR's E2E Coverage)</td></tr>
-<tr><td>Merge with Version6.5</td><td>mergeable</td></tr>
+<tr><td>Integration with Version6.5</td><td>rebased onto it; mergeable</td></tr>
 <tr><td>CI (pr-automation)</td><td>pass</td></tr>
 </table></div>
 </div>
@@ -85,8 +92,7 @@ code{font-family:ui-monospace,Consolas,monospace;font-size:13px;background:#f3f0
 <div class="card">
 <h2>What changed this run</h2>
 <ul>
-<li>Moved the gallery pin to <span class="numeral">61fb2b3</span>, which makes <code>gatewayBaseUrl</code> required and drops the gallery's built-in production gateway URL. Bloom already passes its own endpoint.</li>
-<li>Live check on <span class="numeral">1c8bb9e</span>: keyless searches still went through Bloom's <code>gateway/pixabay</code> (pages 1 and 2), and simulated 401 and 403 answers showed their messages.</li>
+<li>Rebased onto Version6.5 (BL-17435's Openverse removal came in), swapped in the new strings, and pinned the gallery at <span class="numeral">6d6d579</span>; live-checked all three states in Bloom on <span class="numeral">7be9679</span>.</li>
 </ul>
 <p><a href="https://github.com/BloomBooks/BloomDesktop/pull/9127/commits" target="_blank" rel="noopener">Commits</a></p>
 </div>
@@ -95,10 +101,10 @@ code{font-family:ui-monospace,Consolas,monospace;font-size:13px;background:#f3f0
 <h2>Reviewer outcomes</h2>
 <div class="tw"><table>
 <tr><th>Reviewer</th><th>Outcome</th></tr>
-<tr><td>Local review (light sub-agent pass)</td><td>Clean: it read the gallery change and Bloom's call site of the gallery.</td></tr>
-<tr><td>Walkaround</td><td>Nothing to change. <code>/simplify</code> not needed: this run only moved the pin. The previous run's walkaround made 3 changes, with no proposals.</td></tr>
-<tr><td>Devin</td><td>Complete, clean at <span class="numeral">1c8bb9e</span>; both earlier bugs marked resolved. <a href="https://github.com/BloomBooks/BloomDesktop/pull/9127#issuecomment-7569852081" target="_blank" rel="noopener">Consultation record</a>.</td></tr>
-<tr><td>Greptile</td><td>Clean at <span class="numeral">4a804a3</span>; it has not reviewed the pin move since, and was not asked to. Its <a href="https://github.com/BloomBooks/BloomDesktop/pull/9127#discussion_r4864143801" target="_blank" rel="noopener">"Websites borrow the user's login"</a> finding is fixed, replied to and resolved.</td></tr>
+<tr><td>Local review (light sub-agent pass)</td><td>Clean: it checked the gallery's props and string ids against Bloom's, after the Openverse removal.</td></tr>
+<tr><td>Walkaround</td><td>Nothing to change. <code>/simplify</code> not needed: this run only swapped strings and moved the pin.</td></tr>
+<tr><td>Devin</td><td>Complete, clean at <span class="numeral">7be9679</span>; its two earlier bugs stay resolved. <a href="https://github.com/BloomBooks/BloomDesktop/pull/9127#issuecomment-7600253563" target="_blank" rel="noopener">Consultation record</a>.</td></tr>
+<tr><td>Greptile</td><td>Has not reviewed the current code: clean at <span class="numeral">4a804a3</span>, whose C# is unchanged; not asked again for the strings and pin.</td></tr>
 <tr><td>CI</td><td>Passed. Reviewable's check waits on a human, as usual.</td></tr>
 </table></div>
 </div>
@@ -106,8 +112,7 @@ code{font-family:ui-monospace,Consolas,monospace;font-size:13px;background:#f3f0
 <div class="card">
 <h2>Worth knowing</h2>
 <ul>
-<li>A logged-out search was not tried live, to keep your saved login; the unit tests cover it.</li>
-<li>Gallery PR #29 had its own preflight in this run; its report is <a href="https://bloombooks.github.io/dev-process-artifacts/deciders/bloom-image-gallery-bl-17414-pixabay-gateway-login.html" target="_blank" rel="noopener">here</a>.</li>
+<li>Gallery PR #29 runs its own preflight; its report is <a href="https://bloombooks.github.io/dev-process-artifacts/deciders/bloom-image-gallery-bl-17414-pixabay-gateway-login.html" target="_blank" rel="noopener">here</a>.</li>
 </ul>
 </div>
 </div>
