@@ -34,7 +34,7 @@
 <body>
 <header>
   <h1>Send the Bloom Library login to the Pixabay gateway (BL-17414)</h1>
-  <div>Preflight is clean at <span class="numeral">9476048</span>: the gallery now requires the host to give the gateway's URL, every reviewer came back clean, and nothing waits on a decision.</div>
+  <div>Preflight is clean at <span class="numeral">3d46fd2</span>: John Hatton's sign-in UI is in (a yellow sign-in warning that turns off Pixabay's search, a red error for a refused account, and a user's own key unblocking the search), Devin's one finding is fixed as Andrew chose, and nothing waits on a decision.</div>
   <div class="chips">
     <!-- pr-state:begin --><span class="chip" data-pr-state="draft"><a href="https://github.com/BloomBooks/bloom-image-gallery/pull/29" target="_blank" rel="noopener">Draft PR</a></span><!-- pr-state:end -->
     <span class="chip ok">Mergeable</span>
@@ -55,16 +55,17 @@
   <section class="card">
     <h2>What this PR is about</h2>
     <h3>Purpose</h3>
-    <p>Bloom's Pixabay gateway (added in BL-17152) will soon require the caller to be logged in to Bloom Library, so that each use of Bloom's Pixabay key is tied to an account that can be limited or blocked. This PR is the image gallery's part of BL-17414. Bloom itself adds the login to each gateway search, so the gallery never handles the login token and always sends its gateway searches through Bloom. The gallery's part is what the user sees: when the gateway refuses a search for want of a login, the gallery says so and offers to log them in; when it refuses an account, the gallery says that account cannot use Bloom's key; and once the host says the login has changed, the refused search runs again.</p>
+    <p>Bloom's Pixabay gateway (added in BL-17152) will soon require the caller to be logged in to Bloom Library, so that each use of Bloom's Pixabay key is tied to an account that can be limited or blocked. This PR is the image gallery's part of BL-17414. Bloom itself adds the login to each gateway search, so the gallery never handles the login token and always sends its gateway searches through Bloom. The gallery's part is what the user sees: when the gateway refuses a search for want of a login, the gallery asks the user to sign in to Bloom (or to save a Pixabay key of their own) and turns off Pixabay's search controls until they do; when it refuses an account, the gallery reports a problem reaching Pixabay; and once the login or the user's own key changes, the refused search runs again.</p>
     <h3>What the PR does</h3>
     <ul>
       <li><strong>The host must give the gateway's URL.</strong> On master, <code>gatewayBaseUrl</code> is optional, and without it the gallery calls the production gateway itself. With this PR, it is required on <code>ImageGallery</code> and the Pixabay providers, and the built-in production URL is gone, because only the host can add the login. The standalone dev page names the production gateway itself.</li>
       <li><strong>New host props for the login.</strong> On master, the gallery knows nothing about the login. With this PR, the host can pass <code>bloomLogin</code>, an opaque value that changes whenever the login does, and <code>onBloomLibraryLogin</code>, which starts the host's login. The gallery sends <code>bloomLogin</code> nowhere.</li>
-      <li><strong>A 401 from the gateway asks for a login.</strong> On master, it would show the raw fetch error. With this PR, it shows a message offering to log in to Bloom Library or use one's own key, with a login button when the host supplied the callback.</li>
-      <li><strong>A 403 from the gateway says the account is blocked.</strong> On master, it would show the raw error. With this PR, it says this account cannot search Pixabay with Bloom's key, with no login button. Both refusals go by the HTTP status alone.</li>
-      <li><strong>A login re-runs the refused request.</strong> New: when <code>bloomLogin</code> differs from its value when the refused request was sent, the gallery asks again for that page; a refused later page is added after the images already shown.</li>
+      <li><strong>A 401 from the gateway asks the user to sign in.</strong> On master, it would show the raw fetch error. With this PR, it shows a yellow warning, "To use this feature you need to be signed into Bloom.", with a filled Sign In button when the host supplied the callback, turns off Pixabay's search box, search button and language menu, and clears any selected image so that "More" shows.</li>
+      <li><strong>A 403 from the gateway reports a problem reaching the source.</strong> On master, it would show the raw error. With this PR, it shows a red "There was a problem reaching Pixabay…" error with no button, and the controls stay on. Both refusals go by the HTTP status alone.</li>
+      <li><strong>A user's own key unblocks the search.</strong> New: providers may offer <code>onOwnKeyChange</code>; Pixabay calls it only when the saved key changes, and the refused search runs again with that key.</li>
+      <li><strong>A login re-runs the refused request.</strong> New: when <code>bloomLogin</code> (or the user's own key) differs from what the refused request was sent with, the gallery asks again for that page; a refused later page is added after the images already shown.</li>
       <li><strong>The gateway's answers are read only for gateway searches.</strong> On master, the busy wait is read whichever server answered. With this PR, the busy wait, the refusals and the host's 502 <code>{"code":"unreachable"}</code> are read only for gateway searches, so Pixabay's own 401 or 403 with the user's key is never taken for a missing login.</li>
-      <li><strong>Three new strings</strong> in <code>ALL_GALLERY_STRINGS</code>; their trans-units are in BloomDesktop PR 9127.</li>
+      <li><strong>Three new strings</strong> in <code>ALL_GALLERY_STRINGS</code> (<code>Account.SignInToUseFeature</code>, <code>Account.SignIn</code>, <code>ImageLibrary.ProblemReachingSource</code>); BloomDesktop's side adds their trans-units.</li>
     </ul>
   </section>
 
@@ -73,25 +74,25 @@
     <table>
       <tr><th>Typecheck (tsc)</th><td>No errors in the changed files; <span class="numeral">12</span> errors in files this PR does not touch, as before the change.</td></tr>
       <tr><th>Lint (eslint)</th><td><span class="numeral">0</span> errors; warnings only, none from this run's change.</td></tr>
-      <tr><th>TypeScript tests (vitest)</th><td><span class="numeral">76 passed · 0 failed</span> at the PR's head; <span class="numeral">73 passed</span> at <span class="numeral">61fb2b3</span>, the commit Bloom pins.</td></tr>
-      <tr><th>Merge with master</th><td>Merged master in (it brought BL-17350's <code>discoverSources</code>), and gave its new test the now-required URL; mergeable.</td></tr>
+      <tr><th>TypeScript tests (vitest)</th><td><span class="numeral">84 passed · 0 failed</span> at <span class="numeral">3d46fd2</span>, the whole suite.</td></tr>
+      <tr><th>Merge with master</th><td>Already up to date with master; mergeable.</td></tr>
       <tr><th>CI</th><td>N/A: this repo has no CI checks; Reviewable waits on a human.</td></tr>
     </table>
   </section>
 
   <section class="card">
     <h2>What changed this run</h2>
-    <p><code>gatewayBaseUrl</code> is now required and the gallery's built-in production gateway URL is gone, so the gallery never calls the gateway itself unless its host tells it to. Two master tests that compared the default with a host's URL were removed, as the no-key tests now all use a host's URL. Live in Bloom at <span class="numeral">1c8bb9e</span> (gallery <span class="numeral">61fb2b3</span>), keyless searches went through Bloom's <code>gateway/pixabay</code> and the 401 and 403 messages showed.</p>
-    <p><a href="https://github.com/BloomBooks/bloom-image-gallery/pull/29/commits" target="_blank" rel="noopener">Commits</a>: <a href="https://github.com/BloomBooks/bloom-image-gallery/commit/64783d8" target="_blank" rel="noopener">64783d8</a>, <a href="https://github.com/BloomBooks/bloom-image-gallery/commit/61fb2b3" target="_blank" rel="noopener">61fb2b3</a>, the master merge and <a href="https://github.com/BloomBooks/bloom-image-gallery/commit/9476048" target="_blank" rel="noopener">9476048</a>.</p>
+    <p>John Hatton's UI changes, which Andrew approved: the signed-out state is a yellow warning with a filled Sign In button and turns off Pixabay's search controls; a refused account gets a red "problem reaching" error; saving one's own Pixabay key reruns a refused search; the three earlier string ids gave way to three new ones. Devin found that a selected image hid "More" while signing in was needed; Andrew chose to clear the selection, and that is in.</p>
+    <p><a href="https://github.com/BloomBooks/bloom-image-gallery/pull/29/commits" target="_blank" rel="noopener">Commits</a>: <a href="https://github.com/BloomBooks/bloom-image-gallery/commit/a64d02a" target="_blank" rel="noopener">a64d02a</a>, <a href="https://github.com/BloomBooks/bloom-image-gallery/commit/fb90c31" target="_blank" rel="noopener">fb90c31</a>, <a href="https://github.com/BloomBooks/bloom-image-gallery/commit/3d46fd2" target="_blank" rel="noopener">3d46fd2</a>.</p>
   </section>
 
   <section class="card">
     <h2>Reviewer outcomes</h2>
     <table>
-      <tr><th>Local review (light sub-agent pass)</th><td>Clean. It confirmed every caller passes the URL, including Bloom's Image Chooser.</td></tr>
-      <tr><th>Walkaround</th><td>2 changes: a leftover optional chain on the now-required options, and the <code>gatewayBaseUrl</code> doc reworded. <code>/simplify</code> not needed: this pass removed code and added none. No proposals.</td></tr>
-      <tr><th>Devin</th><td>Complete, clean at <span class="numeral">9476048</span>; its one earlier bug is still marked resolved (<a href="https://github.com/BloomBooks/bloom-image-gallery/pull/29#issuecomment-7569851579" target="_blank" rel="noopener">record</a>).</td></tr>
-      <tr><th>Greptile</th><td>Re-asked to review, as it had last seen <span class="numeral">1bdd08e</span>. Complete at <span class="numeral">9476048</span>: no new actionable issues.</td></tr>
+      <tr><th>Local review (light sub-agent pass)</th><td>Clean.</td></tr>
+      <tr><th>Walkaround</th><td>Two passes, each with <code>/simplify</code>: the login and own key are recorded as one set of credentials per request, Pixabay's key field saves through one function, the selection is cleared in one place for every way into the sign-in state, and stale comments were fixed. No proposals.</td></tr>
+      <tr><th>Devin</th><td>Complete. On <span class="numeral">fb90c31</span> it found that a selected image hid "More" while signing in was needed; Andrew chose to clear the selection, fixed in <span class="numeral">3d46fd2</span>, and Devin's review of that commit marks it resolved (<a href="https://github.com/BloomBooks/bloom-image-gallery/pull/29#discussion_r4877328448" target="_blank" rel="noopener">thread</a>).</td></tr>
+      <tr><th>Greptile</th><td>Re-asked to review. Complete at <span class="numeral">fb90c31</span>, the sign-in UI: no blocking issues. It has not reviewed <span class="numeral">3d46fd2</span>, which only adds the selection clearing that answers Devin's finding.</td></tr>
       <tr><th>CI</th><td>None on this repo.</td></tr>
     </table>
   </section>
@@ -99,8 +100,9 @@
   <section class="card">
     <h2>Worth knowing</h2>
     <ul>
-      <li>BloomDesktop PR 9127 targets 6.5 and pins <span class="numeral">61fb2b3</span>, this branch before its master merge, so that BL-17350's gallery change does not also reach 6.5.</li>
-      <li>No one has seen a real refusal yet: the gateway checks neither the login nor the blocked list until part 4, so refusals are checked by tests and simulated answers.</li>
+      <li>BloomDesktop's side (the trans-units for the three new strings, and the gallery pin) is handled in its own worktree; this gallery commit is what it should pin.</li>
+      <li>No one has seen the new messages in Bloom yet: they were checked by component tests and in a rendered page, and the gateway checks neither the login nor the blocked list until part 4.</li>
+      <li>Pixabay's key field still tells the host on every save, even an unchanged one, as on master; only the gallery's own rerun waits for a real change.</li>
     </ul>
   </section>
 </div>
