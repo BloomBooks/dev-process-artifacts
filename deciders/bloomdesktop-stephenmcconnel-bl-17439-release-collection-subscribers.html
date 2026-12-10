@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preflight BL-17439</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--ground:#faf8f4;--card:#fff;--line:#e4dfd6;--ink:#24221f;--muted:#6b665e;--accent:#2f6f5e;--warn:#a5641a}
+body{background:var(--ground);color:var(--ink);font:15px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif;padding:24px 16px}
+h1,h2,h3{font-family:Georgia,"Times New Roman",serif;font-weight:600}
+h1{font-size:24px;margin-bottom:6px}
+h2{font-size:18px;margin-bottom:10px}
+h3{font-size:15px;margin:12px 0 4px}
+p{margin:6px 0}
+ul{margin:6px 0 6px 20px}
+li{margin:3px 0}
+a{color:var(--accent)}
+code{font-family:Consolas,monospace;font-size:13px;background:#f2efe8;padding:0 3px;border-radius:3px}
+.wrap{max-width:1200px;margin:0 auto}
+.summary{color:var(--muted);margin-bottom:10px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.chip{display:inline-block;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:2px 10px;font-size:13px}
+.chip.ok{border-color:#9cc5b6}
+.chip.warn{border-color:#e0b77e;color:var(--warn)}
+.grid{display:grid;grid-template-columns:3fr 2fr;gap:18px;margin-top:16px}
+.grid>*{min-width:0}
+@media (max-width:860px){.grid{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:16px;margin-bottom:16px}
+table{border-collapse:collapse;width:100%}
+td,th{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+th{font-weight:600;color:var(--muted);font-size:13px}
+.numeral{font-family:Consolas,monospace;font-variant-numeric:tabular-nums}
+.opt{border:1px solid var(--line);border-radius:6px;padding:10px;margin:8px 0}
+.rec{border-color:#9cc5b6;background:#f3f9f6}
+.small{font-size:13px;color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Preflight: BL-17439</h1>
+<p class="summary">Clear collection-level subscribers to app-wide events when a collection closes. Gates, Devin, Greptile and CI are clean; one walkaround proposal waits on Steve.</p>
+<div class="chips">
+<!-- pr-state:begin --><span class="chip" data-pr-state="draft">Draft PR</span><!-- pr-state:end -->
+<span class="chip ok">Mergeable</span>
+<span class="chip ok">Bots quiet</span>
+<span class="chip warn">1 decision waiting</span>
+</div>
+<div class="chips">
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9183" target="_blank" rel="noopener">PR #9183</a>
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9183/files" target="_blank" rel="noopener">Files changed</a>
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9183/commits" target="_blank" rel="noopener">Commits</a>
+<a class="chip" href="https://issues.bloomlibrary.org/youtrack/issue/BL-17439" target="_blank" rel="noopener">BL-17439</a>
+<a class="chip" href="https://devinreview.com/BloomBooks/BloomDesktop/pull/9183" target="_blank" rel="noopener">Devin review</a>
+<a class="chip" href="https://reviewable.io/reviews/bloombooks/bloomdesktop/9183" target="_blank" rel="noopener">Reviewable</a>
+</div>
+
+<div class="grid">
+<div>
+<section class="card">
+<h2>What this PR is about</h2>
+<h3>Problem</h3>
+<p>Some objects belong to one opening of a collection, but subscribe to two objects that last for Bloom's whole run: the book selection and the book-renamed event. <code>WorkspaceModel</code>, <code>PageTemplatesApi</code>, <code>AccessibilityCheckApi</code> and <code>TeamCollectionManager</code> never unsubscribe. A UI language change, a Collection Settings restart or a Team Collection reload reopens the workspace without restarting Bloom, so on master the old collection's objects go on reacting to book selection and renames. Earlier rounds fixed such objects one at a time (BL-16660, <a href="https://github.com/BloomBooks/BloomDesktop/pull/9179" target="_blank" rel="noopener">PR 9179</a>).</p>
+<h3>What the PR does</h3>
+<p>It follows <code>BloomApiHandler.RecordApplicationLevelHandlers</code> / <code>ClearProjectLevelHandlers</code> (BL-16678).</p>
+<ul>
+<li><strong>Recording Bloom's own subscribers (new).</strong> On master nothing tells an application-level subscriber from a collection's. With this PR, <code>Event&lt;T&gt;</code> and <code>BookSelection</code> will record their current subscribers, and <a href="https://github.com/BloomBooks/BloomDesktop/blob/83ddec89f489b5802d02f501b3944f82a3a074f9/src/BloomExe/ApplicationContainer.cs#L154" target="_blank" rel="noopener">ApplicationContainer</a> will do so once <code>BloomServer</code> and its image cache have subscribed.</li>
+<li><strong>Clearing the rest when a collection closes (new).</strong> On master closing a collection leaves every subscription in place. With this PR, <a href="https://github.com/BloomBooks/BloomDesktop/blob/83ddec89f489b5802d02f501b3944f82a3a074f9/src/BloomExe/ProjectContext.cs#L1033" target="_blank" rel="noopener">ReleaseApplicationLevelProjectState</a> will remove every unrecorded subscriber, from <code>Dispose</code> and from Program's failed-open cleanup.</li>
+<li><strong>A failed open is covered.</strong> On master <code>ProjectContext</code> reaches application-level objects only after its scope has built subscribing objects. With this PR, it will resolve the two objects first; a second <code>Dispose</code> passes nulls and changes nothing.</li>
+<li><strong>The rename event lives in a field.</strong> On master <code>ApplicationContainer</code> keeps it in a captured local. With this PR it will be a field, exposed beside a new <code>BookSelection</code> property for Program's cleanup.</li>
+</ul>
+</section>
+
+<section class="card">
+<h2>Quality gate</h2>
+<table>
+<tr><th>Check</th><th>Result</th></tr>
+<tr><td>C# build (typecheck)</td><td>pass</td></tr>
+<tr><td>C# formatting (csharpier, commit hook)</td><td>pass</td></tr>
+<tr><td>C# tests (related: EventTests, BookSelectionTests, ProjectContextTests, BloomApiHandlerTests)</td><td><span class="numeral">24 passed · 0 failed</span> at 83ddec89f4</td></tr>
+<tr><td>TypeScript typecheck, lint and tests</td><td>not run — no front-end code in the diff</td></tr>
+<tr><td>Repo check: e2e specs at the nightly window size</td><td>did not apply — the diff changes no <code>src/BloomE2E/tests/*.spec.ts</code></td></tr>
+<tr><td>Merge with master</td><td>already up to date</td></tr>
+</table>
+</section>
+
+<section class="card">
+<h2>What changed this run</h2>
+<p>Wrote the change and its tests, kept <code>BookRenamedEvent</code> in a field and gave <code>BookSelection</code> one recorded set after the walkaround, then fixed Greptile's two test findings (a console-mode guard and missing method comments). <a href="https://github.com/BloomBooks/BloomDesktop/pull/9183/commits" target="_blank" rel="noopener">Commits</a>.</p>
+</section>
+
+<section class="card">
+<h2>Reviewer outcomes</h2>
+<table>
+<tr><th>Reviewer</th><th>Outcome</th></tr>
+<tr><td>Local review (light sub-agent pass)</td><td>Clean — no findings.</td></tr>
+<tr><td>Walkaround (with /simplify on Opus)</td><td>2 changes kept (one recorded set in <code>BookSelection</code>; the rename event held in a field), 1 proposal sent to the decisions. The follow-up pass over the test fixes needed no <code>/simplify</code>.</td></tr>
+<tr><td>Devin</td><td>Complete, clean at 83ddec89f4: no bugs, no Investigate flags, one Informational note.</td></tr>
+<tr><td>Greptile</td><td>Complete at aa6c2ddc37: 2 findings, both <a href="https://github.com/BloomBooks/BloomDesktop/pull/9183#discussion_r4880373173" target="_blank" rel="noopener">fixed</a> <a href="https://github.com/BloomBooks/BloomDesktop/pull/9183#discussion_r4880373178" target="_blank" rel="noopener">and resolved</a>. Not re-triggered for the fix-up commit, which only answers those findings.</td></tr>
+<tr><td>CI</td><td><code>pr-automation</code> passed at 83ddec89f4.</td></tr>
+</table>
+</section>
+
+<section class="card">
+<h2>Worth knowing</h2>
+<ul>
+<li>Nobody has run Bloom on this branch: no live check reopened a workspace. The test-ideas comment on the card asks a tester to select and rename books after a reopen.</li>
+<li>An application-level object that subscribes after <code>ApplicationContainer</code>'s constructor would lose its subscription at the first collection close. None does today.</li>
+</ul>
+</section>
+</div>
+
+<div>
+<section class="card">
+<h2>Open decisions</h2>
+<p class="small">Answer these in Steve's Claude chat for this worktree.</p>
+<section data-decision>
+<h3>Should ApplicationContainer own the whole "undo what a collection left behind" step, instead of ProjectContext passing it three objects?</h3>
+<p>To reach the two objects, the PR adds a field for each to <code>ProjectContext</code>, two parameters to <code>ReleaseApplicationLevelProjectState</code>, and two properties to <code>ApplicationContainer</code>. Every further object that outlives a collection would repeat those edits. The alternative is an <code>ApplicationContainer.ReleaseProjectLevelState()</code> that clears the API handlers, <code>CommonApi.CurrentCollectionSettings</code> and both objects' subscribers. Against it: BL-16678 made the release resolve nothing, because it runs during teardown and shutdown.</p>
+<div class="opt rec"><strong>Leave as is (recommended)</strong><p>ProjectContext keeps the two fields and the three-argument release. Recommended because with two such objects the extra parameters are cheap and the BL-16678 rule stays untouched; worth doing when a third object turns up.</p></div>
+<div class="opt"><strong>Move the release into ApplicationContainer</strong><p>One place would own everything that outlives a collection. Risk: medium — it reshapes the BL-16678 teardown path. About 80 lines in 4 files.</p></div>
+</section>
+</section>
+</div>
+</div>
+</div>
+</body>
+</html>
