@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preflight BL-17436</title>
+<style>
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:#faf8f4;color:#2b2a27;font:15px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif}
+h1,h2,h3{font-family:Georgia,"Times New Roman",serif;font-weight:600;line-height:1.25;margin:0 0 .5em}
+h1{font-size:1.5rem}h2{font-size:1.15rem}h3{font-size:1rem;margin-top:1em}
+a{color:#1f5f8b}
+.wrap{max-width:1200px;margin:0 auto;padding:24px 16px}
+header{margin-bottom:20px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.chip{display:inline-block;border:1px solid #d9d4ca;background:#fff;border-radius:999px;padding:2px 10px;font-size:.85rem}
+.chip.ok{border-color:#9cc5a1;background:#f1f8f2}
+.grid{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:20px}
+.grid>*{min-width:0}
+@media (max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
+.card{background:#fff;border:1px solid #e3ded4;border-radius:8px;padding:16px 18px;margin-bottom:16px}
+table{border-collapse:collapse;width:100%}
+th,td{text-align:left;padding:6px 8px;border-bottom:1px solid #eee8dc;vertical-align:top}
+.numeral{font-family:ui-monospace,Consolas,monospace;font-variant-numeric:tabular-nums}
+.pass{color:#2d7a3a;font-weight:600}.na{color:#7a746a}
+ul{padding-left:1.2em;margin:.3em 0}
+code{font-family:ui-monospace,Consolas,monospace;font-size:.9em;background:#f3f0ea;padding:0 3px;border-radius:3px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+<h1>Preflight: reader tools follow the page after the Edit tab opens</h1>
+<p>BL-17436 — the first run finished clean, with nothing waiting on you. The PR is ready for your own review.</p>
+<div class="chips">
+<!-- pr-state:begin --><span class="chip" data-pr-state="draft"><a href="https://github.com/BloomBooks/BloomDesktop/pull/9168" target="_blank" rel="noopener">Draft PR</a></span><!-- pr-state:end -->
+<span class="chip ok">Mergeable</span>
+<span class="chip ok">Bots quiet</span>
+<span class="chip ok">0 decisions waiting</span>
+</div>
+<div class="chips">
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9168" target="_blank" rel="noopener">PR #9168</a>
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9168/files" target="_blank" rel="noopener">Files changed</a>
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9168/commits" target="_blank" rel="noopener">Commits</a>
+<a class="chip" href="https://issues.bloomlibrary.org/youtrack/issue/BL-17436" target="_blank" rel="noopener">BL-17436</a>
+<a class="chip" href="https://devinreview.com/BloomBooks/BloomDesktop/pull/9168" target="_blank" rel="noopener">Devin review</a>
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9168#issuecomment-7596847537" target="_blank" rel="noopener">Greptile</a>
+</div>
+</header>
+
+<div class="grid">
+<main>
+<section class="card">
+<h2>What this PR is about</h2>
+<h3>Problem</h3>
+<p>In a release build, opening a decodable book in the Edit tab with the Decodable Reader tool showed the tool's switch as "BOOK IS NOT DECODABLE" and hid everything else in the tool: the stage, the letters and words, Generate Report and Set Up Stages. The book itself was decodable, and going to Collections and back to Edit brought the same wrong state back every time. Clicking the switch showed the controls until the Edit tab opened again. The Leveled Reader tool works the same way.</p>
+<h3>Cause</h3>
+<p>On master, the Decodable and Leveled Reader panels, and their "book is decodable/leveled" switch, copy the page body's <code>decodable-reader</code> or <code>leveled-reader</code> class into React state once, when they mount. The toolbox can mount them before the page iframe has loaded, and in a release build it does so each time the Edit tab opens, so they copy "not a reader". Later re-renders keep that stale copy.</p>
+<h3>What the PR does</h3>
+<ul>
+<li>On master, both reader panels keep <code>showTool</code> in state. With this PR, they will read the page body's class on every render, and they re-render once the page is ready: <code>ToolboxRoot</code> re-renders every panel when the page generation changes, and <code>newPageReady()</code> refreshes the running tool's panel.</li>
+<li>On master, <code>ReaderToolSwitch</code> keeps <code>checked</code> in state. With this PR, it will read the class on every render, and after a toggle it re-renders through its panel's now-required <code>changeDisplayFunc</code>.</li>
+<li>This PR removes <code>getReaderToggleRenderKey()</code> from <code>readerTools.ts</code>, which nothing called.</li>
+<li>A new spec, <code>readerToolSwitchFollowsPage.spec.tsx</code>, mounts each panel before the page has the class and checks that it follows the page (it fails on master).</li>
+</ul>
+</section>
+
+<section class="card">
+<h2>Quality gate</h2>
+<table>
+<tr><th>Check</th><th>Result</th></tr>
+<tr><td>Typecheck</td><td class="pass">passed</td></tr>
+<tr><td>Lint (changed files)</td><td class="pass">passed <span class="na">(warnings that were already there only)</span></td></tr>
+<tr><td>TypeScript tests (vitest, every reader spec)</td><td class="pass"><span class="numeral">23 files · 217 passed</span></td></tr>
+<tr><td>C# tests</td><td class="na">not run — no C# in the diff</td></tr>
+<tr><td>E2E specs at the nightly window size (repo check)</td><td class="na">did not apply — the diff changes no e2e spec</td></tr>
+<tr><td>Merge with master</td><td class="pass">clean; master changed nothing in the toolbox</td></tr>
+<tr><td>Live check, release build at <span class="numeral">24a4129709</span></td><td class="pass">the switch and controls were right on the first Edit visit and after three trips to Collections; toggling off and on worked</td></tr>
+</table>
+</section>
+
+<section class="card">
+<h2>What changed this run</h2>
+<p>This run opened the PR: a test that reproduces the bug, the fix, and a walkaround simplification (the switch re-renders through its panel, and the panel comments name both paths that re-render it). It also merged master. See the <a href="https://github.com/BloomBooks/BloomDesktop/pull/9168/commits" target="_blank" rel="noopener">commits</a>.</p>
+</section>
+
+<section class="card">
+<h2>Reviewer outcomes</h2>
+<table>
+<tr><th>Reviewer</th><th>Outcome</th></tr>
+<tr><td>Local review</td><td>Light sub-agent pass: clean, no findings.</td></tr>
+<tr><td>Walkaround</td><td><code>/simplify</code> ran with four agents. It made 2 changes: it dropped the switch's own re-render in favor of the panel's, and it corrected the comments about what re-renders the panels. It left 0 proposals. A shared synphony-settings builder for four reader specs was skipped, because three of those specs are outside this PR.</td></tr>
+<tr><td><a href="https://devinreview.com/BloomBooks/BloomDesktop/pull/9168" target="_blank" rel="noopener">Devin</a></td><td>Complete at HEAD: no bugs and no flags.</td></tr>
+<tr><td><a href="https://github.com/BloomBooks/BloomDesktop/pull/9168#issuecomment-7596847537" target="_blank" rel="noopener">Greptile</a></td><td>Complete: "Low impact, appears safe to merge", with no inline comments.</td></tr>
+<tr><td>CI</td><td><code>pr-automation</code> passed; <code>no-dependency-changes</code> skipped.</td></tr>
+</table>
+</section>
+
+<section class="card">
+<h2>Worth knowing</h2>
+<ul>
+<li>The bug showed only in a release build. A debug build served by Vite did not show it even with master's code, so a debug run of the e2e suite would not have caught it.</li>
+<li>No agent checked the Leveled Reader in a running Bloom. The unit test covers it, and the test ideas on the card ask the tester to check it.</li>
+</ul>
+</section>
+</main>
+
+<aside>
+<section class="card">
+<h2>Open decisions</h2>
+<p>None. This PR is ready for your own review.</p>
+</section>
+</aside>
+</div>
+</div>
+</body>
+</html>
