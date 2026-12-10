@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preflight: BL-17426 unzip</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#faf8f4;color:#2a2622;font:15px/1.55 -apple-system,"Segoe UI",Roboto,sans-serif;padding:24px 16px}
+h1,h2{font-family:Georgia,"Times New Roman",serif;font-weight:600}
+h1{font-size:1.45rem;margin-bottom:6px}
+h2{font-size:1.1rem;margin:0 0 10px}
+p,li{margin-bottom:8px}
+ul{padding-left:20px}
+a{color:#2e6b4f}
+code{font-family:Consolas,monospace;font-size:.9em;background:#f0ece4;padding:1px 4px;border-radius:3px}
+.wrap{max-width:1150px;margin:0 auto}
+.links{margin:6px 0 14px;font-size:.92rem}
+.links a{margin-right:14px}
+.chips span{display:inline-block;font-size:.8rem;border:1px solid #cfc7b8;border-radius:12px;padding:1px 10px;margin:0 6px 6px 0;background:#fff}
+.grid{display:grid;grid-template-columns:2fr 1fr;gap:18px}
+.grid>*{min-width:0}
+.card{background:#fff;border:1px solid #e2dccf;border-radius:8px;padding:16px 18px;margin-bottom:16px}
+table{border-collapse:collapse;width:100%;font-size:.92rem}
+td,th{border-bottom:1px solid #eee6d8;padding:6px 8px;text-align:left;vertical-align:top}
+.numeral{font-variant-numeric:tabular-nums}
+@media (max-width:820px){.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body><div class="wrap">
+<h1>BL-17426: extract the dependency zips with Windows' tar.exe</h1>
+<div class="chips"><span id="pr-state">PR: draft</span><span>Preflight: clean</span><span>Decisions: none</span></div>
+<div class="links"><a href="https://github.com/BloomBooks/BloomDesktop/pull/9156">PR 9156</a><a href="https://github.com/BloomBooks/BloomDesktop/pull/9156/files">Files changed</a><a href="https://issues.bloomlibrary.org/youtrack/issue/BL-17426">BL-17426</a><a href="https://app.devin.ai/review/BloomBooks/BloomDesktop/pull/9156">Devin review</a></div>
+<div class="grid">
+<div>
+<div class="card"><h2>What this PR is about</h2>
+<p><b>Problem.</b> In the 2026-12-10 nightly, BloomE2E shards 1, 2, 3 and 10 failed in "Set up toolchains and dependencies" before Bloom was built, so none of their tests ran: <code>getDependencies-windows.sh</code> could not extract its four zips because "unzip is not installed". A developer whose Git for Windows updates will get the same failure from <code>init.sh</code>.</p>
+<p><b>Cause.</b> Git for Windows 2.56.1(2) no longer ships <code>unzip.exe</code> (2.56.1 did). GitHub's <code>windows-2025-vs2026</code> runner image carries it from release 20261207, the release the failing shards ran on.</p>
+<p><b>Fix.</b></p>
+<ul>
+<li>On master, the script tests each zip with <code>unzip -tqq</code> and extracts it with <code>unzip -uqo</code>. With this PR, it uses the <code>tar.exe</code> that Windows has shipped since Windows 10 1803: <code>tar -xOf</code> to nowhere checks every entry's CRC, and <code>tar -xf --keep-newer-files</code> replaces only older files, so a run with nothing new writes nothing.</li>
+<li>On master, a zip that unzip reports as bad is deleted so the next run refetches it. With this PR, a zip that tar reports as bad is deleted the same way; a missing or broken <code>tar.exe</code> leaves the zip alone.</li>
+<li>The check on zips borrowed from a sibling worktree uses the same tar test.</li>
+</ul></div>
+<div class="card"><h2>Quality gate</h2>
+<table>
+<tr><th>Check</th><th>Result</th></tr>
+<tr><td>Syntax (<code>bash -n</code>)</td><td>passed</td></tr>
+<tr><td>TypeScript, lint, C# tests</td><td>not run: no TypeScript or C# in the diff</td></tr>
+<tr><td>Related tests</td><td>the script has no test harness; the Bot verify run on a GitHub Windows runner set up with it and ran <span class="numeral">5 passed</span> (<a href="https://github.com/BloomBooks/BloomDesktop/actions/runs/48564929198">run 48564929198</a>), and local runs with no <code>unzip</code> on the PATH extracted, skipped unchanged files, and deleted a truncated zip</td></tr>
+<tr><td>E2E specs at nightly size (repo check)</td><td>did not apply: no spec in the diff</td></tr>
+<tr><td>Merge with master</td><td>already up to date</td></tr>
+</table></div>
+<div class="card"><h2>What changed this run</h2>
+<p>First run: the fix, made tar-only after the walkaround's review.</p></div>
+<div class="card"><h2>Reviewer outcomes</h2>
+<table>
+<tr><td>Local review (light)</td><td>clean; one caveat about tar's exit codes, folded into the design</td></tr>
+<tr><td>Walkaround + /simplify</td><td>made tar the only extractor, added <code>--keep-newer-files</code>, fixed stale comments; no proposals</td></tr>
+<tr><td>Devin</td><td>complete: no bugs, no Investigate flags, one informational note</td></tr>
+<tr><td>Greptile</td><td>complete: "appears safe to merge", no findings</td></tr>
+<tr><td>CI</td><td>pr-automation passed; PRs here get no Windows build, hence the Bot verify run</td></tr>
+</table></div>
+<div class="card"><h2>Worth knowing</h2>
+<ul><li>The script's hash is in the CI cache key for the saved copy of the dependencies, so until a run on master saves a new copy, a night when build.palaso.org is down has no cached fallback.</li></ul></div>
+</div>
+<div><div class="card"><h2>Open decisions</h2><p>None. The PR changes build setup, not product code, so it waits for a person's review.</p></div></div>
+</div>
+</div></body>
+</html>
