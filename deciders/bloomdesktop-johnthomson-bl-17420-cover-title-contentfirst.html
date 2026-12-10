@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BL-17420 Preflight Report</title>
+<style>
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:#faf8f4;color:#2a2722;font:15px/1.55 -apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+h1,h2,h3{font-family:Georgia,"Times New Roman",serif;font-weight:600;line-height:1.25;margin:0 0 .5em}
+h1{font-size:1.5rem}h2{font-size:1.15rem}h3{font-size:1rem;margin-top:1em}
+a{color:#1f5f8b}
+.wrap{max-width:1200px;margin:0 auto;padding:24px 16px}
+header{margin-bottom:20px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.chip{display:inline-block;border:1px solid #d8d2c6;background:#fff;border-radius:999px;padding:2px 12px;font-size:.85rem}
+.chip.ok{border-color:#8fb996;background:#f1f8f2}
+.grid{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:20px}
+.grid>*{min-width:0}
+@media (max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
+.card{background:#fff;border:1px solid #e2ddd2;border-radius:8px;padding:16px 18px;margin-bottom:16px}
+table{border-collapse:collapse;width:100%}
+th,td{text-align:left;vertical-align:top;padding:6px 8px;border-bottom:1px solid #eee8dc}
+th{font-weight:600;font-size:.9rem}
+.tw{overflow-x:auto}
+.numeral{font-family:Consolas,Menlo,monospace;font-variant-numeric:tabular-nums}
+.pass{color:#2d6a36;font-weight:600}
+code{font-family:Consolas,Menlo,monospace;font-size:.9em;background:#f4f1ea;padding:0 3px;border-radius:3px}
+ul{padding-left:1.2em}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+<h1>BL-17420: language-role classes stay out of the data div</h1>
+<p>Preflight run on 2026-12-10 for branch <code>JohnThomson-BL-17420-cover-title-contentfirst</code> at <span class="numeral">533115ee9d</span>. Every gate and reviewer came back clean, and nothing is waiting on a decision.</p>
+<div class="chips">
+<!-- pr-state:begin --><span class="chip" data-pr-state="draft">Draft PR</span><!-- pr-state:end -->
+<span class="chip ok">Mergeable</span>
+<span class="chip ok">Bots quiet</span>
+<span class="chip ok">0 decisions waiting</span>
+</div>
+<div class="chips">
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9182" target="_blank" rel="noopener">PR #9182</a>
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9182/files" target="_blank" rel="noopener">Files changed</a>
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9182/commits" target="_blank" rel="noopener">Commits</a>
+<a class="chip" href="https://issues.bloomlibrary.org/youtrack/issue/BL-17420" target="_blank" rel="noopener">BL-17420</a>
+<a class="chip" href="https://devinreview.com/BloomBooks/BloomDesktop/pull/9182" target="_blank" rel="noopener">Devin review</a>
+</div>
+</header>
+
+<div class="grid">
+<main>
+<section class="card">
+<h2>What this PR is about</h2>
+<h3>Problem</h3>
+<p>In a developer or alpha build, entering the Edit tab and leaving it within about a second showed "Bloom has changes to this book that it did not save". It happened only on the first Edit visit to a book in a session, when the user left before the page loaded. In memory, the title page's title had lost the class <code>bloom-contentFirst</code>, which the file on disk still had. Nothing was lost, but nothing would ever write that change either.</p>
+<h3>Cause</h3>
+<p>The title page's title got <code>bloom-contentFirst</code> only by copying. Saving copied the cover title's classes into the data div's <code>bookTitle</code> entry, and from there into every <code>bookTitle</code> box. The first Edit visit reruns the language-class update, which removes every <code>bloom-content*</code> class and adds back only those that fit the box. It took the class off the title page without setting a save flag. If the page loaded first, the full save on leaving copied the class back, which hid the problem.</p>
+<h3>What the PR does</h3>
+<ul>
+<li>On master, the data div skips five <code>bloom-content*</code> classes and copies the newer ones (<code>First</code>, <code>Second</code>, <code>Third</code>, <code>CL1</code>). With this PR, it will skip every class starting with <code>bloom-content</code>, now one constant, <a href="https://github.com/BloomBooks/BloomDesktop/blob/533115ee9d382d84681366932695ce5d86ebb752/src/BloomExe/Book/TranslationGroupManager.cs#L36" target="_blank" rel="noopener"><code>TranslationGroupManager.kLanguageRoleClassPrefix</code></a>, which <a href="https://github.com/BloomBooks/BloomDesktop/blob/533115ee9d382d84681366932695ce5d86ebb752/src/BloomExe/Book/BookData.cs#L1787" target="_blank" rel="noopener"><code>BookData.IsClassNotToCopy</code></a> uses too.</li>
+<li>On master, a book saved by an earlier Bloom keeps those classes in its data div. With this PR, Bloom will remove them from the entry the next time it updates the data div, so such a book's title page loses <code>bloom-contentFirst</code> once, when selected, and that change is saved.</li>
+<li>New tests: the card's reproducing unit test, moved into <code>TranslationGroupManagerTests</code>; a <code>BookDataTests</code> test of the copy rule; and an e2e spec that leaves the first Edit visit while it holds the page's load report. All three failed with the fix disabled.</li>
+</ul>
+</section>
+
+<section class="card">
+<h2>Quality gate</h2>
+<div class="tw"><table>
+<tr><th>Check</th><th>Result</th></tr>
+<tr><td>C# build</td><td class="pass">pass</td></tr>
+<tr><td>C# tests (Book, Publish, Spreadsheet namespaces)</td><td><span class="pass">pass</span> <span class="numeral">2301 passed · 1 skipped</span></td></tr>
+<tr><td>E2E typecheck (<code>tsc --noEmit</code>)</td><td class="pass">pass</td></tr>
+<tr><td>E2E repo check: changed spec at the nightly window size, headless</td><td><span class="pass">pass</span> <span class="numeral">1 passed</span></td></tr>
+<tr><td>Front-end (vitest) tests</td><td>not run: the diff changes no front-end code</td></tr>
+<tr><td>Merge with master</td><td class="pass">clean</td></tr>
+<tr><td>CI (<code>pr-automation</code>)</td><td class="pass">pass</td></tr>
+</table></div>
+</section>
+
+<section class="card">
+<h2>What changed this run</h2>
+<p>Took the card's failing unit test from the BL-17420-title-contentfirst branch, wrote the fix, a BookData test and an e2e spec, then merged master. The walkaround's <code>/simplify</code> pass moved the card's test into <code>TranslationGroupManagerTests</code>, shared the prefix constant and made the e2e spec cheaper. Greptile's one finding made the spec hold the page's load report, so it always leaves Edit before the page loads. <a href="https://github.com/BloomBooks/BloomDesktop/pull/9182/commits" target="_blank" rel="noopener">Commits</a>.</p>
+</section>
+
+<section class="card">
+<h2>Reviewer outcomes</h2>
+<div class="tw"><table>
+<tr><th>Reviewer</th><th>Outcome</th></tr>
+<tr><td>Local review (light sub-agent pass)</td><td>Clean: no findings.</td></tr>
+<tr><td>Walkaround</td><td><code>/simplify</code> ran: 6 changes kept (shared prefix constant, test moved into <code>TranslationGroupManagerTests</code>, assertions that could not fail removed, cheaper e2e setup, trimmed comments), no proposals.</td></tr>
+<tr><td>Devin</td><td>Complete on 533115ee9d (and earlier on 78772044b8): no bugs and nothing to investigate; two informational notes, both consistent with the change.</td></tr>
+<tr><td>Greptile</td><td>Complete on 78772044b8: one finding, that the e2e spec could miss leaving before the page loads. It was <a href="https://github.com/BloomBooks/BloomDesktop/pull/9182#discussion_r4880204849" target="_blank" rel="noopener">fixed and resolved</a>. Greptile does not re-review draft pushes, so it has not reviewed 533115ee9d, which changed only that spec.</td></tr>
+<tr><td>CI</td><td>Complete: <code>pr-automation</code> passed.</td></tr>
+</table></div>
+</section>
+
+<section class="card">
+<h2>Worth knowing</h2>
+<ul>
+<li>Bloom Player was not checked for any use of <code>bloom-contentFirst</code> on the title page. Bloom's own styles scope it to the front cover. The test-ideas comment asks a tester to compare an older book's title page in the BloomPUB preview.</li>
+<li>On master, <code>pnpm typecheck</code> in <code>src/BloomE2E</code> fails on a bare-number deadline in <code>decodable-reader-setup-tool-font-size.spec.ts:139</code>, which this PR does not touch. <code>tsc</code> itself passes.</li>
+</ul>
+</section>
+</main>
+
+<aside>
+<section class="card">
+<h2>Open decisions</h2>
+<p>None. Nothing in this run needs your decision; the next step is your own review of the PR.</p>
+</section>
+</aside>
+</div>
+</div>
+</body>
+</html>
