@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Preflight: BL-17449 table menu pointer (PR #9203)</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#faf8f4;color:#222;font:15px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif;padding:24px}
+h1,h2,h3{font-family:Georgia,"Times New Roman",serif;font-weight:600}
+h1{font-size:22px;margin-bottom:8px}h2{font-size:18px;margin-bottom:10px}h3{font-size:15px;margin:12px 0 4px}
+.wrap{max-width:1200px;margin:0 auto}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.chip{display:inline-block;border:1px solid #ccc;border-radius:12px;padding:2px 10px;font-size:13px;background:#fff;color:#222;text-decoration:none}
+a.chip{color:#1a5fb4}
+.grid{display:grid;grid-template-columns:2fr 1fr;gap:18px;margin-top:16px}
+.grid>div{min-width:0}
+@media (max-width:900px){.grid{grid-template-columns:1fr}}
+.card{background:#fff;border:1px solid #ddd;border-radius:8px;padding:16px;margin-bottom:16px}
+p,li{margin-bottom:6px}ul{padding-left:20px}
+table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid #eee;padding:6px;text-align:left;vertical-align:top}
+.numeral{font-variant-numeric:tabular-nums;font-family:ui-monospace,Consolas,monospace}
+code{font-family:ui-monospace,Consolas,monospace;font-size:13px;background:#f3f1ec;padding:0 3px;border-radius:3px}
+</style></head><body><div class="wrap">
+<h1>Preflight report: BL-17449, a test that left the pointer on the Table menu</h1>
+<p>Preflight run by a Greenhouse Worker (work item 1573) on 2026-12-11. This is a change to tests only, and every check is clean.</p>
+<div class="chips">
+<!-- pr-state:begin --><span class="chip" data-pr-state="draft">Draft PR</span><!-- pr-state:end -->
+<span class="chip">Mergeable</span><span class="chip">Bots quiet</span><span class="chip">0 decisions waiting</span>
+</div>
+<div class="chips">
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9203">PR #9203</a>
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9203/files">Files changed</a>
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9203/commits">Commits</a>
+<a class="chip" href="https://issues.bloomlibrary.org/youtrack/issue/BL-17449">BL-17449</a>
+<a class="chip" href="https://devinreview.com/BloomBooks/BloomDesktop/pull/9203">Devin</a>
+</div>
+<div class="grid"><div>
+<div class="card"><h2>What this PR is about</h2>
+<h3>Problem</h3>
+<p>In the 2026-12-11 nightly, the <code>tables-ui-language.spec.ts</code> test "in Pseudo-English, the first table added to a page in Change Layout shows localized buttons and menus" failed. When it checked the Table menu, it found the entry "L1 - English" without Pseudo-English brackets. That entry belongs to the Languages submenu, which should not have been open, and the four tests after it were skipped.</p>
+<h3>Cause</h3>
+<p>The fault is in the test, not in Bloom. <code>openTableMenu</code> clicked the menu's pill and left the pointer where it clicked. When the window has too little room below the pill, the table library moves the menu up, so at the nightly's window size the menu covered its own pill, and the pointer rested on one of its items. That night the pointer was on the Languages row, whose submenu opens on hover.</p>
+<h3>What the PR does</h3>
+<ul><li>On master, <code>openTableMenu</code> leaves the pointer wherever the click put it, even on the menu that just opened. With this PR, when the pointer is on the open menu, <code>openTableMenu</code> moves it to just beside the menu and then waits for any submenu that the hover opened to close.</li></ul>
+</div>
+<div class="card"><h2>Quality gate</h2><table>
+<tr><th>Check</th><th>Result</th></tr>
+<tr><td>Typecheck (<code>tsc --noEmit</code> in src/BloomE2E)</td><td>Passed. The package's <code>typecheck</code> script also flags timeouts in 4 master files that this PR does not touch.</td></tr>
+<tr><td>Lint</td><td>Not applicable: eslint ignores the e2e folder.</td></tr>
+<tr><td>The failing test, reproduced</td><td>On master, with the menu pushed down 20 px, the test failed with the nightly's two strings. With the fix, it passed with the menu pushed down 10, 20 and 30 px.</td></tr>
+<tr><td><code>tables-ui-language.spec.ts</code> at the nightly size</td><td>The fixed test passed in all <span class="numeral">24</span> runs that reached it. Separately, one run had a worker crash, and one run had a Bloom "Cannot Find API Endpoint" during a restart in another test.</td></tr>
+<tr><td>Every <code>tables*.spec.ts</code></td><td><span class="numeral">89/89</span> passed on the final code. The run before that had one setup failure in <code>tables-cell-overflow.spec.ts</code>, and that file then passed three times in a row.</td></tr>
+<tr><td>C# and front-end unit tests</td><td>Not run: the PR changes no C# or front-end code.</td></tr>
+</table></div>
+<div class="card"><h2>Reviewers</h2><table>
+<tr><td>Local review (light)</td><td>Clean.</td></tr>
+<tr><td>Walkaround and /simplify</td><td>Four simplifications applied. They detect hover with <code>:hover</code>, find the point beside the menu in one page call, reuse <code>pageFrameOffset</code>, and look for the submenu within the menu. One proposal was skipped. No proposals were left for a decision.</td></tr>
+<tr><td>Devin</td><td>Complete on <code>0a064cdb</code>: 0 bugs, 0 investigate flags, 1 informational note.</td></tr>
+<tr><td>Greptile</td><td>Complete on <code>0a064cdb</code>: "safe to merge", no inline comments.</td></tr>
+<tr><td>CI</td><td>pr-automation passed.</td></tr>
+</table></div>
+</div><div>
+<div class="card"><h2>Open decisions</h2><p>None. The order lets a worker merge a pull request that changes only tests, so the worker will squash it and merge it. Then it will close the card.</p></div>
+</div></div></div></body></html>
