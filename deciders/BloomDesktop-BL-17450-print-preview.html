@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Preflight: BL-17450 Print waits for the PDF viewer (PR 9202)</title>
+<style>
+body{font-family:Segoe UI,system-ui,sans-serif;margin:0;background:#f6f7f9;color:#1d2330;line-height:1.5}
+header{background:#fff;border-bottom:1px solid #dde1e7;padding:18px 28px}
+h1{font-size:20px;margin:0 0 6px}
+.chip{display:inline-block;border:1px solid #c9d0da;border-radius:12px;padding:1px 10px;margin:4px 6px 0 0;font-size:13px;background:#fff}
+.ok{border-color:#7bb88a;background:#eef8f0}
+main{display:grid;grid-template-columns:2fr 1fr;gap:20px;padding:20px 28px}
+.card{background:#fff;border:1px solid #dde1e7;border-radius:6px;padding:14px 18px;margin-bottom:16px}
+h2{font-size:16px;margin:0 0 8px}h3{font-size:14px;margin:12px 0 4px}
+table{border-collapse:collapse;width:100%;font-size:14px}td,th{border-bottom:1px solid #eceff3;padding:5px 6px;text-align:left;vertical-align:top}
+a{color:#1a5fb4}
+</style>
+</head>
+<body>
+<header>
+<h1>Preflight report: BL-17450, Print waits for the PDF viewer to load the PDF</h1>
+<div>Run on 2026-12-11 by a Greenhouse Worker (work item 1574, Andrew Polk's machine, Opus 5.5) at commit <a href="https://github.com/BloomBooks/BloomDesktop/commit/618a5441c1d290cc2bbd141fda4915fb07378af9" target="_blank" rel="noopener">618a5441c1</a>. Clean: nothing waits on a decision.</div>
+<div>
+<!-- pr-state:begin --><span class="chip" data-pr-state="draft">Draft PR</span><!-- pr-state:end -->
+<span class="chip ok">Mergeable</span><span class="chip ok">Bots quiet</span><span class="chip ok">0 decisions waiting</span>
+</div>
+<div>
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9202" target="_blank" rel="noopener">PR #9202</a>
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9202/files" target="_blank" rel="noopener">Files changed</a>
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9202/commits" target="_blank" rel="noopener">Commits</a>
+<a class="chip" href="https://issues.bloomlibrary.org/youtrack/issue/BL-17450" target="_blank" rel="noopener">BL-17450</a>
+<a class="chip" href="https://devinreview.com/BloomBooks/BloomDesktop/pull/9202" target="_blank" rel="noopener">Devin review</a>
+</div>
+</header>
+<main>
+<div>
+<section class="card">
+<h2>What this PR is about</h2>
+<h3>Problem</h3>
+<p>In Publish &gt; PDF &amp; Print, clicking <b>Print...</b> soon after Bloom shows a new PDF can do nothing: no print dialog opens, and the preview stays blank with "0 of 0" pages until the user picks another mode. The nightly's booklet print instructions test hit this on GitHub's runner on 2026-12-11.</p>
+<h3>Cause</h3>
+<p>Print calls <code>print()</code> on the preview's iframe, which WebView2 fills with its built-in PDF viewer. A <code>print()</code> before that viewer has read the PDF opens no dialog. On master, Print turns on as soon as Bloom sends the PDF's path; even the iframe's load event comes before the viewer has the PDF. The viewer does say when it has loaded the PDF, with a <code>documentLoaded</code> message to a page that has posted to its <code>&lt;embed&gt;</code>.</p>
+<h3>What the PR does</h3>
+<ul>
+<li>On master, Print is enabled once the screen has a PDF path. With this PR, Print is enabled only after the current PDF's viewer says that it loaded the PDF; the page posts to the viewer every 100 ms until it answers.</li>
+<li>New: if the viewer has not answered within 10 s, Print turns on anyway, so a WebView2 that stopped sending <code>documentLoaded</code> leaves Print working as on master rather than off for good.</li>
+<li>On master, the screen draws the preview iframe itself. With this PR, each PDF gets its own <code>PdfPreview</code>, which owns the wait for its viewer, so a wait never outlives its PDF, also when a PDF after a cancel reuses an earlier path.</li>
+</ul>
+</section>
+<section class="card">
+<h2>Quality gate</h2>
+<table>
+<tr><th>Check</th><th>Result</th></tr>
+<tr><td>Typecheck (front end, BloomE2E)</td><td>passed</td></tr>
+<tr><td>Lint and Prettier (changed files)</td><td>passed</td></tr>
+<tr><td>TypeScript unit tests (vitest, PDFPrintPublish)</td><td>5 of 5 passed; the 2 new fallback tests fail on the code without the fallback</td></tr>
+<tr><td>E2E repo check at the nightly window size</td><td><code>pdf-print-waits-for-preview.spec.ts</code> and <code>booklet-print-instructions.spec.ts</code>: 4 of 4 passed</td></tr>
+<tr><td>C# tests</td><td>not run: no C# in the diff</td></tr>
+<tr><td>Merge with master</td><td>clean (master's changes touched only unrelated e2e tests)</td></tr>
+</table>
+</section>
+<section class="card">
+<h2>What changed this run</h2>
+<p>Added the 10 s fallback that Andrew Polk chose in the Greenhouse, with two unit tests; corrected the PR description's Risk Evaluation (the <code>documentLoaded</code> signal is not legacy: Chromium commit af6acaab76 keeps <code>initialize</code> for load notifications); fixed a stale comment on <code>choosePdfMode</code>; merged master. <a href="https://github.com/BloomBooks/BloomDesktop/commit/4c78949dda" target="_blank" rel="noopener">4c78949dda</a>, <a href="https://github.com/BloomBooks/BloomDesktop/commit/618a5441c1" target="_blank" rel="noopener">618a5441c1</a>.</p>
+</section>
+<section class="card">
+<h2>Reviewer outcomes</h2>
+<table>
+<tr><td>Local review (light sub-agent pass)</td><td>clean, no findings.</td></tr>
+<tr><td>Walkaround and /simplify</td><td>one change: the <code>choosePdfMode</code> doc comment now says that Print stays enabled for the showing PDF until Bloom makes the next one. No proposals.</td></tr>
+<tr><td>Devin</td><td>complete on 618a5441c1: no bugs, no flags to investigate, one informational note that needs no change. <a href="https://devinreview.com/BloomBooks/BloomDesktop/pull/9202" target="_blank" rel="noopener">Review page</a>.</td></tr>
+<tr><td>Greptile</td><td>complete on 618a5441c1 (re-triggered for the new fallback): no new findings; its three earlier findings were fixed and resolved in earlier runs.</td></tr>
+<tr><td>CI</td><td>pr-automation passed; Greptile check passed.</td></tr>
+<tr><td>Repo check: e2e specs at nightly size</td><td>passed, 4 of 4.</td></tr>
+</table>
+</section>
+</div>
+<div>
+<section class="card">
+<h2>Open decisions</h2>
+<p>None. The PR goes to a person for review.</p>
+</section>
+</div>
+</main>
+</body>
+</html>
