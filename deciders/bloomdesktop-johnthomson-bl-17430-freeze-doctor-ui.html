@@ -24,6 +24,7 @@ header{margin-bottom:20px}
 table{border-collapse:collapse;width:100%}
 th,td{text-align:left;vertical-align:top;padding:6px 8px;border-bottom:1px solid #eee8dc}
 th{font-weight:600}
+code{font-family:ui-monospace,Consolas,monospace;font-size:.9em;overflow-wrap:anywhere}
 .numeral{font-family:ui-monospace,Consolas,monospace;font-variant-numeric:tabular-nums}
 .pass{color:#2d7a45;font-weight:600}
 .meta{font-size:.85rem;color:#5d594f}
@@ -35,15 +36,15 @@ li{margin-bottom:.4em}
 <div class="wrap">
 <header>
 <h1>Freeze Doctor: gather more of what a freeze leaves behind, and give one freeze one card</h1>
-<p>Preflight on branch JohnThomson-BL-17430-Freeze-Doctor-UI finished at <span class="numeral">938ccd2c63</span>: the picture copy John asked for is built and tested, every gate is green, and two findings from the bots wait on John's decision.</p>
+<p>Preflight on branch JohnThomson-BL-17430-Freeze-Doctor-UI finished at <span class="numeral">b8060372c1</span>: John's two answers are built and tested, the bots' two new bugs are fixed, every gate is green, and two decisions wait on John.</p>
 <div class="chips">
 <!-- pr-state:begin --><span class="chip" data-pr-state="draft"><a href="https://github.com/BloomBooks/BloomDesktop/pull/9165" target="_blank" rel="noopener">Draft PR</a></span><!-- pr-state:end -->
 <span class="chip ok">Mergeable</span>
-<span class="chip ask">Bots: 2 findings for John</span>
+<span class="chip ask">1 bot finding for John</span>
 <span class="chip ask">2 decisions waiting</span>
 </div>
 <div class="chips links">
-<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9165" target="_blank" rel="noopener">PR #9165</a>
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9165" target="_blank" rel="noopener">PR 9165</a>
 <a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9165/files" target="_blank" rel="noopener">Files changed</a>
 <a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9165/commits" target="_blank" rel="noopener">Commits</a>
 <a class="chip" href="https://issues.bloomlibrary.org/youtrack/issue/BL-17430" target="_blank" rel="noopener">BL-17430</a>
@@ -56,16 +57,17 @@ li{margin-bottom:.4em}
 <div class="card">
 <h2>What this PR is about</h2>
 <h3>Purpose</h3>
-<p>Three freeze reports from one user on Bloom 6.5 (BL-17430, BL-17431, BL-17432) arrived with no stacks and no dump, so nothing said what Bloom's UI thread was stuck in, and the three freezes filed three cards. Each time, the person had chosen "Close the program", and Windows suspends a hung program while it writes its hang report, so by the time the Doctor gathered there was nothing left to read. The freezes came soon after a picture was added. This PR makes the Freeze Doctor and Bloom keep more of the evidence that such a freeze leaves behind, including the picture itself, and makes one freeze file one card.</p>
+<p>Three freeze reports from one user on Bloom 6.5 (BL-17430, BL-17431, BL-17432) arrived with no stacks and no dump, so nothing said what Bloom's UI thread was stuck in, and the three freezes filed three cards with three different fingerprints. Each time, the person had chosen "Close the program", and Windows suspends a hung program while it writes its hang report, so by the time the Doctor gathered, there was nothing left to read. All three freezes came 20–40 s after the person changed a picture. This PR makes the Freeze Doctor and Bloom keep more of the evidence that such a freeze leaves behind, including the picture itself, and makes one freeze file one card.</p>
 <h3>What the PR does</h3>
 <ul>
-<li><strong>Wait chains read when Bloom first looks frozen.</strong> On master, they are read only while gathering, so a closed Bloom's report has none. With this PR, they will be read when Bloom turns Suspect, just before the early dump, and a report about a Bloom that has gone will show them with the time they were read.</li>
-<li><strong>Graphics adapter and driver.</strong> On master, the report does not say which GPU or driver the machine has. With this PR, it will list each adapter with its driver version and date.</li>
-<li><strong>Heartbeats described by when each stopped.</strong> On master, two stale heartbeats read as "the whole process is wedged". With this PR, a UI heartbeat that stopped well before the background one will be reported as a UI freeze that Windows then suspended.</li>
-<li><strong>One freeze, one card.</strong> On master, each freeze reason has its own fingerprint, a second report from the same Bloom can be counted as a recurrence and lose its evidence, and a death during a freeze can be reported twice. With this PR, the freeze reasons will share a fingerprint family, a later report from the same Bloom will fold into the first as a follow-on, and the exit examination will be the only path that reports a death.</li>
-<li><strong>No collector can hold up a report.</strong> On master, a collector that blocks before it returns a task escapes its budget. With this PR, every collector will start on a task of its own.</li>
-<li><strong>Bloom logs each picture saved into a book</strong> (new): the chosen and saved sizes and how long processing took, for both the picture chooser and the AI image editor.</li>
-<li><strong>The picture itself goes into the report</strong> (new). <code>ImageUtils.ProcessAndSaveImageIntoFolder</code> records the picture's source path, its copy in the book, and when processing started and finished, in the Doctor's session file. When Bloom freezes or dies while a picture is being processed, or within 2 minutes after one finished, the report gets a section "The picture Bloom was working on" with a copy attached. The Doctor copies at most 30 MB, and only when 2 GB will still be free on its drive; when it leaves the picture out, the section says which limit stopped it, and a picture over 30 MB is named in the report's headline.</li>
+<li><strong>Wait chains read when Bloom first looks frozen.</strong> On master, the Doctor reads Windows' wait chains only while gathering a report, so a report about a Bloom that the person has already closed has none. With this PR, the Doctor will read them the moment Bloom turns Suspect, just before the early dump, and a report about a Bloom that has gone, or that goes while the report is being gathered, will show them with the time they were read. The dump waits for the read for at most 5 s, and the chains are kept in a task of their own, so a slow read does not cost the dump and a failed dump does not cost the chains.</li>
+<li><strong>Graphics adapter and driver.</strong> On master, the system section does not say which graphics hardware or driver the machine has, although WebView2 draws Bloom's pages through the GPU, and it lists Intel's <code>igfxEM</code> as a cloud-sync client. With this PR, the section will list each adapter with its driver version and date, and <code>igfxEM</code> is no longer counted as cloud sync.</li>
+<li><strong>Heartbeats described by when each stopped.</strong> On master, when both of Bloom's heartbeats are stale the report says the whole process is wedged. With this PR, when the UI heartbeat stopped at least 10 s before the background one, the report will say that the UI thread stopped first, and that Windows suspends a hung program while writing its hang report. That is what BL-17430's report showed.</li>
+<li><strong>One freeze, one card.</strong> On master, the fingerprint hashes the report's reason, so one stuck UI thread files a different card depending on whether the person waited, closed Bloom, or let the Doctor reach its threshold, and a second report from the same Bloom with the same fingerprint is counted as a recurrence, which throws its evidence away. With this PR, the three freeze reasons will share one fingerprint family; the outbox will fold any later report from the same Bloom into the first as a follow-on, keeping its body and files, which move in under the same lock as the metadata that lists them, unless the later report may not be filed (a simulated freeze, or one under a debugger), which always stays in a bundle of its own; and a freeze's death will no longer look for a late crash identity, which would give it a different fingerprint. On master, a death during a freeze is reported by the watcher ("UI froze, then the process died"), and the exit examination can report the same death again as an unproven exit, because Windows records a person closing a hung Bloom as a hang. With this PR, the exit examination will be the only path that reports a death: the watcher no longer raises a report for one, and the examination reports a Bloom that the watcher last saw alive Suspect or Frozen under the freeze's reason, whichever of the watcher and the discovery sweep noticed the death first.</li>
+<li><strong>No collector can hold up a report.</strong> On master, the gatherer's per-collector budget only applies once a collector has returned a task, so a collector that blocks first (the live wait-chain read, a stalled WMI query) holds up the whole report. With this PR, every collector will start on a task of its own, so the budget always applies.</li>
+<li><strong>Bloom logs each picture saved into a book.</strong> This is new. Bloom's log will get a <code>Picture saved into book:</code> line from <code>ImageUtils.ProcessAndSaveImageIntoFolder</code>, which every way of adding a picture goes through (the picture chooser and the AI image editor), with the chosen file's name and size, its pixel size as chosen (before any shrinking on import), the file it became, and how long processing and saving took. All three BL-17430 freezes came 20–40 s after a picture change, and the log could not tell a ten-megapixel photo from a small drawing.</li>
+<li><strong>The picture Bloom was working on goes into the report.</strong> This is new. On master, a report never includes the picture, although a picture Bloom cannot digest is a likely cause of a freeze or a crash and nobody can get it back from the user later. With this PR, Bloom will record the picture in the Doctor's session file where the person's choice arrives, before Bloom reads the file at all: a paste (from the file the clipboard names), the image chooser (including a GIF, which is copied as it is, and a WebP, which is converted first), and the AI image editor. The record notes the copy saved in the book once there is one, and when Bloom finished with the picture, whether it succeeded or not. A report about a freeze or a death will get a section "The picture Bloom was working on", which attaches the chosen file (or, if that is gone, the copy saved in the book) when Bloom was still working on it, or finished it within 2 minutes before Bloom first looked frozen; for a death, within 2 minutes before the report began. To keep the copy from filling the disk, it copies at most 30 MB, and only when the report's drive keeps 2 GB free afterwards. When a limit keeps the picture out, the section says which one, and a picture over 30 MB, or one Bloom was still working on, also gets a line at the top of the report.</li>
+<li><strong>A repeated freeze adds its picture to the card.</strong> This is new with the picture. On master, a report that repeats a problem already on a card adds at most a dump, and only to a card with none. With this PR, it will also attach its picture unless the card already has that picture (attached, or linked from the support bucket), uploading one too large to attach to the support bucket as a new card does, and a repeat that joins a report still waiting to be sent brings its picture into that report on the same terms. The Doctor names each copy after a hash of its bytes (<code>picture-&lt;hash&gt;-&lt;name&gt;</code>), so the same picture is recognised by its name and never attached twice; the comment on the card names the picture it adds.</li>
 </ul>
 </div>
 
@@ -73,29 +75,28 @@ li{margin-bottom:.4em}
 <h2>Quality gate</h2>
 <table>
 <tr><th>Check</th><th>Result</th></tr>
-<tr><td>C# build, Freeze Doctor app</td><td><span class="pass">pass</span> <span class="numeral">0 warnings · 0 errors</span></td></tr>
-<tr><td>C# tests, Freeze Doctor (whole project)</td><td><span class="pass">pass</span> <span class="numeral">359 passed</span></td></tr>
-<tr><td>C# tests, BloomTests (ImageUtils, PageEditingModel, AiImageEditorApi, ImageGalleryApi and FreezeDoctor tests: the Bloom tests the diff reaches)</td><td><span class="pass">pass</span> <span class="numeral">282 passed</span></td></tr>
-<tr><td>New tests fail without their fix</td><td><span class="pass">checked</span>: the picture-choice, death-window and ImageUtils recording tests each fail with the product change reverted</td></tr>
-<tr><td>TypeScript typecheck, lint, vitest</td><td>not run: no front-end code in the diff</td></tr>
-<tr><td>E2E specs at the nightly's window size (repo check)</td><td>did not apply: the diff changes no <code>src/BloomE2E/tests/*.spec.ts</code></td></tr>
-<tr><td>Merge with master</td><td><span class="pass">clean</span>, merged at <span class="numeral">04d194f3b9</span></td></tr>
+<tr><td>C# tests, Freeze Doctor (whole project)</td><td><span class="pass">pass</span> <span class="numeral">373 passed</span>, on the merged tree</td></tr>
+<tr><td>C# tests, BloomTests the diff reaches (ImageUtils, AiImageEditorApi, EditingView, ImageGalleryApi, PageEditingModel, FreezeDoctor)</td><td><span class="pass">pass</span> <span class="numeral">315 passed</span>, on the merged tree</td></tr>
+<tr><td>New tests fail without their fix</td><td><span class="pass">checked</span> for every new test this run, by reverting each fix</td></tr>
+<tr><td>Front-end lint and typecheck</td><td>passed in the commit hook on the merge; no front-end code of this PR's own</td></tr>
+<tr><td>E2E specs at the nightly's window size (repo check)</td><td>did not apply: the PR changes no <code>src/BloomE2E/tests/*.spec.ts</code></td></tr>
+<tr><td>Merge with master</td><td><span class="pass">merged</span> at <span class="numeral">b8060372c1</span>; one conflict, two sets of tests added at the end of <code>EditingViewTests.cs</code>, kept both</td></tr>
 </table>
 </div>
 
 <div class="card">
 <h2>What changed this run</h2>
-<p>Built the picture copy that John asked for and decided on (record in <code>ImageUtils</code>, a 2-minute window before Bloom turned Suspect, 30 MB and 2 GB limits that the report names when they stop a copy), with its tests. The light review found that a death's picture was judged against the moment the collector ran, minutes after a dump, rather than when the report began; that is fixed and has a test. See the <a href="https://github.com/BloomBooks/BloomDesktop/pull/9165/commits" target="_blank" rel="noopener">commits</a>.</p>
+<p>Built John's two answers: Bloom records the picture where the user picks it, and a repeated freeze adds its picture to the card unless the card already has it. Then fixed two bugs the bots found: a picture the card only <em>named</em> (in a failed-upload note or the recurrence comment) counted as delivered, and a report that may not be filed could join a pending report that will be. See the <a href="https://github.com/BloomBooks/BloomDesktop/pull/9165/commits" target="_blank" rel="noopener">commits</a>.</p>
 </div>
 
 <div class="card">
 <h2>Reviewer outcomes</h2>
 <table>
 <tr><th>Reviewer</th><th>Outcome</th></tr>
-<tr><td>Local review</td><td>Light sub-agent pass: one bug (the death's time window) found and fixed.</td></tr>
-<tr><td>Walkaround</td><td>Ran with /simplify on the picture work: 7 changes kept, 1 proposal, which is decision 1. On the comment-only commit after it, /simplify was not needed.</td></tr>
-<tr><td>Devin</td><td>Reviewed <span class="numeral">04d194f3b9</span>: two new findings, both right about what the code does; their threads stay open for decisions 1 and 2. Reviewed <span class="numeral">938ccd2c63</span>: nothing new.</td></tr>
-<tr><td>Greptile</td><td>Re-triggered; reviewed <span class="numeral">04d194f3b9</span>. Its missing-comments finding is fixed in <span class="numeral">938ccd2c63</span> and resolved; its "recording starts too late" finding is the same as decision 1 and stays open.</td></tr>
+<tr><td>Local review</td><td>Light sub-agent pass: two bugs found and fixed (a recurrence's picture over 8 MB was dropped; the AI editor recorded the PNG it then replaced with a JPEG).</td></tr>
+<tr><td>Walkaround</td><td>Ran with /simplify: 9 changes kept, no proposals. After the two bot fixes (one-line conditions with tests), /simplify was not needed.</td></tr>
+<tr><td>Devin</td><td>Reviewed <span class="numeral">fae79c6c44</span>: two new findings; one fixed, one is decision 1. Reviewed <span class="numeral">adca8e345a</span>: nothing new. On <span class="numeral">2c66127b99</span> its job completed but never produced findings, so an Opus sub-agent reviewed that commit's change instead: clean. Status on the merge commit <span class="numeral">b8060372c1</span>, which changes none of the PR's own code: see the chat.</td></tr>
+<tr><td>Greptile</td><td>Re-triggered; reviewed <span class="numeral">fae79c6c44</span>: two findings, both fixed and resolved.</td></tr>
 <tr><td>CI</td><td>pr-automation passed. Reviewable waits on a human reviewer.</td></tr>
 </table>
 </div>
@@ -103,8 +104,7 @@ li{margin-bottom:.4em}
 <div class="card">
 <h2>Worth knowing</h2>
 <ul>
-<li>The picture copy happens only while the Doctor gathers a freeze or death report, never on Bloom's side, so a user who never freezes pays nothing but a small session-file write per picture.</li>
-<li>Nobody has yet run a simulated freeze against a real Bloom with this build; the tester's notes on BL-17430 ask for that, including a freeze right after Change Picture.</li>
+<li>Nobody has yet run a simulated freeze against a real Bloom with this build; the tester's notes on BL-17430 ask for that, including a freeze right after a paste and after choosing a GIF.</li>
 <li>Freeze fingerprints change, so the first freeze report after this ships opens a new card rather than adding to an existing one.</li>
 </ul>
 </div>
@@ -114,8 +114,8 @@ li{margin-bottom:.4em}
 <div class="card">
 <h2>Open decisions</h2>
 <ol>
-<li><strong>Should Bloom record the picture where the user picks it, rather than inside <code>ImageUtils.ProcessAndSaveImageIntoFolder</code>?</strong> As built, a picture that hangs Bloom while it is being opened or converted, before saving starts, and a GIF from the image gallery, are not recorded, so such a freeze's report carries no picture. Raised by Devin (<a href="https://github.com/BloomBooks/BloomDesktop/pull/9165#discussion_r4880020204" target="_blank" rel="noopener">thread</a>), Greptile, and the walkaround.</li>
-<li><strong>When a freeze repeats a problem that already has a card, should its picture be added to the card?</strong> As built, the recurrence rule attaches only a dump, and only to a card with none, so a repeat freeze's picture is dropped. Raised by Devin (<a href="https://github.com/BloomBooks/BloomDesktop/pull/9165#discussion_r4880020533" target="_blank" rel="noopener">thread</a>).</li>
+<li><strong>Should a card stop collecting new pictures after it has some?</strong> Each repeat adds a picture the card does not have yet, so a card grows by one per <em>different</em> picture, with no per-card limit. Raised by Devin (<a href="https://github.com/BloomBooks/BloomDesktop/pull/9165#discussion_r4881110496" target="_blank" rel="noopener">thread</a>). Recommended: leave as is.</li>
+<li><strong>May the paste and image-chooser handlers stay without a test that they record the picture before decoding it?</strong> Each is one <code>using</code> line at the top of the handler, and everything it calls is tested; a test needs a running Bloom. Until decided, the PR's <code>Test of the change:</code> line reads "awaiting". Recommended: accept them untested.</li>
 </ol>
 <p class="meta">The form with options, risks and estimated sizes is in the chat.</p>
 </div>
