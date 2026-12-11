@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preflight: PR 9201</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#faf8f4;color:#2a2a2a;font:15px/1.55 -apple-system,"Segoe UI",Roboto,sans-serif;padding:24px 16px}
+h1,h2,h3{font-family:Georgia,"Times New Roman",serif;font-weight:600}
+h1{font-size:1.5rem;margin-bottom:6px}
+h2{font-size:1.15rem;margin-bottom:10px}
+h3{font-size:1rem;margin:12px 0 4px}
+.wrap{max-width:1150px;margin:0 auto}
+.grid{display:grid;grid-template-columns:2fr 1fr;gap:18px;margin-top:16px}
+.grid>*{min-width:0}
+@media (max-width:820px){.grid{grid-template-columns:1fr}}
+.card{background:#fff;border:1px solid #e2ddd3;border-radius:8px;padding:16px 18px;margin-bottom:16px}
+.chip{display:inline-block;border:1px solid #cfc8ba;border-radius:999px;padding:2px 10px;margin:4px 6px 0 0;font-size:.85rem;background:#fff}
+.chip.ok{border-color:#2e7d32;color:#2e7d32}
+a{color:#1f5f8b}
+ul{margin:6px 0 0 20px}
+li{margin:3px 0}
+table{border-collapse:collapse;width:100%}
+td,th{border-bottom:1px solid #eee;padding:6px 8px;text-align:left;vertical-align:top}
+.numeral{font-family:Consolas,monospace;font-variant-numeric:tabular-nums}
+p+p{margin-top:8px}
+</style>
+</head>
+<body><div class="wrap">
+<h1>Preflight: Import Recording asks before replacing only when the box has a recording</h1>
+<p>Product fix from Greenhouse work item 1572 for BL-17448, squashed to one commit (402a22dfcc) and ready for a person's review. Every reviewer has finished; nothing is waiting on a decision.</p>
+<div>
+<!-- pr-state:begin --><span class="chip" data-pr-state="ready">Ready for review</span><!-- pr-state:end -->
+<span class="chip ok">Mergeable</span><span class="chip ok">Bots quiet</span><span class="chip">0 decisions waiting</span>
+</div>
+<div>
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9201" target="_blank" rel="noopener">PR #9201</a>
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9201/files" target="_blank" rel="noopener">Files changed</a>
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9201/commits" target="_blank" rel="noopener">Commits</a>
+<a class="chip" href="https://issues.bloomlibrary.org/youtrack/issue/BL-17448" target="_blank" rel="noopener">BL-17448</a>
+<a class="chip" href="https://devinreview.com/BloomBooks/BloomDesktop/pull/9201" target="_blank" rel="noopener">Devin review</a>
+</div>
+<div class="grid">
+<div>
+<section class="card">
+<h2>What this PR is about</h2>
+<h3>Problem</h3>
+<p>In the 2026-12-11 nightly, TC 167 imported a recording into the first of two text boxes, ran Adjust Timings, then pressed Import Recording on the second box. Bloom asked "Replace with new audio?" although the second box had no recording, and nothing answered, so the import never happened. The reverse could happen too: moving to a box with a recording and pressing Import Recording at once, or moving there while Bloom was still answering, replaced that recording without asking.</p>
+<h3>Cause</h3>
+<p>On master, Import Recording decides whether to ask from the Talking Book tool's cached Play-button status, which changes only once Bloom has answered whether the newly selected box has a recording. For a moment after moving to another box it still describes the box that was left.</p>
+<h3>What the PR does</h3>
+<ul>
+<li>On master, the question depends on the cached status. With this PR, pressing Import Recording asks Bloom whether the element that the import will write to has a recording, and asks the question only then; if the person moves to another box while Bloom answers, Bloom is asked about that box instead.</li>
+<li>On master, the e2e helper <code>replaceNarrationByImport</code> accepts a silent replacement. With this PR, it requires the question and checks the recording is untouched until it is answered.</li>
+<li>New: <code>import-recording-replace-question.spec.ts</code> holds Bloom's status answers until Import Recording is pressed and covers three cases; all three fail with master's code.</li>
+</ul>
+</section>
+<section class="card">
+<h2>What changed this run</h2>
+<p>The run fixed Devin's and Greptile's finding about a move to another box during the check, replaced the tests' fixed five-second delay with a hold released at the Import press, filed BL-17454 for a behavior Devin raised that master already has, and squashed the branch to one commit. <a href="https://github.com/BloomBooks/BloomDesktop/pull/9201/commits">Commits</a>.</p>
+</section>
+<section class="card">
+<h2>Worth knowing</h2>
+<ul>
+<li>Importing a whole-box recording over a box's sentence recordings replaces them without asking, as on master. Whether it should ask is <a href="https://issues.bloomlibrary.org/youtrack/issue/BL-17454">BL-17454</a>.</li>
+<li>TC 810's video-trim test in <code>duplicate-page-media.spec.ts</code> failed here under parallel load, and also failed on master in the same nightly; it imports nothing.</li>
+</ul>
+</section>
+</div>
+<div>
+<section class="card">
+<h2>Quality gate</h2>
+<table>
+<tr><td>TypeScript typecheck</td><td>pass</td></tr>
+<tr><td>ESLint</td><td>pass (only warnings already on master)</td></tr>
+<tr><td>Vitest (Talking Book)</td><td class="numeral">266 passed</td></tr>
+<tr><td>E2E related specs</td><td>new spec 3/3, also at the nightly window size; TC 167, TC 511 and the other import specs pass</td></tr>
+<tr><td>C# tests</td><td>not run: no C# in the diff</td></tr>
+<tr><td>Merge with master</td><td>clean (squashed onto d0d41a2863)</td></tr>
+</table>
+</section>
+<section class="card">
+<h2>Reviewers</h2>
+<table>
+<tr><td>Local review</td><td>Light sub-agent pass: clean.</td></tr>
+<tr><td>Walkaround</td><td>Three passes with /simplify; helpers reused, test setup shared, the hold released from the Import press.</td></tr>
+<tr><td>Devin</td><td>Complete on f9debe6c4c. Two findings: one fixed; one filed as BL-17454. Threads resolved.</td></tr>
+<tr><td>Greptile</td><td>Complete on f9debe6c4c: no new issues; its two earlier findings fixed.</td></tr>
+<tr><td>CI</td><td>pr-automation and Greptile Review pass.</td></tr>
+<tr><td>Repo check: new e2e spec at nightly size</td><td>passed</td></tr>
+</table>
+</section>
+</div>
+</div>
+</div></body></html>
