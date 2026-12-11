@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preflight: bloom-player PR 468 (BL-17458)</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#faf8f4;color:#2a2722;font:15px/1.55 -apple-system,"Segoe UI",Roboto,sans-serif;padding:28px}
+h1,h2,h3{font-family:Georgia,"Times New Roman",serif;font-weight:600}
+h1{font-size:24px;margin-bottom:6px}
+h2{font-size:18px;margin-bottom:10px}
+h3{font-size:15px;margin:12px 0 4px}
+p,li{margin-bottom:6px}
+ul{padding-left:20px}
+a{color:#2d5f8b}
+.wrap{max-width:1200px;margin:0 auto}
+.grid{display:grid;grid-template-columns:2fr 1fr;gap:20px;margin-top:18px}
+.grid>*{min-width:0}
+@media (max-width:900px){.grid{grid-template-columns:1fr}}
+.card{background:#fff;border:1px solid #e4dfd6;border-radius:8px;padding:18px 20px;margin-bottom:18px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.chip{display:inline-block;border:1px solid #d8d1c4;border-radius:14px;padding:2px 12px;font-size:13px;background:#fff;text-decoration:none;color:#2a2722}
+.chip.ok{border-color:#8bb48b;background:#f1f8f0}
+table{border-collapse:collapse;width:100%}
+td,th{border-bottom:1px solid #eee7da;padding:6px 8px;text-align:left;vertical-align:top}
+.numeral{font-family:Consolas,monospace;font-variant-numeric:tabular-nums}
+code{font-family:Consolas,monospace;font-size:13px;background:#f3efe7;padding:0 3px;border-radius:3px}
+</style>
+</head>
+<body><div class="wrap">
+<h1>Preflight: a canvas table cell gets a scroll bar like any other text box</h1>
+<p>bloom-player, branch <code>BL-17458-table-cell-scroll</code>, at <a href="https://github.com/BloomBooks/bloom-player/commit/337c081e91cfe2ffe5a3b3fd0c3dfa1b344c49ed" target="_blank" rel="noopener"><code>337c081</code></a>. Every gate and reviewer came back clean; nothing is waiting on a decision.</p>
+<div class="chips">
+<!-- pr-state:begin --><span class="chip" data-pr-state="draft"><a href="https://github.com/BloomBooks/bloom-player/pull/468" target="_blank" rel="noopener">Draft PR</a></span><!-- pr-state:end -->
+<span class="chip ok">Mergeable</span>
+<span class="chip ok">Bots quiet</span>
+<span class="chip ok">0 decisions waiting</span>
+</div>
+<div class="chips">
+<a class="chip" href="https://github.com/BloomBooks/bloom-player/pull/468" target="_blank" rel="noopener">PR #468</a>
+<a class="chip" href="https://github.com/BloomBooks/bloom-player/pull/468/files" target="_blank" rel="noopener">Files changed</a>
+<a class="chip" href="https://github.com/BloomBooks/bloom-player/pull/468/commits" target="_blank" rel="noopener">Commits</a>
+<a class="chip" href="https://issues.bloomlibrary.org/youtrack/issue/BL-17458" target="_blank" rel="noopener">BL-17458</a>
+<a class="chip" href="https://devinreview.com/BloomBooks/bloom-player/pull/468" target="_blank" rel="noopener">Devin review</a>
+<a class="chip" href="https://reviewable.io/reviews/BloomBooks/bloom-player/468" target="_blank" rel="noopener">Reviewable</a>
+</div>
+
+<div class="grid">
+<div>
+<section class="card">
+<h2>What this PR is about</h2>
+<h3>Problem</h3>
+<p>When the text in a cell of a table that Bloom inserted on a canvas runs a little past the bottom of the cell, the overflowing part is clipped, and no scroll bar shows the reader that there is more. This happens in Bloom Player and in Bloom's Edit tab, which uses the same code. A cell of a table that is not on a canvas already gets a scroll bar as soon as its text overflows.</p>
+<h3>Cause</h3>
+<p><code>addScrollbarsToPage</code> lets a speech bubble overflow by up to about a third of a line before it adds a scroll bar, because a bubble is sized to just fit its text. On master, the code counts every text box inside a canvas element as a bubble. A table on a canvas is itself a canvas element, so its cells got the bubble's leniency, though a cell is sized like any other text box.</p>
+<h3>What the PR does</h3>
+<ul>
+<li>On master, a text box is a bubble whenever any canvas element encloses it. With this PR, a text box is a bubble only when the nearest canvas element or table cell around it is a canvas element, the same rule as Bloom Desktop's <code>isInCanvasElementOutsideTableCell</code>. So a canvas table's cell gets a scroll bar on the same terms as any other box, and a bubble in a canvas inside a cell is still a bubble.</li>
+<li>On master, this decision is made again for each paragraph checked. With this PR, it is made once per text box.</li>
+<li>New: <code>src/shared/scrolling.test.ts</code>, whose canvas-table-cell case fails on master.</li>
+</ul>
+</section>
+
+<section class="card">
+<h2>Quality gate</h2>
+<table>
+<tr><th>Check</th><th>Result</th></tr>
+<tr><td>Typecheck (<code>tsc --noEmit</code>)</td><td>pass</td></tr>
+<tr><td>Lint</td><td>not run: the repo's ESLint config covers only the built bundle, not <code>src/</code>; Prettier check on the changed files passes</td></tr>
+<tr><td>Vitest, related to the change</td><td>pass, <span class="numeral">4 files · 40 tests</span>; the new canvas-cell case confirmed failing against master's <code>scrolling.ts</code></td></tr>
+<tr><td>Playwright e2e</td><td>not run: preflight runs no e2e specs here unless a repo check names them</td></tr>
+<tr><td>Repo check: player runs in the oldest supported Chrome</td><td>pass: <code>build:standalone</code> then <code>test:old-chromium</code>, "All books ran in Chrome 54."</td></tr>
+<tr><td>Merge with master</td><td>already up to date; mergeable</td></tr>
+</table>
+</section>
+
+<section class="card">
+<h2>What changed this run</h2>
+<p>The walkaround made <code>isBubble</code> a one-line rule matching Bloom Desktop's, computed once per text box, and trimmed the test's hand-written mock (<a href="https://github.com/BloomBooks/bloom-player/commit/337c081e91cfe2ffe5a3b3fd0c3dfa1b344c49ed" target="_blank" rel="noopener">337c081</a>). The PR description was rewritten with preflight's narrative and reviewer sections, and test ideas were posted on the card.</p>
+</section>
+
+<section class="card">
+<h2>Reviewer outcomes</h2>
+<table>
+<tr><td>Local review (light sub-agent pass)</td><td>clean, no findings.</td></tr>
+<tr><td>Walkaround</td><td>2 changes, 0 proposals; <code>/simplify</code> ran (4 agents).</td></tr>
+<tr><td>Devin</td><td>complete at <code>337c081</code>: no bugs, no flags.</td></tr>
+<tr><td>Other review bots</td><td>none active on this repo.</td></tr>
+<tr><td>CI</td><td>no CI checks run on this repo's PRs; the only status is Reviewable's human-review status.</td></tr>
+</table>
+</section>
+
+<section class="card">
+<h2>Worth knowing</h2>
+<ul>
+<li>Open bloom-player <a href="https://github.com/BloomBooks/bloom-player/pull/451" target="_blank" rel="noopener">PR 451</a> (BL-17178) also creates <code>src/shared/scrolling.test.ts</code>; whichever merges second will need that file reconciled.</li>
+<li>Bloom Desktop takes the fix only through a later bloom-player bump PR on BL-17458.</li>
+</ul>
+</section>
+</div>
+
+<div>
+<section class="card">
+<h2>Open decisions</h2>
+<p>None. The PR is ready for your own review.</p>
+</section>
+</div>
+</div>
+</div></body>
+</html>
