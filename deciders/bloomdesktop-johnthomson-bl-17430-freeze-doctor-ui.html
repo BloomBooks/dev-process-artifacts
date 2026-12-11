@@ -36,12 +36,12 @@ li{margin-bottom:.4em}
 <div class="wrap">
 <header>
 <h1>Freeze Doctor: gather more of what a freeze leaves behind, and give one freeze one card</h1>
-<p>Preflight on branch JohnThomson-BL-17430-Freeze-Doctor-UI finished at <span class="numeral">b8060372c1</span>: John's two answers are built and tested, the bots' two new bugs are fixed, every gate is green, and John has answered both open decisions (2026-12-11).</p>
+<p>Preflight on branch JohnThomson-BL-17430-Freeze-Doctor-UI finished at <span class="numeral">2c5e34c1b6</span>: the session file is now written on a thread of its own, Greptile's one new finding is fixed, every gate is green, and nothing waits on John but his review.</p>
 <div class="chips">
 <!-- pr-state:begin --><span class="chip" data-pr-state="draft"><a href="https://github.com/BloomBooks/BloomDesktop/pull/9165" target="_blank" rel="noopener">Draft PR</a></span><!-- pr-state:end -->
 <span class="chip ok">Mergeable</span>
 <span class="chip ok">Bots: all threads resolved</span>
-<span class="chip ok">Decisions made</span>
+<span class="chip ok">No decisions waiting</span>
 </div>
 <div class="chips links">
 <a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9165" target="_blank" rel="noopener">PR 9165</a>
@@ -67,7 +67,8 @@ li{margin-bottom:.4em}
 <li><strong>No collector can hold up a report.</strong> On master, the gatherer's per-collector budget only applies once a collector has returned a task, so a collector that blocks first (the live wait-chain read, a stalled WMI query) holds up the whole report. With this PR, every collector will start on a task of its own, so the budget always applies.</li>
 <li><strong>Bloom logs each picture saved into a book.</strong> This is new. Bloom's log will get a <code>Picture saved into book:</code> line from <code>ImageUtils.ProcessAndSaveImageIntoFolder</code>, which every way of adding a picture goes through (the picture chooser and the AI image editor), with the chosen file's name and size, its pixel size as chosen (before any shrinking on import), the file it became, and how long processing and saving took. All three BL-17430 freezes came 20–40 s after a picture change, and the log could not tell a ten-megapixel photo from a small drawing.</li>
 <li><strong>The picture Bloom was working on goes into the report.</strong> This is new. On master, a report never includes the picture, although a picture Bloom cannot digest is a likely cause of a freeze or a crash and nobody can get it back from the user later. With this PR, Bloom will record the picture in the Doctor's session file where the person's choice arrives, before Bloom reads the file at all: a paste (from the file the clipboard names), the image chooser (including a GIF, which is copied as it is, and a WebP, which is converted first), and the AI image editor. The record notes the copy saved in the book once there is one, and when Bloom finished with the picture, whether it succeeded or not. A report about a freeze or a death will get a section "The picture Bloom was working on", which attaches the chosen file (or, if that is gone, the copy saved in the book) when Bloom was still working on it, or finished it within 2 minutes before Bloom first looked frozen; for a death, within 2 minutes before the report began. To keep the copy from filling the disk, it copies at most 30 MB, and only when the report's drive keeps 2 GB free afterwards. When a limit keeps the picture out, the section says which one, and a picture over 30 MB, or one Bloom was still working on, also gets a line at the top of the report.</li>
-<li><strong>A repeated freeze adds its picture to the card.</strong> This is new with the picture. On master, a report that repeats a problem already on a card adds at most a dump, and only to a card with none. With this PR, it will also attach its picture unless the card already has that picture (attached, or linked from the support bucket), uploading one too large to attach to the support bucket as a new card does, and a repeat that joins a report still waiting to be sent brings its picture into that report on the same terms. The Doctor names each copy after a hash of its bytes (<code>picture-&lt;hash&gt;-&lt;name&gt;</code>), so the same picture is recognised by its name and never attached twice; the comment on the card names the picture it adds.</li>
+<li><strong>The session file is written on a thread of its own.</strong> On master, every change to the Doctor's session file is written to disk at once, under the session lock, by whichever thread made it. The picture record makes the UI thread one of those threads, so with this PR a new background writer will write the file instead, keeping only the newest version, and only startup, arming a simulated failure, exit and a crash will wait for the file to be on disk.</li>
+<li><strong>A repeated freeze adds its picture to the card.</strong> This is new with the picture. On master, a report that repeats a problem already on a card adds at most a dump, and only to a card with none. With this PR, it will also attach its picture unless the card already has that picture (attached, or linked from the support bucket), uploading one too large to attach to the support bucket as a new card does, and a repeat that joins a report still waiting to be sent brings its picture into that report on the same terms. The Doctor names each copy after a hash of its bytes (<code>picture-&lt;hash&gt;.&lt;extension&gt;</code>, leaving out the file's own name, which the report gives), so the same picture is recognised by its name and never attached twice, even when it came from files with different names; the comment on the card names the picture it adds.</li>
 </ul>
 </div>
 
@@ -75,28 +76,28 @@ li{margin-bottom:.4em}
 <h2>Quality gate</h2>
 <table>
 <tr><th>Check</th><th>Result</th></tr>
-<tr><td>C# tests, Freeze Doctor (whole project)</td><td><span class="pass">pass</span> <span class="numeral">373 passed</span>, on the merged tree</td></tr>
-<tr><td>C# tests, BloomTests the diff reaches (ImageUtils, AiImageEditorApi, EditingView, ImageGalleryApi, PageEditingModel, FreezeDoctor)</td><td><span class="pass">pass</span> <span class="numeral">315 passed</span>, on the merged tree</td></tr>
+<tr><td>C# tests, Freeze Doctor (whole project)</td><td><span class="pass">pass</span> <span class="numeral">373 passed</span>, at <span class="numeral">2c5e34c1b6</span></td></tr>
+<tr><td>C# tests, BloomTests the diff reaches (ImageUtils, AiImageEditorApi, EditingView, ImageGalleryApi, PageEditingModel, FreezeDoctor, FreezeSimulator)</td><td><span class="pass">pass</span> <span class="numeral">317 passed</span>; later changes to Bloom's code were comments only</td></tr>
 <tr><td>New tests fail without their fix</td><td><span class="pass">checked</span> for every new test this run, by reverting each fix</td></tr>
 <tr><td>Front-end lint and typecheck</td><td>passed in the commit hook on the merge; no front-end code of this PR's own</td></tr>
 <tr><td>E2E specs at the nightly's window size (repo check)</td><td>did not apply: the PR changes no <code>src/BloomE2E/tests/*.spec.ts</code></td></tr>
-<tr><td>Merge with master</td><td><span class="pass">merged</span> at <span class="numeral">b8060372c1</span>; one conflict, two sets of tests added at the end of <code>EditingViewTests.cs</code>, kept both</td></tr>
+<tr><td>Merge with master</td><td><span class="pass">merged</span> at <span class="numeral">16fcb99c13</span>, no conflicts; master's changes were front-end files this PR does not touch</td></tr>
 </table>
 </div>
 
 <div class="card">
 <h2>What changed this run</h2>
-<p>Built John's two answers: Bloom records the picture where the user picks it, and a repeated freeze adds its picture to the card unless the card already has it. Then fixed two bugs the bots found: a picture the card only <em>named</em> (in a failed-upload note or the recurrence comment) counted as delivered, and a report that may not be filed could join a pending report that will be. See the <a href="https://github.com/BloomBooks/BloomDesktop/pull/9165/commits" target="_blank" rel="noopener">commits</a>.</p>
+<p>John asked whether recording a picture could hold up Bloom, because NotePicture wrote the session file while holding the session lock, often on the UI thread. Bloom now writes the session file on a background thread of its own, keeping only the newest version; only startup, arming a simulated failure, exit and a crash wait for the file to be on disk. Greptile then found that the same picture chosen twice from the image chooser (which names each download afresh) would be attached to the card twice; the attached copy is now named by its hash and extension alone. See the <a href="https://github.com/BloomBooks/BloomDesktop/pull/9165/commits" target="_blank" rel="noopener">commits</a>.</p>
 </div>
 
 <div class="card">
 <h2>Reviewer outcomes</h2>
 <table>
 <tr><th>Reviewer</th><th>Outcome</th></tr>
-<tr><td>Local review</td><td>Light sub-agent pass: two bugs found and fixed (a recurrence's picture over 8 MB was dropped; the AI editor recorded the PNG it then replaced with a JPEG).</td></tr>
-<tr><td>Walkaround</td><td>Ran with /simplify: 9 changes kept, no proposals. After the two bot fixes (one-line conditions with tests), /simplify was not needed.</td></tr>
-<tr><td>Devin</td><td>Reviewed <span class="numeral">fae79c6c44</span>: two new findings; one fixed, one is decision 1. Reviewed <span class="numeral">adca8e345a</span>: nothing new. On <span class="numeral">2c66127b99</span> its job completed but never produced findings, so an Opus sub-agent reviewed that commit's change instead: clean. Status on the merge commit <span class="numeral">b8060372c1</span>, which changes none of the PR's own code: see the chat.</td></tr>
-<tr><td>Greptile</td><td>Re-triggered; reviewed <span class="numeral">fae79c6c44</span>: two findings, both fixed and resolved.</td></tr>
+<tr><td>Local review</td><td>Light sub-agent pass on the background writer: no bugs. It pointed out that the crash path can wait for a write already under way; that wait is kept, so that a Doctor started later reads a current file, and the comments now say what it costs.</td></tr>
+<tr><td>Walkaround</td><td>Ran with /simplify on the background writer: 5 changes kept, no proposals. After Greptile's fix (a one-line rename of the picture's name), /simplify was not needed.</td></tr>
+<tr><td>Devin</td><td>Reviewed <span class="numeral">16fcb99c13</span> and <span class="numeral">2c5e34c1b6</span>: nothing new. Its 11 bugs are earlier findings carried forward, each answered on its own resolved thread; one informational note confirms that the session file's writes stay in order.</td></tr>
+<tr><td>Greptile</td><td>Re-triggered; reviewed <span class="numeral">16fcb99c13</span>: one finding (the same picture attached twice), fixed in <span class="numeral">2c5e34c1b6</span> and resolved. Not re-triggered for that one-line fix.</td></tr>
 <tr><td>CI</td><td>pr-automation passed. Reviewable waits on a human reviewer.</td></tr>
 </table>
 </div>
@@ -113,11 +114,7 @@ li{margin-bottom:.4em}
 <aside>
 <div class="card">
 <h2>Decisions</h2>
-<ol>
-<li><strong>Should a card stop collecting new pictures after it has some?</strong> Each repeat adds a picture the card does not have yet, so a card grows by one per <em>different</em> picture, with no per-card limit. Raised by Devin (<a href="https://github.com/BloomBooks/BloomDesktop/pull/9165#discussion_r4881110496" target="_blank" rel="noopener">thread</a>). <strong>Decided: leave as is</strong>; recorded on the thread, which is resolved.</li>
-<li><strong>May the paste and image-chooser handlers stay without a test that they record the picture before decoding it?</strong> Each is one <code>using</code> line at the top of the handler, and everything it calls is tested; a test needs a running Bloom. Until decided, the PR's <code>Test of the change:</code> line reads "awaiting". <strong>Decided: accept them untested</strong>; the PR's test line records it.</li>
-</ol>
-
+<p>None open. John's earlier answers stand: a card keeps collecting pictures it does not have yet (recorded on Devin's thread), and the paste and image-chooser handlers stay untested (recorded on the PR's test line).</p>
 </div>
 </aside>
 </div>
