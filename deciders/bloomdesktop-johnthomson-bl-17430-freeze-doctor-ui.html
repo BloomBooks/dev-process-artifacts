@@ -36,12 +36,12 @@ li{margin-bottom:.4em}
 <div class="wrap">
 <header>
 <h1>Freeze Doctor: gather more of what a freeze leaves behind, and give one freeze one card</h1>
-<p>Preflight on branch JohnThomson-BL-17430-Freeze-Doctor-UI finished at <span class="numeral">e9b5c5348d</span>: a simulated freeze now leaves one report, a reused process id no longer joins another Bloom's report, every gate is green, and four decisions wait on John.</p>
+<p>Preflight on branch JohnThomson-BL-17430-Freeze-Doctor-UI finished at <span class="numeral">f122fff01a</span>: a Bloom's process id and start time now travel as one identity, every gate is green, every bot thread is answered, and nothing waits on John but his review.</p>
 <div class="chips">
 <!-- pr-state:begin --><span class="chip" data-pr-state="draft"><a href="https://github.com/BloomBooks/BloomDesktop/pull/9165" target="_blank" rel="noopener">Draft PR</a></span><!-- pr-state:end -->
 <span class="chip ok">Mergeable</span>
-<span class="chip ask">2 Devin findings for John</span>
-<span class="chip ask">4 decisions waiting</span>
+<span class="chip ok">Bots: all threads resolved</span>
+<span class="chip ok">No decisions waiting</span>
 </div>
 <div class="chips links">
 <a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9165" target="_blank" rel="noopener">PR 9165</a>
@@ -60,7 +60,7 @@ li{margin-bottom:.4em}
 <p>Three freeze reports from one user on Bloom 6.5 (BL-17430, BL-17431, BL-17432) arrived with no stacks and no dump, so nothing said what Bloom's UI thread was stuck in, and the three freezes filed three cards with three different fingerprints. Each time, the person had chosen "Close the program", and Windows suspends a hung program while it writes its hang report, so by the time the Doctor gathered, there was nothing left to read. All three freezes came 20–40 s after the person changed a picture. This PR makes the Freeze Doctor and Bloom keep more of the evidence that such a freeze leaves behind, including the picture itself, and makes one freeze file one card.</p>
 <h3>What the PR does</h3>
 <ul>
-<li><strong>Wait chains read when Bloom first looks frozen.</strong> On master, the Doctor reads Windows' wait chains only while gathering a report, so a report about a Bloom that the person has already closed has none. With this PR, the Doctor will read them the moment Bloom turns Suspect, just before the early dump, and a report about a Bloom that has gone, or that goes while the report is being gathered, will show them with the time they were read. The dump waits for the read for at most 5 s, and the chains are kept in a task of their own, so a slow read does not cost the dump and a failed dump does not cost the chains.</li>
+<li><strong>Wait chains read when Bloom first looks frozen.</strong> On master, the Doctor reads Windows' wait chains only while gathering a report, so a report about a Bloom that the person has already closed has none. With this PR, the Doctor will read them the moment Bloom turns Suspect, just before the early dump, and a report about a Bloom that has gone, or that goes while the report is being gathered, will show them with the time they were read. The dump waits for the read for at most 5 s, and the chains are kept in a task of their own, so a slow read does not cost the dump and a failed dump does not cost the chains. On master a report claims a kept early dump by process id alone; with this PR it will claim the one taken of its own Bloom, identified by process id and start time together, so a Bloom restarted with a dead one's id never gets the other's dump.</li>
 <li><strong>Graphics adapter and driver.</strong> On master, the system section does not say which graphics hardware or driver the machine has, although WebView2 draws Bloom's pages through the GPU, and it lists Intel's <code>igfxEM</code> as a cloud-sync client. With this PR, the section will list each adapter with its driver version and date, and <code>igfxEM</code> is no longer counted as cloud sync.</li>
 <li><strong>Heartbeats described by when each stopped.</strong> On master, when both of Bloom's heartbeats are stale the report says the whole process is wedged. With this PR, when the UI heartbeat stopped at least 10 s before the background one, the report will say that the UI thread stopped first, and that Windows suspends a hung program while writing its hang report. That is what BL-17430's report showed.</li>
 <li><strong>One freeze, one card.</strong> On master, the fingerprint hashes the report's reason, so one stuck UI thread files a different card depending on whether the person waited, closed Bloom, or let the Doctor reach its threshold, and a second report from the same Bloom with the same fingerprint is counted as a recurrence, which throws its evidence away. With this PR, the three freeze reasons will share one fingerprint family; the outbox will fold any later report from the same Bloom (the same process id and start time, since Windows reuses process ids) into the first as a follow-on, keeping its body and files, and will list what happened next both on a new card and in a comment on an existing one, which move in under the same lock as the metadata that lists them, and a report that may not be filed (a simulated freeze, or one under a debugger) will fold in the same way into an earlier unfiled report from its Bloom, but never into one that will be filed, and is never counted as a recurrence; and a freeze's death will no longer look for a late crash identity, which would give it a different fingerprint. On master, a death during a freeze is reported by the watcher ("UI froze, then the process died"), and the exit examination can report the same death again as an unproven exit, because Windows records a person closing a hung Bloom as a hang. With this PR, the exit examination will be the only path that reports a death: the watcher no longer raises a report for one, and the examination reports a Bloom that the watcher last saw alive Suspect or Frozen under the freeze's reason, whichever of the watcher and the discovery sweep noticed the death first.</li>
@@ -76,27 +76,27 @@ li{margin-bottom:.4em}
 <h2>Quality gate</h2>
 <table>
 <tr><th>Check</th><th>Result</th></tr>
-<tr><td>C# tests, Freeze Doctor (whole project)</td><td><span class="pass">pass</span> <span class="numeral">380 passed</span>, at <span class="numeral">e9b5c5348d</span>; each new test fails with its fix taken out</td></tr>
+<tr><td>C# tests, Freeze Doctor (whole project)</td><td><span class="pass">pass</span> <span class="numeral">383 passed</span>, at <span class="numeral">a99500710a</span>; each new test fails with its fix taken out</td></tr>
 <tr><td>C# tests, BloomTests the diff reaches (ImageUtils, AiImageEditorApi, EditingView, ImageGalleryApi, PageEditingModel, FreezeDoctor, FreezeSimulator)</td><td><span class="pass">pass</span> <span class="numeral">317 passed</span>; later changes to Bloom's code were comments only</td></tr>
 <tr><td>New tests fail without their fix</td><td><span class="pass">checked</span> for every new test this run, by reverting each fix</td></tr>
 <tr><td>Front-end lint and typecheck</td><td>passed in the commit hook on the merge; no front-end code of this PR's own</td></tr>
 <tr><td>E2E specs at the nightly's window size (repo check)</td><td>did not apply: the PR changes no <code>src/BloomE2E/tests/*.spec.ts</code></td></tr>
-<tr><td>Merge with master</td><td><span class="pass">up to date</span> at <span class="numeral">e9b5c5348d</span>, merged with no conflicts at <span class="numeral">58da0e0538</span>; master's changes were a skill file and a test-font script this PR does not touch</td></tr>
+<tr><td>Merge with master</td><td><span class="pass">merged</span> at <span class="numeral">f122fff01a</span>, no conflicts; master's changes (e2e specs, a test-font script, a skill) touch nothing this PR changes</td></tr>
 </table>
 </div>
 
 <div class="card">
 <h2>What changed this run</h2>
-<p>John asked for a simulated freeze. Three live runs showed the chosen photo attached under its new name and one report when Bloom ended mid-freeze. However, a Bloom that outlived the Doctor's 60-second report left two folders, so a report that may not be filed now folds into an earlier unfiled report from the same Bloom (John's choice); a third run left one folder. The local review found that "send this after all" wrote without the bundle's lock; it now takes it. Devin then found that Windows' reuse of process ids could fold one Bloom's report into another's, so each report now records when its Bloom started; and that a report with folded follow-ons, sent to an existing card, did not say what happened next; that comment now lists it. See the <a href="https://github.com/BloomBooks/BloomDesktop/pull/9165/commits" target="_blank" rel="noopener">commits</a>.</p>
+<p>John asked for a simulated freeze. Three live runs showed the chosen photo attached under its new name and one report when Bloom ended mid-freeze; a Bloom that outlived the Doctor's report left two folders, so a report that may not be filed now folds into an earlier unfiled report from its Bloom. The local review found that "send this after all" wrote without the bundle's lock; it now takes it. Devin found that a reused process id could join two Blooms' reports, and that a recurrence comment left out what happened next; both are fixed. Then, as John decided, a Bloom's process id and start time became one identity used throughout the Doctor, so a report also claims only its own Bloom's early dump. See the <a href="https://github.com/BloomBooks/BloomDesktop/pull/9165/commits" target="_blank" rel="noopener">commits</a>.</p>
 </div>
 
 <div class="card">
 <h2>Reviewer outcomes</h2>
 <table>
 <tr><th>Reviewer</th><th>Outcome</th></tr>
-<tr><td>Local review</td><td>Light sub-agent pass on the fold change: 1 bug, fixed ("send this after all" wrote without the bundle's lock, so a promotion during a fold could lose the follow-on or be overwritten while reporting success).</td></tr>
-<tr><td>Walkaround</td><td>Ran with /simplify after Devin's fixes: 4 changes kept (a shared helper for the follow-on list, a shorter test, the start time stored in UTC, one list read in a test); 1 skipped (one shared sentence would have called the follow-on reports a copy); 2 proposals for John, below.</td></tr>
-<tr><td>Devin</td><td>Reviewed <span class="numeral">58da0e0538</span>: 2 new findings, fixed in <span class="numeral">e9b5c5348d</span> and resolved. Reviewed <span class="numeral">e9b5c5348d</span>: one of those re-raised in part and one new finding, both left open for John (decisions 3 and 4). Its other 11 bugs are earlier findings marked fixed or decided.</td></tr>
+<tr><td>Local review</td><td>Light sub-agent passes: on the fold change, 1 bug fixed ("send this after all" wrote without the bundle's lock); on the identity change, clean.</td></tr>
+<tr><td>Walkaround</td><td>Ran with /simplify on the identity change: 4 changes kept (dead wait code removed, the headless let-go check and the command-line cache by identity, one test Bloom value); 2 skipped (LiveBloom and the restart dialog are outside what John asked for; the early-dump lookup is kept to pin its rule). Its two earlier proposals were accepted by John and are done.</td></tr>
+<tr><td>Devin</td><td>Reviewed <span class="numeral">f122fff01a</span>: nothing new. Its two open findings are decided by John (a follow-on's full report stays in the user's folder; the per-card picture cap), each recorded on its resolved thread; the rest are marked fixed.</td></tr>
 <tr><td>Greptile</td><td>Has not reviewed the current code: it last reviewed <span class="numeral">16fcb99c13</span>, and its one finding there is fixed and resolved. Not re-triggered for the outbox change.</td></tr>
 <tr><td>CI</td><td>pr-automation passed. Reviewable waits on a human reviewer.</td></tr>
 </table>
@@ -114,7 +114,7 @@ li{margin-bottom:.4em}
 <aside>
 <div class="card">
 <h2>Decisions</h2>
-<p>Four, in the form in the chat. (1) Pass a Bloom's process id and start time as one value through the outbox, as the rest of the Doctor does (walkaround; medium refactor; recommended). (2) Match the early freeze dump to its Bloom by start time too, not by process id alone (walkaround; small with 1). (3) Attach a folded follow-on's full report when its bundle goes to an existing card, or leave it in the user's folder as every recurrence's report is (Devin). (4) Keep a reused-id Bloom's exit report when its freeze was counted as a recurrence of an older Bloom's unsent report (Devin; rare).</p>
+<p>None open. John's answers: the process identity is one value, and the early dump is matched by it (both done); a folded follow-on's full report stays in the user's folder ("we purposely omit additional reports that are expected to not contain useful information"), and a reused-id Bloom's exit report in the rare recurrence case is left as is; both are recorded on their PR threads.</p>
 </div>
 </aside>
 </div>
