@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preflight report: BL-17151 font check from a new process (PR 9200)</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#faf8f3;color:#222;font:15px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif;padding:28px}
+h1,h2,h3{font-family:Georgia,"Times New Roman",serif;font-weight:600}
+h1{font-size:1.5rem;margin-bottom:6px}h2{font-size:1.15rem;margin-bottom:10px}h3{font-size:1rem;margin:12px 0 4px}
+.grid{display:grid;grid-template-columns:2fr 1fr;gap:20px;margin-top:18px}
+.grid>*{min-width:0}
+@media(max-width:900px){.grid{grid-template-columns:1fr}}
+.card{background:#fff;border:1px solid #e3ded3;border-radius:8px;padding:16px 18px;margin-bottom:16px}
+.chip{display:inline-block;border:1px solid #cfc8b8;border-radius:12px;padding:1px 10px;margin:4px 6px 0 0;font-size:.85rem;background:#fff}
+.chip.ok{border-color:#7aa874;color:#2f6a2a}
+a{color:#2b5ea8}
+table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid #eee;padding:6px 8px;text-align:left;vertical-align:top}
+.numeral{font-variant-numeric:tabular-nums;font-family:ui-monospace,Consolas,monospace}
+ul{margin-left:20px}p{margin-bottom:8px}
+</style>
+</head>
+<body>
+<h1>Preflight report: BL-17151</h1>
+<p>Preflight ran on commit <a href="https://github.com/BloomBooks/BloomDesktop/commit/ce740f3abf99694b0f4bdd48e92fc8960f20f621" target="_blank" rel="noopener"><span class="numeral">ce740f3abf</span></a>, and it is clean. The change touches only tests, so a Greenhouse Worker may merge it.</p>
+<div>
+<!-- pr-state:begin --><span class="chip" data-pr-state="draft">Draft PR</span><!-- pr-state:end -->
+<span class="chip ok">Mergeable</span><span class="chip ok">Bots quiet</span><span class="chip ok">0 decisions waiting</span>
+</div>
+<div>
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9200" target="_blank" rel="noopener">PR #9200</a>
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9200/files" target="_blank" rel="noopener">Files changed</a>
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9200/commits" target="_blank" rel="noopener">Commits</a>
+<a class="chip" href="https://issues.bloomlibrary.org/youtrack/issue/BL-17151" target="_blank" rel="noopener">BL-17151</a>
+<a class="chip" href="https://devinreview.com/BloomBooks/BloomDesktop/pull/9200" target="_blank" rel="noopener">Devin review</a>
+</div>
+<div class="grid">
+<div>
+<div class="card">
+<h2>What this PR is about</h2>
+<p><strong>This PR changes only a test helper</strong>, the script that installs the fonts for the nightly e2e tests.</p>
+<h3>Problem</h3>
+<p>The font set-up step of the nightly e2e tests failed twice: in shard 2 of the 2026-11-19 run and in shard 3 of the 2026-12-11 run. In both, <code>install-test-fonts.ps1</code> installed Alef and Luciole, then threw "GDI+ does not list: Luciole". The shard then ran none of its tests.</p>
+<h3>Cause</h3>
+<p>On master, the script checks the fonts with an <code>InstalledFontCollection</code> built in its own process, right after it registers them. That process's GDI+ font list can lack a font that the process itself just registered. On Andrew's laptop this happened in 16 of 16 runs, and building the list again in the same process for 3 to 5 seconds never brought the font in. A new process listed the font at once every time. Bloom is always a later, separate process, so it was never affected.</p>
+<h3>What the PR does</h3>
+<ul>
+<li>On master, the check reads GDI+'s font list in the process that installed the fonts. With this PR, the check reads it from a new PowerShell process, which is how Bloom will see the fonts (<a href="https://github.com/BloomBooks/BloomDesktop/blob/ce740f3abf99694b0f4bdd48e92fc8960f20f621/src/BloomE2E/scripts/install-test-fonts.ps1#L101" target="_blank" rel="noopener">install-test-fonts.ps1:101</a>).</li>
+<li>New: the check is tried up to five times, a second apart, before the script throws. The retries are a precaution, since no run has needed a second try.</li>
+</ul>
+</div>
+<div class="card">
+<h2>Quality gate</h2>
+<table>
+<tr><th>Check</th><th>Result</th></tr>
+<tr><td>PowerShell parse (the changed script)</td><td>passed, <span class="numeral">0</span> errors</td></tr>
+<tr><td>Before/after of the check block, with fonts registered for the session only</td><td>master failed <span class="numeral">6/6</span>; the PR passed <span class="numeral">10/10</span>; with Luciole left unregistered, the PR's check still failed</td></tr>
+<tr><td>TypeScript typecheck, lint and tests</td><td>not run, because the diff has no TypeScript</td></tr>
+<tr><td>C# tests</td><td>not run, because the diff has no C#</td></tr>
+<tr><td>Repo check: e2e specs at the nightly's window size</td><td>did not apply, because no <code>tests/*.spec.ts</code> changed</td></tr>
+<tr><td>Merge with master</td><td>up to date at 09cb9b57b2; GitHub reports the PR mergeable</td></tr>
+</table>
+</div>
+<div class="card">
+<h2>What changed this run</h2>
+<p>This run made the fix and then simplified it after /simplify reviewed it. The child process now gets a script block, and the retry loop now has its limit in its condition. See the <a href="https://github.com/BloomBooks/BloomDesktop/pull/9200/commits" target="_blank" rel="noopener">commits</a>.</p>
+</div>
+<div class="card">
+<h2>Reviewer outcomes</h2>
+<table>
+<tr><td>Local review (light, one sub-agent)</td><td>Clean: it found no findings.</td></tr>
+<tr><td>Walkaround and /simplify</td><td>Made 2 changes and raised 0 proposals: a script block in place of a hand-encoded command, and a loop with its limit in its condition.</td></tr>
+<tr><td><a href="https://devinreview.com/BloomBooks/BloomDesktop/pull/9200" target="_blank" rel="noopener">Devin</a></td><td>Complete: it raised no bugs and no flags on ce740f3abf.</td></tr>
+<tr><td><a href="https://github.com/BloomBooks/BloomDesktop/pull/9200#issuecomment-7625443104" target="_blank" rel="noopener">Greptile</a></td><td>Complete: it judged the change safe to merge and left no inline comments.</td></tr>
+<tr><td>CI</td><td>pr-automation passed. no-dependency-changes was skipped, because the PR changes no dependencies.</td></tr>
+</table>
+</div>
+</div>
+<div>
+<div class="card">
+<h2>Open decisions</h2>
+<p>None.</p>
+</div>
+</div>
+</div>
+</body>
+</html>
