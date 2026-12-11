@@ -44,7 +44,7 @@ td.warn::before{content:"! ";color:var(--accent-strong);font-weight:700}
 <main>
 <header class="head">
 <h1>PR 637 preflight: code-split components made once, a reload for a failed chunk, the grid's collection filter</h1>
-<p>The gates, Devin and Greptile came back clean on <code>e1ee0d2c</code>. Three walkaround proposals are waiting on you.</p>
+<p>The gates, CI, Devin and Greptile came back clean on <code>52de5c17</code>. Your card-swiper question and two walkaround proposals are waiting on you.</p>
 <div class="chips">
 <!-- pr-state:begin --><span class="chip" data-pr-state="draft">Draft PR</span><!-- pr-state:end -->
 <span class="chip ok">Mergeable</span><span class="chip ok">Bots quiet</span><span class="chip ask">3 waiting on you</span>
@@ -65,7 +65,7 @@ td.warn::before{content:"! ";color:var(--accent-strong);font-weight:700}
 <h3>1. Parts of the site restarted every time the page re-rendered</h3>
 <p><b>Problem.</b> Sixteen code-split components (the footer, user menu, avatar, book page, reader, grids, statistics and report pages, Bulk Edit, the feature matrix and the card swiper) restart that part every time anything above them re-renders, losing its state and running its startup work again.</p>
 <p><b>Cause.</b> Each wrapper called <code>React.lazy</code> inside its render function, which returns a new component type on every render.</p>
-<p><b>Fix.</b> On master each wrapper makes its own lazy component during render. With this PR, all go through one helper, <code>codeSplit()</code>, called once at module scope. Pages that started over only because of the restart now do it explicitly: keys by book, report and search, a grid page reset, a new language-row swiper per search, a date picker that closes itself. Lint rules and a Lint workflow keep it that way.</p>
+<p><b>Fix.</b> On master each wrapper makes its own lazy component during render. With this PR, all go through one helper, <code>codeSplit()</code>, called once at module scope. Pages that started over only because of the restart now do it explicitly: keys by book, collection and search, a grid page reset, a new language-row swiper per search, a date picker that closes itself. The statistics page now follows its screen from the URL, so Back and Forward between screens work without remaking it, and its SVG download button follows the screen that is showing. Lint rules and a Lint workflow keep it that way.</p>
 <h3>2. A tab left open across a deploy showed "Oops"</h3>
 <p><b>Problem.</b> On master, a tab opened before a deploy shows "Oops! Something went wrong." when it next needs a chunk that the deploy deleted (Sentry BLOOMLIBRARY-1J7, -ZR).</p>
 <p><b>Fix.</b> With this PR, a failed chunk reloads the page once, at most once a minute. While the browser is offline it waits, and reloads when the connection is back.</p>
@@ -78,11 +78,11 @@ td.warn::before{content:"! ";color:var(--accent-strong);font-weight:700}
 <section class="card">
 <h2>Quality gate</h2>
 <div class="tw"><table>
-<tr><th>Check</th><th>Result at <code>e1ee0d2c</code></th></tr>
+<tr><th>Check</th><th>Result at <code>52de5c17</code></th></tr>
 <tr><td>Typecheck</td><td class="ok"><span class="numeral">22</span> errors, the same ones master has, none in the changed files</td></tr>
 <tr><td>Lint</td><td class="ok">Clean, <code>--max-warnings 0</code>; the Lint workflow passed in CI</td></tr>
-<tr><td>TypeScript tests (vitest, related)</td><td class="ok"><span class="numeral">147 passed</span> in 18 files</td></tr>
-<tr><td>End-to-end tests (<code>e2e.yml</code> in CI)</td><td class="ok"><span class="numeral">12 passed</span> on the rerun. The first run failed <code>readViewLinks.e2e.ts</code>, the known flaky reader test that master fails too.</td></tr>
+<tr><td>TypeScript tests (vitest, related)</td><td class="ok"><span class="numeral">151 passed</span> in 19 files on 141329ae, and the statistics tests (<span class="numeral">6 passed</span>) after the SVG fix</td></tr>
+<tr><td>End-to-end tests (<code>e2e.yml</code> in CI)</td><td class="ok">Passed</td></tr>
 <tr><td>Oldest browser (<code>pnpm test:old-chromium</code>)</td><td class="ok">All pages ran in Chrome <span class="numeral">64</span></td></tr>
 <tr><td>C# tests</td><td>N/A: none in this repo</td></tr>
 <tr><td>Merge with master</td><td class="ok">Up to date (rebased on <code>a853facf</code>)</td></tr>
@@ -92,9 +92,9 @@ td.warn::before{content:"! ";color:var(--accent-strong);font-weight:700}
 <section class="card">
 <h2>What changed this run</h2>
 <ul>
-<li>The date picker closes after a pick again, and offline the reload waits for the connection. A test now checks that Bulk Edit keeps its operation across searches.</li>
-<li>The walkaround made the offline wait simpler, shared the "user's own books" filter with My Books, and factored a test helper.</li>
-<li>The branch was rebuilt on the current master as <a href="https://github.com/BloomBooks/BloomLibrary2/pull/637/commits" target="_blank" rel="noopener">four commits</a>: lint, code split, reload, grid filter.</li>
+<li>As you picked, the statistics page works out its screen from the URL and is keyed by collection and filters, with a new <code>CollectionStatsPage.test.tsx</code>.</li>
+<li>Fixed the SVG download button that Devin found could stay on the wrong statistics screen, with a test.</li>
+<li>Both went into the code-split commit; the branch is still <a href="https://github.com/BloomBooks/BloomLibrary2/pull/637/commits" target="_blank" rel="noopener">four commits</a>.</li>
 </ul>
 </section>
 
@@ -102,11 +102,11 @@ td.warn::before{content:"! ";color:var(--accent-strong);font-weight:700}
 <h2>Reviewer outcomes</h2>
 <div class="tw"><table>
 <tr><th>Reviewer</th><th>Outcome</th></tr>
-<tr><td>Local review (light sub-agent pass)</td><td>One finding: changing screens on the statistics page remakes the page. Dismissed as a regression, because master did the same. The walkaround raised the same point as proposal 2.</td></tr>
-<tr><td>Walkaround (with <code>/simplify</code>)</td><td>Four changes kept, three proposals (right).</td></tr>
-<tr><td>Devin</td><td>Complete: re-review clean. All nine bugs from earlier rounds are marked resolved, with 3 informational notes. <a href="https://github.com/BloomBooks/BloomLibrary2/pull/637#issuecomment-7635345327" target="_blank" rel="noopener">Log</a></td></tr>
-<tr><td>Greptile</td><td>Complete on <code>e1ee0d2c</code>: no new actionable issues.</td></tr>
-<tr><td>CI</td><td>Lint and e2e passed (e2e on a rerun of the flaky reader test).</td></tr>
+<tr><td>Local review (light sub-agent pass)</td><td>Clean: no findings.</td></tr>
+<tr><td>Walkaround (with <code>/simplify</code>)</td><td>Comment fixes only; two proposals (right). <code>/simplify</code> ran again on the SVG fix.</td></tr>
+<tr><td>Devin</td><td>Complete on <code>52de5c17</code>: clean. It found one new bug on 141329ae, <a href="https://github.com/BloomBooks/BloomLibrary2/pull/637#discussion_r4894738066" target="_blank" rel="noopener">fixed</a>; all 10 of its bugs on this PR are resolved, with 3 informational notes. <a href="https://github.com/BloomBooks/BloomLibrary2/pull/637#issuecomment-7636975771" target="_blank" rel="noopener">Log</a></td></tr>
+<tr><td>Greptile</td><td>Complete on <code>dfeef45e</code> (the same code as 52de5c17): no new actionable issues.</td></tr>
+<tr><td>CI</td><td>Lint and e2e passed.</td></tr>
 <tr><td>Repo check: Chrome 64</td><td>Passed.</td></tr>
 </table></div>
 </section>
@@ -114,7 +114,6 @@ td.warn::before{content:"! ";color:var(--accent-strong);font-weight:700}
 <section class="card">
 <h2>Worth knowing</h2>
 <ul>
-<li>Swiper rows other than the language row haven't been checked live after their cards change. Proposal 1 is about that.</li>
 <li>The cause of the Sentry error is the production deploy, which deletes the old build's files first (<code>.github/workflows/build-and-deploy.yml</code> line 94). Keeping them for a while would be a separate PR; this PR's reload is the fallback.</li>
 </ul>
 </section>
@@ -127,25 +126,26 @@ td.warn::before{content:"! ";color:var(--accent-strong);font-weight:700}
 </section>
 
 <section class="card decision" data-decision>
-<h3>Should the card swiper go back to its first card itself, instead of the language row making a new swiper for each search?</h3>
-<p><code>CardSwiper</code> already resets to the first card when its cards change, but that fails when the new cards fit without scrolling, which leaves the row shifted left. On master every row was remade on every re-render, which hid this. The PR keys the language row by search; the other rows aren't protected.</p>
-<div class="option rec"><b>Recommended: fix the reset in CardSwiper, and drop the language row's key</b>Fixes the cause for every row, and stops rebuilding the swiper on every keystroke. <span class="meta">Risk medium (Swiper's overflow lock is fiddly); ~15 lines.</span></div>
+<h3>Should the card swiper go back to its first card by itself when its list of cards changes, instead of the language row making a new swiper for each search?</h3>
+<p>Your question, why go left after adding cards through the More button: we wouldn't, and neither the PR nor the proposal does. The More card is a link to the collection's own page and adds no cards to the row, and scrolling right shows more of the cards already loaded without changing the row's list. Going back to the first card matters only when the list changes while the row is scrolled: the language row during a language search. The PR gives that row a new swiper for each search (with an e2e test). Fixing <code>CardSwiper</code>'s own reset instead would cover any row, but no other row changes its cards on screen today.</p>
+<div class="option rec"><b>Recommended: leave the language row's key; don't change CardSwiper</b>The key handles the only row that needs it, and Swiper's reset is fiddly. <span class="meta">Risk low; no code.</span></div>
+<div class="option"><b>Fix the reset in CardSwiper and drop the language row's key</b>One mechanism for every row, no new swiper per keystroke. <span class="meta">Risk medium (every card row runs it); ~15 lines.</span></div>
 <p class="meta">Leave as is: the language row gets a new swiper for each search.</p>
 </section>
 
 <section class="card decision" data-decision>
-<h3>Should the statistics page follow its screen from the URL, instead of being remade whenever the URL changes?</h3>
-<p>The page copies its screen from the URL when it mounts, and the PR keys it by URL so Back between reports works. So picking another screen remakes the page, which fetches again and flashes blank, as master did.</p>
-<div class="option rec"><b>Recommended: work out the screen from the URL, and key by collection and filters</b>One place then holds the current screen, and a screen change sends one query. <span class="meta">Risk low; ~25 lines.</span></div>
-<p class="meta">Leave as is: the page is remade whenever its URL changes, as on master.</p>
+<h3>Should the grid's open book editor close when a column filter changes, through the same reset that sends the grid back to its first page?</h3>
+<p>From the walkaround. A new search makes a new grid (closing an open editor), and a column filter edit sends the grid to page 1 through <code>useGridPage</code>, but leaves the editor open on the same row position, which may now hold another book. Master does the same for column filters; not tried live. The proposal keeps the open row in <code>useGridPage</code>'s per-filter state and drops the <code>GridPage</code> search key: one reset instead of two.</p>
+<div class="option rec"><b>Recommended: do it in a separate PR after this one</b>Leaves better code, but changes when every grid page resets, and this PR is already large. <span class="meta">Risk medium; ~30 lines.</span></div>
+<div class="option"><b>Do it in this PR</b>The cleaner design now, with another review round. <span class="meta">Risk medium; ~30 lines.</span></div>
+<p class="meta">Leave as is: an open editor stays on its row position after a column filter edit, as on master.</p>
 </section>
 
 <section class="card decision" data-decision>
-<h3>Should Bulk Edit ask its grid to query again after a bulk change, instead of making a new grid?</h3>
-<p>The PR keys Bulk Edit's grid by a counter that each bulk change increases. So the grid is remade, losing its page and any open editor, and a module-level <code>FilterHolder</code> carries the column filters over.</p>
-<div class="option rec"><b>Recommended: do it in a separate PR after this one</b>Simpler Bulk Edit, but it reaches into the grid query that every grid shares. <span class="meta">Risk medium; ~60 lines.</span></div>
-<div class="option"><b>Do it in this PR</b>The cleaner design now, at the cost of a larger change and another review round. <span class="meta">Risk medium; ~60 lines.</span></div>
-<p class="meta">Leave as is: Bulk Edit makes a new grid after each bulk change.</p>
+<h3>Should the grid's filter functions build a new filter instead of changing the one they are given?</h3>
+<p>From the walkaround. <code>limitToBooksUserMaySee</code> changes the filter it is passed (a comment warns that its arrays can belong to a collection), and <code>CombineGridAndSearchBoxFilter</code> writes the decoded search into <code>GridPage</code>'s filter, as master does. Changing a shared filter is what crashed the grid in problem 3. That line may also decode a search twice when the grid re-renders on its own, which would throw on a search with <code>%</code>; unverified.</p>
+<div class="option rec"><b>Recommended: do it in this PR, with a test of a search containing %</b>Small, removes the kind of shared change behind problem 3, and the test settles the double decode. <span class="meta">Risk low; ~20 lines.</span></div>
+<p class="meta">Leave as is: both functions keep changing the filters they are given.</p>
 </section>
 </div>
 </div>
