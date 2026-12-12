@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Preflight report: PR 9213, record program starts in e2e tests</title>
+<style>
+body{margin:0;background:#faf8f4;color:#222;font:15px/1.5 "Segoe UI",system-ui,sans-serif}
+header{padding:20px 28px 8px}
+h1{font-size:22px;margin:0 0 6px}
+.sum{color:#555;margin:0 0 10px}
+.chip{display:inline-block;border:1px solid #d8d2c4;background:#fff;border-radius:14px;padding:2px 10px;margin:0 6px 6px 0;font-size:13px;color:#333;text-decoration:none}
+a.chip{color:#1a5fb4}
+.ok{background:#e9f5ea;border-color:#b5dbb8}
+main{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:20px;padding:8px 28px 28px}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}}
+.col{min-width:0}
+.card{background:#fff;border:1px solid #e3ddd0;border-radius:8px;padding:14px 18px;margin-bottom:18px}
+h2{font-size:17px;margin:0 0 8px}
+h3{font-size:14px;margin:12px 0 4px;color:#444}
+table{border-collapse:collapse;width:100%;font-size:14px}
+td,th{border-top:1px solid #eee;padding:6px 8px;text-align:left;vertical-align:top;overflow-wrap:anywhere}
+th{color:#555;font-weight:600}
+code{background:#f3f0ea;padding:0 3px;border-radius:3px;font-size:13px}
+a{color:#1a5fb4}
+</style>
+</head>
+<body>
+<header>
+<h1>Preflight report: record program starts in e2e tests</h1>
+<p class="sum">[🐝 Greenhouse Worker for work item 1591. Andrew Polk's machine, Opus 5.5] Every gate is green and every reviewer has finished on the current commit. No decisions are open. The PR waits for a person's review because it changes product code that acts only under <code>--e2e</code>.</p>
+<div>
+<!-- pr-state:begin --><span class="chip" data-pr-state="ready">Ready for review</span><!-- pr-state:end -->
+<span class="chip ok">Mergeable</span>
+<span class="chip ok">Bots quiet</span>
+<span class="chip ok">0 decisions waiting</span>
+</div>
+<div>
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9213" target="_blank" rel="noopener">PR #9213</a>
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9213/files" target="_blank" rel="noopener">Files changed</a>
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9213/commits" target="_blank" rel="noopener">Commits</a>
+<a class="chip" href="https://devinreview.com/BloomBooks/BloomDesktop/pull/9213" target="_blank" rel="noopener">Devin review</a>
+</div>
+</header>
+<main>
+<div class="col">
+<section class="card">
+<h2>What this PR is about</h2>
+<h3>Purpose</h3>
+<p>Two end-to-end tests could not run on a developer's machine, because the Bloom commands that they test end by opening another program's window. Do Checks of All Books and Rescue Missing Images open their log in the program that opens <code>.txt</code> files, the two Make Bloom Pack commands show the new Bloom Pack in File Explorer, and the Decodable Reader's Generate Report opens its report in Notepad. The Bloom Packs are also named in Windows' Save As dialog. Windows gives all of these windows the foreground, so <code>collection-menu.spec.ts</code> (Test Case ID 660) and <code>decodable-reader-report.spec.ts</code> (Test Case ID 427) skipped themselves under <code>--dont-disturb</code>. This PR lets a test drive those commands with no window at all, and pays down the AUTOMATION-DEBT.md entry "Collection menu commands open Notepad and File Explorer".</p>
+<h3>What the PR does</h3>
+<ul>
+<li><b>New, under <code>--e2e</code> only:</b> a test can turn on recording with <code>POST e2e/recordProgramStarts</code>. While it is on, <code>ProcessExtra.SafeStartInFront(string)</code> and <code>ShowFileInExplorerInFront</code> record what they were asked to open instead of opening it, and <code>GET</code> hands over the records and clears them. Recording is off unless a test turns it on, because other tests check the File Explorer window that Bloom really opens.</li>
+<li><b>Changed, under <code>--e2e</code> only:</b> on master, <code>MiscUtils.GetOutputFilePathOutsideCollectionFolder</code> (the Save As of a Bloom Pack, PDF, ePUB, BloomPUB) always shows Windows' dialog. With this PR, it first takes a path that a test armed through <code>e2e/nextFileToChoose</code> and checks it against the dialog's filter. With nothing armed, nothing changes.</li>
+<li>On master, the Bloom Pack and log test of <code>collection-menu.spec.ts</code> and <code>decodable-reader-report.spec.ts</code> skip under <code>--dont-disturb</code>. With this PR, they check what Bloom asked to open, and run everywhere.</li>
+<li>The debt entry is deleted, and the Help menu entry, which proposed this recorder, now says only what is still open there.</li>
+</ul>
+</section>
+<section class="card">
+<h2>Quality gate (at 6fa3226fbc, same tree as 42a6a59604)</h2>
+<table>
+<tr><th>Check</th><th>Result</th></tr>
+<tr><td>C# build (Release)</td><td>passed</td></tr>
+<tr><td>TypeScript typecheck (BloomE2E <code>tsc --noEmit</code>)</td><td>passed, also after the merge of master</td></tr>
+<tr><td>Lint / format (pre-commit hooks)</td><td>passed</td></tr>
+<tr><td>C# tests (NUnit)</td><td><code>ProcessExtraE2eRecordingTests</code> 4/4 and <code>BloomOpenFileDialogTests</code> passed</td></tr>
+<tr><td>TypeScript unit tests (vitest)</td><td>not run: the diff touches no front-end code</td></tr>
+<tr><td>E2E specs</td><td>both changed specs <code>--repeat-each 3</code> under <code>--dont-disturb</code>: 9/9; at the nightly window size: 3/3; <code>collection-show-in-file-explorer.spec.ts</code> with recording off: passed</td></tr>
+<tr><td>Merge with master</td><td>merged; one conflict in AUTOMATION-DEBT.md, where master deleted a different entry; both deletions kept</td></tr>
+</table>
+</section>
+<section class="card">
+<h2>What changed this run</h2>
+<p>This run opened the PR, tidied it after the walkaround (the GET drains the records, a JSON boolean turns recording on, both specs turn recording off after each test, the Save As code moved into its own helpers), added comments to the new unit tests at Greptile's request, merged master, and squashed the branch to one commit. See the <a href="https://github.com/BloomBooks/BloomDesktop/pull/9213/commits" target="_blank" rel="noopener">commit list</a>.</p>
+</section>
+<section class="card">
+<h2>Reviewer outcomes</h2>
+<table>
+<tr><th>Reviewer</th><th>Outcome</th></tr>
+<tr><td>Local review (light sub-agent pass)</td><td>clean, no findings</td></tr>
+<tr><td>Walkaround (/simplify ran)</td><td>6 changes, 0 proposals</td></tr>
+<tr><td>Devin</td><td>complete on 42a6a59604 (the code since squashed to 6fa3226fbc with the same tree): no bugs, no Investigate flags, two Informational notes that need no change</td></tr>
+<tr><td>Greptile</td><td>complete: one P2 finding (the new unit tests lacked comments), fixed and <a href="https://github.com/BloomBooks/BloomDesktop/pull/9213#discussion_r4895936213" target="_blank" rel="noopener">resolved</a></td></tr>
+<tr><td>CI</td><td>pr-automation passed; no-dependency-changes skipped; no other checks on this PR</td></tr>
+</table>
+</section>
+<section class="card">
+<h2>Worth knowing</h2>
+<ul>
+<li>The two-argument <code>SafeStartInFront</code>, <code>StartInFront</code> and <code>HelpLauncher.Show</code> do not record yet; the Help menu debt entry keeps them.</li>
+<li><code>helpers/epub.ts</code> still answers the Save As over UI Automation; the separate debt entry "Save commands ask for the file in a plain SaveFileDialog" could now use the armed path.</li>
+</ul>
+</section>
+</div>
+<div class="col">
+<section class="card">
+<h2>Open decisions</h2>
+<p>None. The PR is ready for a person's review.</p>
+</section>
+</div>
+</main>
+</body>
+</html>
