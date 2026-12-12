@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preflight: PR-link dedup check</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#faf8f4;color:#222;font:15px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif;padding:24px 16px}
+h1,h2,h3{font-family:Georgia,"Times New Roman",serif;font-weight:600}
+h1{font-size:1.5rem;margin-bottom:6px}
+h2{font-size:1.15rem;margin-bottom:10px}
+h3{font-size:1rem;margin:12px 0 4px}
+.wrap{max-width:1150px;margin:0 auto}
+.grid{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:18px;margin-top:16px}
+.grid>*{min-width:0}
+@media (max-width:800px){.grid{grid-template-columns:minmax(0,1fr)}}
+.card{background:#fff;border:1px solid #e3ddd2;border-radius:8px;padding:16px 18px;margin-bottom:16px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.chip{display:inline-block;border:1px solid #d5cdbf;border-radius:999px;padding:2px 10px;font-size:.85rem;background:#fff;color:#222;text-decoration:none}
+a{color:#2b5d8a}
+a.chip{color:#2b5d8a}
+ul{padding-left:20px}
+li{margin:4px 0}
+table{border-collapse:collapse;width:100%}
+td,th{border-top:1px solid #eee;padding:6px 8px;text-align:left;vertical-align:top}
+.numeral{font-variant-numeric:tabular-nums}
+code{font-family:Consolas,monospace;font-size:.88em;background:#f3efe8;padding:0 3px;border-radius:3px;word-break:break-word}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Preflight: Papercut: Preflight's PR-link dedup check matches any PR link on the card</h1>
+<p>Preflight is clean: local review, walkaround, Devin, Greptile and CI all finished, and no decision is left open.</p>
+<div class="chips">
+<!-- pr-state:begin --><span class="chip" data-pr-state="draft">Draft PR</span><!-- pr-state:end -->
+<span class="chip">Mergeable</span>
+<span class="chip">Bots quiet</span>
+<span class="chip">0 decisions waiting</span>
+</div>
+<div class="chips">
+<a class="chip" href="https://github.com/BloomBooks/bloom-team-skills/pull/39" target="_blank" rel="noopener">PR #39</a>
+<a class="chip" href="https://github.com/BloomBooks/bloom-team-skills/pull/39/files" target="_blank" rel="noopener">Files changed</a>
+<a class="chip" href="https://github.com/BloomBooks/bloom-team-skills/pull/39/commits" target="_blank" rel="noopener">Commits</a>
+<a class="chip" href="https://devinreview.com/BloomBooks/bloom-team-skills/pull/39" target="_blank" rel="noopener">Devin review</a>
+</div>
+<div class="grid">
+<div>
+<section class="card">
+<h2>What this PR is about</h2>
+<h3>Problem</h3>
+<p>On main, preflight's Phase 3, Step 3 of <code>before-merge-or-peer-review.md</code> and youtrack-api's "Post a comment" tell an agent to look for <code>grep -i "github.com.*pull"</code> in a card's comments before posting <code>PR: &lt;url&gt;</code>. That matches a link to any PR, so on BL-17169 a comment that mentioned PR 8637 in passing made the check report PR 8927 as already linked. The agent that then posted the link by hand posted it twice, because it checked the POST's reply for <code>text</code>, which YouTrack does not return unless asked.</p>
+<h3>What the PR does</h3>
+<ul>
+<li><strong>The check for a PR's link.</strong> On main, three skills spell out the loose grep. With this PR, preflight and Step 3 check for this PR's own URL and leave the match to the tracker skill; youtrack-api gives it once, ending at the number so that <code>pull/89</code> does not match <code>pull/8927</code>.</li>
+<li><strong>A predecessor's link.</strong> On main, a card whose only link is a closed PR's <code>PR:</code> comment gets that comment repointed. With this PR, preflight and Step 3 edit such a comment to link this PR, and post a new one only when there is none, so the card ends with one link.</li>
+<li><strong>Judging a write.</strong> New in youtrack-api: judge a write by <code>yt</code>'s exit status, never by <code>text</code> in the reply; never retry one that exited 0; after a timeout or a lost connection, read the card before retrying.</li>
+<li><strong>PAPERCUTS.md.</strong> The entry is deleted.</li>
+</ul>
+<p>The PR changes only skills and PAPERCUTS.md, no product code.</p>
+</section>
+<section class="card">
+<h2>Quality gate</h2>
+<table>
+<tr><th>Check</th><th>Result</th></tr>
+<tr><td>Typecheck / lint</td><td>N/A: the diff is Markdown only</td></tr>
+<tr><td>JavaScript tests (<code>*.test.mjs</code>)</td><td>not run locally: no script in the diff; CI's <code>test</code> job passed at 547a8aa</td></tr>
+<tr><td>Merge with main</td><td>Up to date, mergeable</td></tr>
+<tr><td>Live check</td><td>Old grep on BL-17169: <span class="numeral">2</span> matches; new grep matches <code>pull/8927</code> and <code>pull/8637</code>, not <code>pull/89</code> or <code>pull/892</code></td></tr>
+<tr><td>Repo checks</td><td>None declared</td></tr>
+</table>
+</section>
+<section class="card">
+<h2>What changed this run</h2>
+<p>Wrote the fix, then took the walkaround's <code>/simplify</code> advice to keep the match in one skill, and fixed Devin's duplicate-link finding and Greptile's lost-reply finding. <a href="https://github.com/BloomBooks/bloom-team-skills/pull/39/commits" target="_blank" rel="noopener">Commits</a>.</p>
+</section>
+<section class="card">
+<h2>Reviewer outcomes</h2>
+<table>
+<tr><td>Local review (light sub-agent pass)</td><td>Clean, no findings.</td></tr>
+<tr><td>Walkaround</td><td>3 changes (match kept in youtrack-api only; exit-status rule), no proposals; <code>/simplify</code> ran.</td></tr>
+<tr><td>Devin</td><td>Complete at 547a8aa. One bug, <a href="https://github.com/BloomBooks/bloom-team-skills/pull/39#discussion_r4895987062" target="_blank" rel="noopener">duplicate PR comments after handoff</a>, fixed and resolved.</td></tr>
+<tr><td>Greptile</td><td>Complete at 2e3549a. One P2, <a href="https://github.com/BloomBooks/bloom-team-skills/pull/39#discussion_r4896009358" target="_blank" rel="noopener">lost replies look like failures</a>, fixed in 547a8aa and resolved; it has not re-reviewed that one-sentence fix.</td></tr>
+<tr><td>CI</td><td>Complete: both <code>test</code> runs passed at 547a8aa.</td></tr>
+</table>
+</section>
+</div>
+<div>
+<section class="card">
+<h2>Open decisions</h2>
+<p>None.</p>
+</section>
+</div>
+</div>
+</div>
+</body>
+</html>
