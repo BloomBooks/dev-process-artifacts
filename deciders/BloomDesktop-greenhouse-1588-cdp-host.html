@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preflight: PR 9210 — connectToBloom tries [::1]</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#faf8f3;color:#2a2a2a;font:15px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif;padding:24px}
+h1,h2{font-family:Georgia,"Times New Roman",serif;font-weight:600}
+h1{font-size:22px;margin-bottom:8px}h2{font-size:17px;margin-bottom:8px}h3{font-size:14px;margin:10px 0 4px}
+.grid{display:grid;grid-template-columns:2fr 1fr;gap:20px;max-width:1200px;margin:0 auto}
+.grid>*{min-width:0}
+@media(max-width:860px){.grid{grid-template-columns:1fr}}
+.card{background:#fff;border:1px solid #e2ddd2;border-radius:8px;padding:16px;margin-bottom:16px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.chip{display:inline-block;border:1px solid #cfc8b8;border-radius:12px;padding:2px 10px;font-size:13px;background:#fff}
+.chip.ok{border-color:#7fb08a;background:#eef7f0}
+a{color:#2f5f8a}
+table{border-collapse:collapse;width:100%}td,th{border-top:1px solid #eee;padding:6px;text-align:left;vertical-align:top}
+.numeral{font-variant-numeric:tabular-nums;font-family:ui-monospace,Consolas,monospace}
+ul{margin-left:20px}
+header{max-width:1200px;margin:0 auto 16px}
+</style>
+</head>
+<body>
+<header>
+<h1>Preflight report: run-bloom's connectToBloom tries [::1] when 127.0.0.1 refuses CDP</h1>
+<p>Run on <span class="numeral">2026-12-12</span> at HEAD <a href="https://github.com/BloomBooks/BloomDesktop/commit/155491ffb86f477fb7c2c83cb60e62879288d27c" target="_blank" rel="noopener"><span class="numeral">155491ffb8</span></a> by a Greenhouse Worker (work item 1588). Every gate and reviewer is clean; no decisions are open.</p>
+<div class="chips">
+<!-- pr-state:begin --><span class="chip" data-pr-state="draft">Draft PR</span><!-- pr-state:end -->
+<span class="chip ok">Mergeable</span><span class="chip ok">Bots quiet</span><span class="chip ok">0 waiting on you</span>
+</div>
+<div class="chips">
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9210" target="_blank" rel="noopener">PR #9210</a>
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9210/files" target="_blank" rel="noopener">Files changed</a>
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9210/commits" target="_blank" rel="noopener">Commits</a>
+<a class="chip" href="https://devinreview.com/BloomBooks/BloomDesktop/pull/9210" target="_blank" rel="noopener">Devin review</a>
+</div>
+</header>
+<div class="grid">
+<main>
+<section class="card">
+<h2>What this PR is about</h2>
+<h3>Problem</h3>
+<p>When Bloom reopens its workspace in the same process (after a UI language change, for one), the new WebView2 can listen for CDP only on <code>[::1]</code>. The run-bloom skill's <code>connectToBloom</code> connected only to <code>127.0.0.1</code>, so it got ECONNREFUSED for 90 s and then reported "No Bloom main window", although the window was there.</p>
+<h3>What the PR does</h3>
+<ul>
+<li>On master, <code>connectToBloom</code> tries only 127.0.0.1. With this PR, it will try 127.0.0.1 and then [::1] on each attempt, from a new <code>cdpOrigins()</code> in <code>bloomProcessCommon.mjs</code>.</li>
+<li>On master, its failure names one port. With this PR, it names both addresses that were tried.</li>
+<li>reference.md and SKILL.md now say that a reopened workspace's web view may answer only on [::1].</li>
+<li>A new node:test reaches a stand-in whose CDP port listens only on [::1]; it fails on master after 90 s.</li>
+<li>The PAPERCUTS.md entry is deleted. No product code changes.</li>
+</ul>
+</section>
+<section class="card">
+<h2>Quality gate</h2>
+<table>
+<tr><th>Check</th><th>Result</th></tr>
+<tr><td>Formatting (prettier 3.6.2, pre-commit hook)</td><td>passed</td></tr>
+<tr><td>run-bloom node:test (<code>driveCollectionSettings.test.mjs</code>)</td><td><span class="numeral">1 passed</span>, 3 runs; fails on master</td></tr>
+<tr><td>TypeScript tests (vitest)</td><td>not run — no front-end code in the diff</td></tr>
+<tr><td>C# tests (dotnet test)</td><td>not run — no C# in the diff</td></tr>
+<tr><td>E2E specs at the nightly window size (repo check)</td><td>did not apply — no <code>src/BloomE2E/tests/*.spec.ts</code> in the diff</td></tr>
+<tr><td>Merge with master</td><td>already up to date</td></tr>
+</table>
+</section>
+<section class="card">
+<h2>What changed this run</h2>
+<p>First run: wrote the fix, its test and the docs, moved <code>cdpOrigins</code> to the shared module during the walkaround, and opened the draft PR. <a href="https://github.com/BloomBooks/BloomDesktop/pull/9210/commits" target="_blank" rel="noopener">Commits</a>.</p>
+</section>
+<section class="card">
+<h2>Reviewer outcomes</h2>
+<table>
+<tr><td>Local review (light sub-agent pass)</td><td>Complete: one test flake raised (a port chosen free only on ::1) and fixed.</td></tr>
+<tr><td>Walkaround + /simplify</td><td>Complete: 6 changes kept (shared <code>cdpOrigins</code>, a dead close removed, the error text derived from the addresses, a simpler port helper in the test, a comment moved), 0 proposals.</td></tr>
+<tr><td><a href="https://devinreview.com/BloomBooks/BloomDesktop/pull/9210" target="_blank" rel="noopener">Devin</a></td><td>Complete on 155491ffb8: no bugs, no flags.</td></tr>
+<tr><td>Greptile</td><td>Complete on 155491ffb8: no actionable issues.</td></tr>
+<tr><td>CI</td><td>pr-automation passed; no-dependency-changes skipped.</td></tr>
+</table>
+</section>
+<section class="card">
+<h2>Worth knowing</h2>
+<ul>
+<li>The other run-bloom scripts connect through <code>localhost</code> (<code>toLocalOrigin</code>), not 127.0.0.1, and were left as they are.</li>
+<li>Not tried in a running Bloom: the test's stand-in is a headless Chromium behind an [::1]-only proxy.</li>
+</ul>
+</section>
+</main>
+<aside>
+<section class="card">
+<h2>Open decisions</h2>
+<p>None. The PR changes no product code, so the Papercuts order lets the worker merge it once preflight is clean.</p>
+</section>
+</aside>
+</div>
+</body>
+</html>
