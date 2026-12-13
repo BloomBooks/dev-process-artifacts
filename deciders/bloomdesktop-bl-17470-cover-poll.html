@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preflight BL-17470</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#faf8f4;color:#2a2622;font:15px/1.55 -apple-system,"Segoe UI",Roboto,sans-serif;padding:24px 16px}
+main{max-width:1100px;margin:0 auto;display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:20px}
+main>*{min-width:0}
+@media (max-width:800px){main{grid-template-columns:minmax(0,1fr)}}
+header{max-width:1100px;margin:0 auto 20px}
+h1{font-family:Georgia,"Times New Roman",serif;font-size:26px;font-weight:600;margin-bottom:6px}
+h2{font-family:Georgia,"Times New Roman",serif;font-size:18px;font-weight:600;margin:0 0 8px}
+.card{background:#fff;border:1px solid #e4ded4;border-radius:8px;padding:16px 18px;margin-bottom:16px}
+.links a{margin-right:14px;color:#2d6a4f}
+.chip{display:inline-block;border:1px solid #cfc7b8;border-radius:12px;padding:1px 10px;font-size:13px;margin-right:6px}
+.ok{border-color:#2d6a4f;color:#2d6a4f}
+p+p,ul+p,p+ul{margin-top:8px}
+ul{padding-left:20px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+td,th{text-align:left;padding:5px 6px;border-top:1px solid #eee;vertical-align:top}
+.numeral{font-family:ui-monospace,Consolas,monospace;font-variant-numeric:tabular-nums}
+code{font-family:ui-monospace,Consolas,monospace;font-size:13px;background:#f3efe8;padding:0 3px;border-radius:3px}
+</style>
+</head>
+<body>
+<header>
+<h1>BL-17470: the missing-cover-picture test retries a copyright read during the page reload</h1>
+<div class="links"><a href="https://github.com/BloomBooks/BloomDesktop/pull/9228">PR 9228</a><a href="https://issues.bloomlibrary.org/youtrack/issue/BL-17470">BL-17470</a><a href="https://github.com/BloomBooks/BloomDesktop/pull/9228/files">Files changed</a><a href="https://app.devin.ai/review/BloomBooks/BloomDesktop/pull/9228">Devin review</a></div>
+<p style="margin-top:8px"><span class="chip ok">All gates clean</span><span class="chip">Test-only change</span><span class="chip">Branch BL-17470-cover-poll at <span class="numeral">46c3bda0b9</span></span></p>
+</header>
+<main>
+<section>
+<div class="card">
+<h2>Problem</h2>
+<p>The missing-cover-picture e2e test (<code>missing-cover-image.spec.ts</code>, Test Case ID 754) failed in the 2026-12-13 nightly, in the step "Give the picture its copyright", with "Execution context was destroyed, most likely because of a navigation".</p>
+<h2 style="margin-top:12px">Cause</h2>
+<p>The fault is in the test, not in Bloom. After OK in the Copyright and License dialog, Bloom saves the copyright and then reloads the page. The test polled the picture's copyright with a read that throws when it lands during that reload, and a poll whose callback throws fails at once instead of trying again.</p>
+<h2 style="margin-top:12px">Fix</h2>
+<p>On master, a read during the reload fails the test. With this PR, the read goes through the suite's existing <code>readUnlessDocumentReplaced</code> helper, so a read during the reload counts as "not yet" and the poll asks again. The test still checks that OK puts the copyright holder on the cover picture.</p>
+</div>
+<div class="card">
+<h2>Gates and reviewers</h2>
+<table>
+<tr><th>Check</th><th>Result</th></tr>
+<tr><td>Typecheck (<code>tsc --noEmit</code>) and Prettier</td><td>passed. The suite's <code>checkTimeouts</code> script reports bare deadlines in <code>talking-book-no-duplicate-audio-ids.spec.ts</code>, a file that this PR does not touch; master has them too.</td></tr>
+<tr><td>Local review (light)</td><td>1 finding, fixed: a locator assertion would have kept the page's frame from before the reload, so the poll now looks the frame up on each read.</td></tr>
+<tr><td>Walkaround and <code>/simplify</code></td><td>2 changes (a simpler attribute read and a shorter comment), no proposals.</td></tr>
+<tr><td>Devin</td><td>complete: no bugs, no flags.</td></tr>
+<tr><td>Greptile</td><td>complete: "This test-only change appears safe to merge."</td></tr>
+<tr><td>CI</td><td>pr-automation passed; no-dependency-changes skipped.</td></tr>
+<tr><td>Repo check: e2e specs at the nightly's window size</td><td><span class="numeral">10 passed</span> in a row, headless, at <span class="numeral">46c3bda0b9</span>.</td></tr>
+<tr><td>C# and front-end unit tests</td><td>not run: the diff has no C# or front-end code.</td></tr>
+</table>
+</div>
+<div class="card">
+<h2>Worth knowing</h2>
+<p>Other specs read a picture's copyright with the same kind of poll right after the Copyright and License dialog (<code>canvas-background-image-info-button.spec.ts</code>, <code>image-copyright-symbol-basic-page.spec.ts</code>). They could fail the same way; this PR leaves them alone because the card is about this test only.</p>
+<p>The QA test-ideas note on the card says there is nothing for a tester to do and that the card can be closed once the PR merges.</p>
+</div>
+</section>
+<aside>
+<div class="card">
+<h2>Open decisions</h2>
+<p>None. The PR changes only a test, so the Fix nightly test failures order lets the Greenhouse Worker merge it once preflight is clean.</p>
+</div>
+</aside>
+</main>
+</body>
+</html>
