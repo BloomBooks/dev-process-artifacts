@@ -27,12 +27,12 @@ code{font-family:Consolas,monospace;font-size:.9em;background:#f3f0ea;padding:0 
 </head>
 <body>
 <h1>Preflight: OPDS feeds served as XML, and full pages (BL-17460)</h1>
-<p>Run on <span class="numeral">2026-12-14</span>, at HEAD <a target="_blank" rel="noopener" href="https://github.com/BloomBooks/bloom-core-supabase/commit/2d84fbe20a4794a966c46ae9986a43232cdf7d86"><code>2d84fbe</code></a>. All gates are green and every reviewer has finished. One proposal from the walkaround waits on the developer.</p>
+<p>Run on <span class="numeral">2026-12-14</span>, at HEAD <a target="_blank" rel="noopener" href="https://github.com/BloomBooks/bloom-core-supabase/commit/2ebe772e0ad50e91a0563978c655cd8a6b38100d"><code>2ebe772</code></a>. All gates are green, every reviewer has finished, and no decision waits on the developer.</p>
 <div class="chips">
 <!-- pr-state:begin --><span class="chip" data-pr-state="draft">Draft PR</span><!-- pr-state:end -->
 <span class="chip ok">Mergeable</span>
 <span class="chip ok">Bots quiet</span>
-<span class="chip warn">1 decision waiting</span>
+<span class="chip ok">No decisions waiting</span>
 </div>
 <div class="chips">
 <a class="chip" target="_blank" rel="noopener" href="https://github.com/BloomBooks/bloom-core-supabase/pull/22">PR #22</a>
@@ -55,7 +55,7 @@ code{font-family:Consolas,monospace;font-size:.9em;background:#f3f0ea;padding:0 
 <h3>(2/2) Paged feeds had short and empty pages</h3>
 <p><strong>Problem.</strong> With paging on, a page could hold fewer books than the page size, and the Tok Pisin ePUB feed started with an empty page that still had a <code>next</code> link.</p>
 <p><strong>Cause.</strong> The Parse query paged the language's books in circulation. The other checks (harvested, not restricted, not awaiting review, files in a known bucket, and for an ePUB feed an ePUB to show in the feed's language) ran only afterwards, book by book, so each book they left out made its page one entry short.</p>
-<p><strong>Fix.</strong> On develop, <code>getOpdsEntryForBook</code> drops books after the query. With this PR, the query holds every one of those checks (<code>BookEntry.getCatalogConditions</code>), including the first-language fallback for an ePUB with no <code>langTag</code> (<code>"langPointers.0"</code>). Every page but the last is full. The per-book checks stay as the reference that the tests compare the query with.</p>
+<p><strong>Fix.</strong> On develop, <code>getOpdsEntryForBook</code> drops books after the query. With this PR, the query alone decides which books a feed lists (<code>BookEntry.getCatalogConditions</code>, which now also holds the draft and circulation checks), including the first-language fallback for an ePUB with no <code>langTag</code> (<code>"langPointers.0"</code>). Every page but the last is full. <code>getOpdsEntryForBook</code> renders every book the query returns. If <code>getReasonToLeaveOut</code>, the same rule written book by book, says that a book should have been left out, it logs an error and still writes the entry. The tests compare that rule with the query.</p>
 </div>
 
 <div class="card">
@@ -64,8 +64,8 @@ code{font-family:Consolas,monospace;font-size:.9em;background:#f3f0ea;padding:0 
 <tr><th>Check</th><th>Result</th></tr>
 <tr><td>Typecheck (<code>deno check</code>)</td><td>Clean</td></tr>
 <tr><td>Lint (<code>deno lint</code>)</td><td>Not a gate in this repo. The changed files keep their existing <code>no-explicit-any</code> warnings.</td></tr>
-<tr><td>Deno tests (functions and worker)</td><td><span class="numeral">208 passed · 0 failed · 2 ignored</span>, with the live tests against production Parse. The 2 ignored tests need a catalog-service password.</td></tr>
-<tr><td>Live paging on production Parse (default page size 500)</td><td>French, French ePUB, Tok Pisin ePUB, <code>topic:Health</code>, English ePUB and English: every page but the last full, totals equal to Azure's, nothing left out by the code.</td></tr>
+<tr><td>Deno tests (functions and worker)</td><td><span class="numeral">206 passed · 0 failed · 2 ignored</span>, with the live tests against production Parse. The 2 ignored tests need a catalog-service password.</td></tr>
+<tr><td>Live paging on production Parse (default page size 500)</td><td>French, French ePUB, Tok Pisin ePUB, <code>topic:Health</code>, English ePUB and English: every page but the last full, totals equal to Azure's, and no error logged.</td></tr>
 <tr><td>Merge with develop</td><td>Already up to date; the PR is mergeable.</td></tr>
 <tr><td>Other stacks</td><td>N/A: this repo has no other test suite.</td></tr>
 </table>
@@ -73,17 +73,17 @@ code{font-family:Consolas,monospace;font-size:.9em;background:#f3f0ea;padding:0 
 
 <div class="card">
 <h2>What changed this run</h2>
-<p>At Andrew's request, this run moved every filter that ran after the query into the Parse query, with tests that interleave every kind of left-out book and a live test that compares the query with the code for every French book. See commit <a target="_blank" rel="noopener" href="https://github.com/BloomBooks/bloom-core-supabase/commit/2d84fbe20a4794a966c46ae9986a43232cdf7d86"><code>2d84fbe</code></a>.</p>
+<p>Andrew accepted the walkaround's proposal to make the query the only place that decides which books a feed lists. So <code>getOpdsEntryForBook</code> now only renders and logs an error for a book that the query should have left out, and the draft and circulation checks moved into <code>getCatalogConditions</code>, where the tests compare them too. Five develop tests that checked that a book is dropped were replaced by tests of <code>getReasonToLeaveOut</code> and of the logged error; the PR description names them. See commit <a target="_blank" rel="noopener" href="https://github.com/BloomBooks/bloom-core-supabase/commit/2ebe772e0ad50e91a0563978c655cd8a6b38100d"><code>2ebe772</code></a>.</p>
 </div>
 
 <div class="card">
 <h2>Reviewer outcomes</h2>
 <table>
-<tr><td>Local review (light sub-agent pass)</td><td>1 finding, dismissed: it read Parse's source as saying <code>"langPointers.0"</code> could never match. On production Parse the condition returns exactly the 929 books whose first language is French. A live test that fails without that branch now guards it.</td></tr>
-<tr><td>Walkaround (<code>/simplify</code> ran)</td><td>10 changes kept, mostly in the tests, plus a shared <code>languageInQuery</code> helper. 1 proposal goes to the developer (right column).</td></tr>
-<tr><td>Devin</td><td>Devin unavailable (its job errored with "git provider rate limit"; the run before got no job): a substitute Sonnet sub-agent review of <code>2d84fbe20a4794a966c46ae9986a43232cdf7d86</code> was clean.</td></tr>
-<tr><td>Greptile</td><td>Complete at <code>2d84fbe</code>: <a target="_blank" rel="noopener" href="https://github.com/BloomBooks/bloom-core-supabase/pull/22#issuecomment-7716753547">no actionable issues</a>.</td></tr>
-<tr><td>CI</td><td>Complete at <code>2d84fbe</code>: the test check passed.</td></tr>
+<tr><td>Local review (light sub-agent pass)</td><td>Clean.</td></tr>
+<tr><td>Walkaround (<code>/simplify</code> ran)</td><td>8 changes kept: the draft and circulation checks moved into <code>getCatalogConditions</code>, comments and test names that described the old drop, plainer reason texts, and one console-capture helper for the tests. No proposals. Skipped: a shared table of left-out kinds for two tests (they serve different purposes) and cheaper bucket and logging paths (negligible cost).</td></tr>
+<tr><td>Devin</td><td>Devin unavailable (no review on the two earlier runs): a substitute Sonnet sub-agent review of <code>2ebe772e0ad50e91a0563978c655cd8a6b38100d</code> was clean.</td></tr>
+<tr><td>Greptile</td><td>Complete at <code>2ebe772</code>: <a target="_blank" rel="noopener" href="https://github.com/BloomBooks/bloom-core-supabase/pull/22#issuecomment-7716753547">no actionable issues</a>.</td></tr>
+<tr><td>CI</td><td>Complete at <code>2ebe772</code>: the test check passed.</td></tr>
 </table>
 </div>
 
@@ -100,15 +100,7 @@ code{font-family:Consolas,monospace;font-size:.9em;background:#f3f0ea;padding:0 
 <div>
 <div class="card">
 <h2>Open decisions</h2>
-<p>These questions are answered through the Orca coordinator, which relays them to Andrew.</p>
-
-<section class="decision" data-decision>
-<h3>Make the query the only place that decides which books a feed lists?</h3>
-<p>Two mechanisms now do one job. The Parse query (<code>getCatalogConditions</code>) decides which books a feed lists, and <code>getOpdsEntryForBook</code> still re-checks each book and quietly drops one with an <code>&lt;!-- omitting --&gt;</code> comment. Tests and a live check show that the two agree today. But every rule change has to be made in both, and a drift between them would bring back short pages, with only an HTML comment to show it. Also, which books a feed lists is spread over three places: <code>getBooksForCatalog</code> (circulation, draft, embargo, language, tag), <code>getCatalogConditions</code>, and the per-book checks.</p>
-<p class="opt rec">Recommended: make the query the only filter. <code>getOpdsEntryForBook</code> only renders, and logs an error (which reaches Sentry) if it is ever given a book that the rules leave out. The rules move into one predicate that the tests use as their reference. Risk: low, since the live parity test keeps checking the query; it rewrites the oracle of about six tests. About 80 lines.</p>
-<p class="opt">Also gather the whole <code>where</code> (circulation, draft, embargo, language, tag) into one catalog-level function, leaving <code>getBooksForCatalog</code> a generic paged query. Risk: low to medium; about 120 lines.</p>
-<p class="opt">Leave as is: the per-book checks stay as a silent safety net, kept in step with the query by the tests.</p>
-</section>
+<p>None. The PR stays a draft until Andrew has reviewed it.</p>
 </div>
 </div>
 </div>
