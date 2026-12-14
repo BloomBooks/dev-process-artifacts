@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preflight: BloomDesktop PR 9236, nested table drag minimum (BL-17166)</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#faf8f4;color:#222;font:15px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif;padding:28px}
+h1,h2,h3{font-family:Georgia,"Times New Roman",serif;font-weight:600;color:#1d1d1d}
+h1{font-size:24px;margin-bottom:8px}
+h2{font-size:18px;margin-bottom:10px}
+h3{font-size:15px;margin:14px 0 4px}
+p,li{margin-bottom:6px}
+ul{padding-left:20px}
+a{color:#2b5d8c}
+code{font:13px ui-monospace,Consolas,monospace;background:#f1ede4;padding:1px 4px;border-radius:3px}
+.numeral{font-family:ui-monospace,Consolas,monospace;font-variant-numeric:tabular-nums}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.chip{border:1px solid #d9d3c5;background:#fff;border-radius:999px;padding:3px 12px;font-size:13px}
+.grid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:22px;margin-top:18px}
+.grid>div{min-width:0}
+.card{background:#fff;border:1px solid #e3ddd0;border-radius:8px;padding:18px 20px;margin-bottom:18px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+td,th{border-bottom:1px solid #eee7da;padding:6px 8px;text-align:left;vertical-align:top}
+th{font-weight:600}
+.ok{color:#2e7d32;font-weight:600}
+.meta{color:#666;font-size:13px}
+@media (max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<h1>Preflight: a row or column of a table in a table cell cannot be dragged away</h1>
+<p>BloomDesktop, branch <code>BL-17166-nested-minimum</code>, at commit <a href="https://github.com/BloomBooks/BloomDesktop/commit/3620655e6665039e66fc2dba8e5caa271b7f9a47" target="_blank" rel="noopener"><span class="numeral">3620655</span></a>. Clean, with no decisions open. The PR is ready for your review.</p>
+<div class="chips">
+<!-- pr-state:begin --><span class="chip" data-pr-state="draft"><a href="https://github.com/BloomBooks/BloomDesktop/pull/9236" target="_blank" rel="noopener">Draft PR</a></span><!-- pr-state:end -->
+<span class="chip">Mergeable</span>
+<span class="chip">Bots quiet</span>
+<span class="chip">0 decisions waiting</span>
+</div>
+<div class="chips">
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9236" target="_blank" rel="noopener">PR #9236</a>
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9236/files" target="_blank" rel="noopener">Files changed</a>
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9236/commits" target="_blank" rel="noopener">Commits</a>
+<a class="chip" href="https://issues.bloomlibrary.org/youtrack/issue/BL-17166" target="_blank" rel="noopener">BL-17166</a>
+<a class="chip" href="https://devinreview.com/BloomBooks/BloomDesktop/pull/9236" target="_blank" rel="noopener">Devin review</a>
+<a class="chip" href="https://github.com/BloomBooks/bloom-table/pull/18" target="_blank" rel="noopener">bloom-table PR 18</a>
+</div>
+
+<div class="grid">
+<div>
+<div class="card">
+<h2>What this PR is about</h2>
+<h3>Problem</h3>
+<p>In a table inside a table cell, dragging the line between two rows (or two columns) toward the nested table's far edge can shrink the row or column after it to nothing. Once that has happened, the user can't get it back, because pressing that line resizes the outer table instead (BL-17166).</p>
+<h3>Cause</h3>
+<p>A nested table gives its "fill" and "hug" rows and columns no minimum size, so the table library's drag limit let the next one go to 0px. The line between the two then lay on the nested table's outline, and the library handed every press on that outline to the outer table.</p>
+<h3>What the PR does</h3>
+<p>The fix is in bloom-table (PR 18, released as <code>dist-v0.1.14</code>), which this PR adopts.</p>
+<ul>
+<li><b>The drag minimum in a nested table.</b> On master, a drag in a nested table can leave the next "fill" or "hug" row or column at 0px. With this PR, a drag in a nested table leaves every row and column at least 12px. Top-level tables keep their minimums.</li>
+<li><b>Layout is unchanged.</b> A table that nobody drags lays out exactly as on master.</li>
+<li><b>Which table a press on the outline resizes.</b> On master, every press on a nested table's outline resizes the outer table. With this PR, only the edge of the nested table's last row or column does, so a line lying on the outline beside 0px rows or columns can be dragged back, including in books made before this fix.</li>
+<li><b>New e2e test</b> <code>tables-nested-drag.spec.ts</code>, and a shared helper, <code>makeTableInCell</code>, which <code>tables-extended.spec.ts</code> now uses too.</li>
+</ul>
+</div>
+
+<div class="card">
+<h2>Quality gate</h2>
+<table>
+<tr><th>Check</th><th>Result</th></tr>
+<tr><td>E2E typecheck (<code>tsc --noEmit</code>)</td><td class="ok">passed</td></tr>
+<tr><td>E2E <code>checkTimeouts</code></td><td>fails on deadlines in other specs, which master has too; none in this PR's files</td></tr>
+<tr><td>Lint</td><td>N/A: ESLint's configuration ignores <code>src/BloomE2E</code>; prettier left every changed file as it was</td></tr>
+<tr><td>TypeScript tests (vitest) that reach bloom-table</td><td class="ok"><span class="numeral">72 files · 1106 passed</span></td></tr>
+<tr><td>E2E (Playwright) at the nightly's window size, a repo check</td><td class="ok"><code>tables-nested-drag.spec.ts</code> <span class="numeral">2 passed</span>; <code>tables-extended.spec.ts</code> <span class="numeral">28 passed</span></td></tr>
+<tr><td>C# tests</td><td>not run: no C# in the diff</td></tr>
+<tr><td>Merge with master</td><td class="ok">merged 24 commits, no conflicts</td></tr>
+</table>
+</div>
+
+<div class="card">
+<h2>What changed this run</h2>
+<p>This run moved Bloom to bloom-table 0.1.14 (keeping bloom-player where master has it), added a shared <code>makeTableInCell</code> helper, and made the new spec compare edges instead of pixel values, as the suite's geometry rules ask. It then merged master. <a href="https://github.com/BloomBooks/BloomDesktop/pull/9236/commits" target="_blank" rel="noopener">Commits</a>.</p>
+</div>
+
+<div class="card">
+<h2>Reviewer outcomes</h2>
+<table>
+<tr><th>Reviewer</th><th>Outcome</th></tr>
+<tr><td>Local review</td><td>Light sub-agent pass, clean: no findings.</td></tr>
+<tr><td>Walkaround</td><td>4 changes, no proposals; <code>/simplify</code> ran.</td></tr>
+<tr><td>Devin</td><td>Complete on <span class="numeral">3620655</span>. One Bug, about default cell padding hiding a shrunken column's divider, which is not an issue: a nested table's cells inherit 0 padding from their host cell (<a href="https://github.com/BloomBooks/BloomDesktop/pull/9236#discussion_r4918171273" target="_blank" rel="noopener">thread</a>, resolved).</td></tr>
+<tr><td>Greptile</td><td>Complete on <span class="numeral">3620655</span>, no issues.</td></tr>
+<tr><td>CI</td><td>pr-automation passed. Reviewable is the pending human review.</td></tr>
+<tr><td>Repo check: e2e specs at the nightly's window size</td><td>Passed: both changed spec files ran in full.</td></tr>
+</table>
+</div>
+
+<div class="card">
+<h2>Worth knowing</h2>
+<ul>
+<li>The test ideas on BL-17166 are a new round 3 comment; the two earlier rounds belong to the merged PRs 8975 and 9100.</li>
+</ul>
+</div>
+</div>
+
+<div>
+<div class="card">
+<h2>Open decisions</h2>
+<p class="meta">None.</p>
+</div>
+</div>
+</div>
+</body>
+</html>
