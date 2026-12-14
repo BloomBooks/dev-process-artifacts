@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preflight report: BL-17487 fake library for e2e tests (PR 649)</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#f7f4ee;color:#23211d;font:15px/1.55 -apple-system,"Segoe UI",system-ui,sans-serif;padding:28px}
+h1,h2,h3{font-family:Georgia,"Times New Roman",serif;font-weight:600}
+h1{font-size:24px;margin-bottom:6px}
+h2{font-size:18px;margin-bottom:10px}
+h3{font-size:15px;margin:14px 0 4px}
+p,ul{margin-bottom:8px}
+ul{padding-left:20px}
+li{margin-bottom:5px}
+a{color:#7a3e12}
+code{font-family:Consolas,monospace;font-size:13px;background:#f1ece2;padding:1px 4px;border-radius:3px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 6px}
+.chip{display:inline-block;border:1px solid #d9d1c3;background:#fff;border-radius:12px;padding:2px 10px;font-size:13px}
+.chip.ok{border-color:#9cc49a;background:#eef6ec}
+.chip.wait{border-color:#e0b87a;background:#fbf3e4}
+.links{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:22px}
+.links a{display:inline-block;border:1px solid #c9a27f;border-radius:12px;padding:2px 10px;font-size:13px;text-decoration:none;background:#fff}
+.grid{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:22px}
+.grid>div{min-width:0}
+@media (max-width:900px){.grid{grid-template-columns:1fr}}
+.card{background:#fff;border:1px solid #e2dbcd;border-radius:8px;padding:16px 18px;margin-bottom:18px}
+table{border-collapse:collapse;width:100%}
+td,th{border-bottom:1px solid #eee6d8;padding:6px 8px;text-align:left;vertical-align:top}
+th{font-size:13px;color:#6b6457;font-weight:600}
+.numeral{font-family:Consolas,monospace;font-variant-numeric:tabular-nums}
+.pass{color:#2f6b2c;font-weight:600}
+.opt{border-left:3px solid #e2dbcd;padding:6px 10px;margin:8px 0}
+.opt.rec{border-left-color:#7a3e12}
+.meta{font-size:13px;color:#6b6457}
+</style>
+</head>
+<body>
+<h1>Preflight report: BL-17487, a fake library for Bloom Library's e2e tests</h1>
+<p>Branch <code>BL-17487-fake-library-e2e</code> at <a href="https://github.com/BloomBooks/BloomLibrary2/commit/77ebd98afdfecfafc35fef43d6caa8f4f3fcf111" target="_blank" rel="noopener"><code>77ebd98</code></a>. All gates and reviewers are clean; one decision is waiting on you.</p>
+<div class="chips">
+<!-- pr-state:begin --><span class="chip" data-pr-state="draft"><a href="https://github.com/BloomBooks/BloomLibrary2/pull/649" target="_blank" rel="noopener">Draft PR</a></span><!-- pr-state:end -->
+<span class="chip ok">Mergeable</span>
+<span class="chip ok">Bots quiet</span>
+<span class="chip wait">1 decision waiting</span>
+</div>
+<div class="links">
+<a href="https://github.com/BloomBooks/BloomLibrary2/pull/649" target="_blank" rel="noopener">PR #649</a>
+<a href="https://github.com/BloomBooks/BloomLibrary2/pull/649/files" target="_blank" rel="noopener">Files changed</a>
+<a href="https://github.com/BloomBooks/BloomLibrary2/pull/649/commits" target="_blank" rel="noopener">Commits</a>
+<a href="https://issues.bloomlibrary.org/youtrack/issue/BL-17487" target="_blank" rel="noopener">BL-17487</a>
+<a href="https://devinreview.com/BloomBooks/BloomLibrary2/pull/649" target="_blank" rel="noopener">Devin review</a>
+<a href="https://app.greptile.com/-/switch-tenant?tenant=bloom&amp;next=%2Fbloombooks%2Fbloomlibrary2%2Fpull%2F649" target="_blank" rel="noopener">Greptile</a>
+</div>
+
+<div class="grid">
+<div>
+<div class="card">
+<h2>What this PR is about</h2>
+<h3>Purpose</h3>
+<p>On master, every end-to-end test runs the site against dev.bloomlibrary.org's real Parse server and the real Contentful. A test therefore depends on dev's data and on those services being up, and nothing can test a page whose behavior depends on particular Contentful content, such as a collection with a given layout and sort setting. This PR adds a second way to run a test: against a fake library whose data the test declares. It is shared infrastructure for later tests, and <a href="https://github.com/BloomBooks/BloomLibrary2/pull/647" target="_blank" rel="noopener">PR 647</a> (BL-17482) will be rebased onto it and must keep its tests of <code>ByLanguageGroups.tsx</code> passing.</p>
+<h3>What the PR does</h3>
+<ul>
+<li><b>A fake library behind one fixture (new).</b> A test asks for <code>fakeLibrary</code>, declares collections and books with builders, and the fixture answers every request to Parse, Contentful and the books' files on S3 from that data. The site's code is unchanged. Contentful's answers copy real answers' format; Parse queries are run on the declared records, so a page's book query, count query and language list agree.</li>
+<li><b>Unanswerable requests fail the test (new).</b> An unsupported Parse operator or class, a Contentful parameter, a book file other than a thumbnail, a write, or a request to any other server fails the test and names the URL and reason. Analytics, error reporting and web fonts are blocked silently.</li>
+<li><b>Reading helpers for collection pages (new).</b> Each row's heading and titles, each collection card's label and count, the banner's "N books in M languages", and opening a card.</li>
+<li><b>Tests of the by-language layouts as they behave on master (new).</b> 12 e2e tests: rows per language sorted by name, bilingual books, the picture-book row, near-duplicates, feature-filtered rows and their fallback, sort settings, the count line, and the three <code>by-language-cards</code> layouts.</li>
+<li><b>Rules for writing e2e tests (new).</b> BloomDesktop's "Every step is a helper call" rules, adapted, in <code>e2e/README.md</code>, with a section on the fake library; <code>AGENTS.md</code> points to them.</li>
+</ul>
+</div>
+
+<div class="card">
+<h2>Quality gate</h2>
+<table>
+<tr><th>Check</th><th>Result</th></tr>
+<tr><td>Typecheck of <code>e2e/</code></td><td class="pass">no errors</td></tr>
+<tr><td>Lint (<code>eslint e2e</code>, commit hook)</td><td class="pass">clean</td></tr>
+<tr><td>Fake library unit tests (Vitest)</td><td><span class="pass">pass</span> <span class="numeral">17 passed</span></td></tr>
+<tr><td>E2E tests (Playwright, <code>byLanguageGroups</code>)</td><td><span class="pass">pass</span> <span class="numeral">12 passed, ×3 repeats</span>; CI e2e job passed</td></tr>
+<tr><td>Rest of the Vitest and e2e suites</td><td>not run: the PR changes no site code, and the one shared test file change (<code>fixtures.ts</code>) adds an opt-in fixture; CI ran the whole e2e suite and it passed</td></tr>
+<tr><td>Old-Chromium check (repo check)</td><td>did not apply: the diff touches nothing built into the site</td></tr>
+<tr><td>Merge with master</td><td class="pass">already up to date</td></tr>
+</table>
+</div>
+
+<div class="card">
+<h2>What changed this run</h2>
+<p>Built the PR from scratch and opened it, then fixed four findings: a <code>$all</code> condition the fake answered wrongly (local review), two from Greptile (lazy rows in large collections; unsupported operators slipping past an empty table), and the walkarounds' cleanups. <a href="https://github.com/BloomBooks/BloomLibrary2/pull/649/commits" target="_blank" rel="noopener">2 commits</a>.</p>
+</div>
+
+<div class="card">
+<h2>Reviewer outcomes</h2>
+<table>
+<tr><th>Reviewer</th><th>Outcome</th></tr>
+<tr><td>Local review</td><td>Light sub-agent pass: 1 finding (a condition inside <code>$all</code> silently matched nothing), fixed, with a unit test.</td></tr>
+<tr><td>Walkaround</td><td>Two passes with <code>/simplify</code>: 17 behavior-preserving cleanups (one table of supported operators, shared selectors, the site's own sort enum and URL helper); no proposals.</td></tr>
+<tr><td>Devin</td><td>Complete on <code>77ebd98</code>: re-review clean, no bugs, nothing to investigate.</td></tr>
+<tr><td>Greptile</td><td>Complete on <code>77ebd98</code>: its 2 findings on the first commit are fixed and resolved (<a href="https://github.com/BloomBooks/BloomLibrary2/pull/649#discussion_r4921436034" target="_blank" rel="noopener">lazy rows</a>, <a href="https://github.com/BloomBooks/BloomLibrary2/pull/649#discussion_r4921436044" target="_blank" rel="noopener">unsupported operators</a>); nothing new on the re-review.</td></tr>
+<tr><td>CI</td><td>Complete: e2e and Greptile checks pass.</td></tr>
+<tr><td>Repo check: old Chromium</td><td>Did not apply: no change to <code>src/</code>, <code>public/</code>, dependencies or the build.</td></tr>
+</table>
+</div>
+
+<div class="card">
+<h2>Worth knowing</h2>
+<ul>
+<li>The fake answers only what the site's collection pages ask today. A test of another page may meet an unsupported Parse operator, Contentful parameter or S3 file; the test then fails naming it, and that is the place to extend the fake.</li>
+<li>Not taken up from the reviews, as no test needs them yet: declaring Contentful assets (icons, banner images), a builder for a bookshelf collection with its books, and importing the default banner ids from <code>src/model/Contentful.ts</code> (that would change site code).</li>
+</ul>
+</div>
+</div>
+
+<div>
+<div class="card">
+<h2>Open decisions</h2>
+<p class="meta">Answer them in your Claude chat, in the form preflight showed there.</p>
+<section data-decision>
+<h3>Should a test pin how a by-language row orders its books when the collection's sort setting is "last uploaded first"?</h3>
+<p>The new tests cover every other sort setting. For <code>last-uploaded-first</code>, a one-off test showed that a by-language row ignores the setting and puts the newest-created book first, whatever the upload dates: <code>ByLanguageGroups.tsx</code> sorts rows only for the title orders. That looks like a bug. A test that pins it would make <a href="https://github.com/BloomBooks/BloomLibrary2/pull/647" target="_blank" rel="noopener">PR 647</a> keep it. None of the 30 by-language collections in Contentful sets this order today.</p>
+<div class="opt rec"><b>Make a card for the bug; leave the order untested until it is fixed</b> (recommended)<br>Recommended because the test belongs with the fix, and nothing pins the wrong behavior meanwhile.<br><span class="meta">Risk low: until the fix, nothing would notice the order changing. Code: none.</span></div>
+<div class="opt"><b>Add a test of the behavior as it is on master</b><br>Every sort setting would have a test, and PR 647 could not change this order by accident.<br><span class="meta">Risk low: the test asserts what is probably a bug. Code: about 25 lines in 1 test file.</span></div>
+<div class="opt"><b>Fix the rows to honor the setting, with a test</b><br>Rows would order by upload date as the setting says, but it changes site code in a test-only PR, in the file PR 647 restructures.<br><span class="meta">Risk medium: a product change that conflicts with PR 647. Code: about 30 lines in 2 files.</span></div>
+</section>
+</div>
+</div>
+</div>
+</body>
+</html>
