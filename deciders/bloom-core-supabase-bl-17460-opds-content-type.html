@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preflight: bloom-core-supabase PR 22 (BL-17460)</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#faf8f4;color:#2a2622;font:15px/1.55 -apple-system,"Segoe UI",Roboto,sans-serif;padding:24px}
+h1,h2,h3{font-family:Georgia,"Times New Roman",serif;font-weight:600}
+h1{font-size:1.5rem;margin-bottom:6px}h2{font-size:1.15rem;margin-bottom:10px}h3{font-size:1rem;margin:12px 0 4px}
+p,ul{margin-bottom:8px}ul{padding-left:20px}
+a{color:#1d5d8f}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.chip{display:inline-block;border:1px solid #d8d2c8;background:#fff;border-radius:999px;padding:2px 10px;font-size:.85rem}
+.ok{border-color:#8fbf8f;background:#f1f8f1}.warn{border-color:#d9b36b;background:#fdf6e7}
+.grid{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:20px;margin-top:16px}
+.grid>*{min-width:0}
+.card{background:#fff;border:1px solid #e2ddd4;border-radius:8px;padding:16px;margin-bottom:16px}
+table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid #eee;padding:6px 8px;text-align:left;vertical-align:top}
+.numeral{font-family:Consolas,monospace;font-variant-numeric:tabular-nums}
+code{font-family:Consolas,monospace;font-size:.9em;background:#f3f0ea;padding:0 3px;border-radius:3px}
+section[data-decision]{border-left:3px solid #c98a2b;padding-left:12px;margin-bottom:18px}
+.opt{margin:6px 0}.rec{font-weight:600}
+@media (max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<h1>Preflight: OPDS feeds served as XML, and full ePUB pages (BL-17460)</h1>
+<p>Run on <span class="numeral">2026-12-14</span>, at HEAD <a target="_blank" rel="noopener" href="https://github.com/BloomBooks/bloom-core-supabase/commit/da2cc2dcc3e0e71f69c601ecb614082e9ebd4561"><code>da2cc2d</code></a>. All gates are green and every reviewer has finished. Two proposals from the walkaround wait on the developer.</p>
+<div class="chips">
+<!-- pr-state:begin --><span class="chip" data-pr-state="draft">Draft PR</span><!-- pr-state:end -->
+<span class="chip ok">Mergeable</span>
+<span class="chip ok">Bots quiet</span>
+<span class="chip warn">2 decisions waiting</span>
+</div>
+<div class="chips">
+<a class="chip" target="_blank" rel="noopener" href="https://github.com/BloomBooks/bloom-core-supabase/pull/22">PR #22</a>
+<a class="chip" target="_blank" rel="noopener" href="https://github.com/BloomBooks/bloom-core-supabase/pull/22/files">Files changed</a>
+<a class="chip" target="_blank" rel="noopener" href="https://github.com/BloomBooks/bloom-core-supabase/pull/22/commits">Commits</a>
+<a class="chip" target="_blank" rel="noopener" href="https://issues.bloomlibrary.org/youtrack/issue/BL-17460">BL-17460</a>
+<a class="chip" target="_blank" rel="noopener" href="https://devinreview.com/BloomBooks/bloom-core-supabase/pull/22">Devin</a>
+<a class="chip" target="_blank" rel="noopener" href="https://github.com/BloomBooks/bloom-core-supabase/pull/22#issuecomment-7716753547">Greptile</a>
+</div>
+
+<div class="grid">
+<div>
+<div class="card">
+<h2>What this PR is about</h2>
+<p>A comparison on staging of the Supabase OPDS feed with Azure's found two problems, and this PR fixes both. Apart from them, every entry that both sides list is identical, and paged feeds add up to exactly Azure's entries.</p>
+<h3>(1/2) The feeds were served as plain text</h3>
+<p><strong>Problem.</strong> Through <code>staging-api.bloomlibrary.org/v1/opds</code>, feeds came back as <code>text/plain</code> with <code>nosniff</code> and a sandboxing CSP. Azure serves <code>application/xml; charset=utf-8</code>, and an OPDS reader that checks the type may reject a plain-text feed.</p>
+<p><strong>Cause.</strong> Supabase's gateway rewrites the type of a function's GET responses. The worker already undid this for <code>social</code>, but not for <code>opds</code>.</p>
+<p><strong>Fix.</strong> On develop, the worker passes <code>opds</code>'s responses on unchanged. With this PR, it re-serves a 200 as <code>application/xml; charset=utf-8</code> without the CSP (<code>asOpdsFeed</code>), and errors stay plain text. The function itself now also sends the charset.</p>
+<h3>(2/2) ePUB feeds had empty pages</h3>
+<p><strong>Problem.</strong> With paging on, the ePUB feed of a language with few ePUBs could start with an empty page that still had a <code>next</code> link. <code>lang=tpi&amp;epub=true</code> had empty pages 1 and 4.</p>
+<p><strong>Cause.</strong> The query paged all the language's books, and the ePUB checks ran only afterwards, in code. Only 17 of 1,637 Tok Pisin books have a Tok Pisin ePUB.</p>
+<p><strong>Fix.</strong> On develop, an ePUB feed's query asks for all of the language's books. With this PR, the query also holds the ePUB conditions (<code>getEpubOnlyConditions</code>), so each page counts only books with a suitable ePUB. An ePUB with no <code>langTag</code> is still judged in code, so a page can be a few entries short, but never empty for that reason.</p>
+</div>
+
+<div class="card">
+<h2>Quality gate</h2>
+<table>
+<tr><th>Check</th><th>Result</th></tr>
+<tr><td>Typecheck (<code>deno check</code>)</td><td>Clean</td></tr>
+<tr><td>Lint (<code>deno lint</code>)</td><td>Not a gate in this repo. The PR adds 8 <code>no-explicit-any</code> warnings in the test file, in its existing style.</td></tr>
+<tr><td>Deno tests (functions and worker)</td><td><span class="numeral">206 passed · 0 failed · 2 ignored</span>. The 2 ignored tests need a catalog-service password.</td></tr>
+<tr><td>Merge with develop</td><td>Already up to date; the PR is mergeable.</td></tr>
+<tr><td>Other stacks</td><td>N/A: this repo has no other test suite.</td></tr>
+</table>
+</div>
+
+<div class="card">
+<h2>What changed this run</h2>
+<p>This run made the PR: it fixed both problems with tests, applied 7 cleanups from the walkaround, and redeployed the staging worker from this branch to check the type fix live. See the <a target="_blank" rel="noopener" href="https://github.com/BloomBooks/bloom-core-supabase/pull/22/commits">commits</a>.</p>
+</div>
+
+<div class="card">
+<h2>Reviewer outcomes</h2>
+<table>
+<tr><td>Local review (light sub-agent pass)</td><td>1 finding, fixed: a <code>null</code> <code>langTag</code> would have been dropped by the query but shown by the code.</td></tr>
+<tr><td>Walkaround (<code>/simplify</code> ran)</td><td>7 changes kept. 2 proposals go to the developer (right column).</td></tr>
+<tr><td>Devin</td><td>Devin unavailable (no job appeared after three triggers): a substitute Sonnet sub-agent review of <code>da2cc2dcc3e0e71f69c601ecb614082e9ebd4561</code> was clean.</td></tr>
+<tr><td>Greptile</td><td>Complete at <code>da2cc2d</code>: <a target="_blank" rel="noopener" href="https://github.com/BloomBooks/bloom-core-supabase/pull/22#issuecomment-7716753547">no actionable issues</a>.</td></tr>
+<tr><td>CI</td><td>Complete: the test check passed.</td></tr>
+</table>
+</div>
+
+<div class="card">
+<h2>Worth knowing</h2>
+<ul>
+<li>The staging worker now runs this branch (version <code>0019e886</code>; to roll back, use <code>256fde26</code>, from develop). The ePUB fix reaches staging only when develop's function is deployed.</li>
+<li>Staging's <code>OPDS_PAGE_SIZE</code> is 100000, so every staging feed is a single page and the paging fix doesn't show there.</li>
+<li>The query treats a judge as showing an ePUB only when its value is exactly <code>true</code>, but the code accepts any truthy value. Parse's schema is boolean, so the two agree on real data.</li>
+</ul>
+</div>
+</div>
+
+<div>
+<div class="card">
+<h2>Open decisions</h2>
+<p>These questions are answered through the Orca coordinator, which relays them to Andrew.</p>
+
+<section data-decision>
+<h3>Restore the content type for every Supabase function, not just social and opds?</h3>
+<p>The worker now has a table of per-function fixes (<code>kResponseFixers</code>): <code>social</code> becomes HTML, <code>opds</code> becomes XML. Every other proxied function's GET responses still come out as whatever Supabase's gateway makes of them. Nobody has checked whether JSON functions (such as <code>subscriptionInfo</code>) are affected.</p>
+<p class="opt rec">Recommended: a separate card to check whether JSON 200s are rewritten, and, if they are, have each function state its type (for example an <code>X-Bloom-Content-Type</code> header that the worker copies). Risk: low; about 40 lines.</p>
+<p class="opt">Do it in this PR. Risk: it widens a focused PR to every function; about 40 lines.</p>
+<p class="opt">Leave as is: the table keeps growing by one entry for each function that needs a fix.</p>
+</section>
+
+<section data-decision>
+<h3>Move the other in-code filters into the query, so that non-ePUB pages are full too?</h3>
+<p>Some filters still run in code after paging: harvest state, internet limits and <code>system:Incoming</code>. Because of them, a page of any feed can be a few entries short. With the planned page size of 100000, every feed is one page and this doesn't show.</p>
+<p class="opt rec">Recommended: a follow-up card, done only if a smaller page size is ever used in production. Risk: medium, since each filter has to be mirrored exactly, as the ePUB one was; about 60 lines plus tests.</p>
+<p class="opt">Do it now in this PR. Risk: medium; about 60 lines plus tests.</p>
+<p class="opt">Leave as is: short pages stay possible at small page sizes.</p>
+</section>
+</div>
+</div>
+</div>
+</body>
+</html>
