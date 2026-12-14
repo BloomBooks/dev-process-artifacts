@@ -37,11 +37,11 @@ th{font-weight:600;color:#4a4844}
 </head>
 <body>
 <h1>Preflight: OPDS on Supabase, with paged feeds</h1>
-<p class="summary">bloom-core-supabase, branch <code>phase4-opds</code>, HEAD <a href="https://github.com/BloomBooks/bloom-core-supabase/commit/76269ff" target="_blank" rel="noopener"><span class="numeral">76269ff</span></a>. Gates and CI are green, and Devin and Greptile are clean at this commit. Nothing is waiting on a decision.</p>
+<p class="summary">bloom-core-supabase, branch <code>phase4-opds</code>, HEAD <a href="https://github.com/BloomBooks/bloom-core-supabase/commit/7287f96" target="_blank" rel="noopener"><span class="numeral">7287f96</span></a>. Gates and CI are green and Greptile is clean. Devin could not run on this commit (rate limit), and no substitute reviewer ran, because this task allows no subagents. Nothing is waiting on a decision.</p>
 <div class="chips">
 <!-- pr-state:begin --><span class="chip" data-pr-state="draft">Draft PR</span><!-- pr-state:end -->
 <span class="chip ok">Mergeable</span>
-<span class="chip ok">Bots quiet</span>
+<span class="chip warn">Devin did not run on the last commit</span>
 <span class="chip ok">No decisions waiting</span>
 </div>
 <div class="chips">
@@ -59,11 +59,11 @@ th{font-weight:600;color:#4a4844}
 <section class="card">
 <h2>What this PR is about</h2>
 <h3>Purpose</h3>
-<p>Phase 4 of the move from Azure Functions to Supabase: the OPDS catalog (<code>/v1/opds</code>), the XML feed that partners and e-book readers use to list Bloom Library books. On Azure, a language or tag feed loads every matching book in one Parse query and returns them all in one response, which averages about 370 KB and is mostly fetched by automated clients. This PR ports the function to Supabase and pages those feeds in the Parse query, so that no single request loads a whole language. Production keeps serving OPDS from Azure until the worker's edge cache of feed pages and per-account limits exist.</p>
+<p>Phase 4 of the move from Azure Functions to Supabase: the OPDS catalog (<code>/v1/opds</code>), the XML feed that partners and e-book readers use to list Bloom Library books. On Azure, a language or tag feed loads every matching book in one Parse query and returns them all in one response, which averages about 370 KB and is mostly fetched by automated clients. This PR ports the function to Supabase and lets it page those feeds in the Parse query. For the first deploy the page size is Azure's limit (100,000), so no feed is split; it will drop to 500 once the api key holders have been told to follow <code>next</code> links. Production keeps serving OPDS from Azure until the worker's edge cache of feed pages and per-account limits exist.</p>
 <h3>What the PR does</h3>
 <ul>
 <li><b>The OPDS function on Supabase (new).</b> It produces the same catalog, book entries and api-key checks as Azure. A local comparison against the Azure code gave identical XML for feeds that fit on one page, apart from the order of books that share a title and raw UTF-8 in place of numeric character references.</li>
-<li><b>Paged acquisition feeds (new).</b> On Azure, a <code>lang=</code> or <code>tag=</code> feed holds every matching book. With this PR, it holds at most 500 books a page (<code>OPDS_PAGE_SIZE</code>), fetched with Parse <code>skip</code>/<code>limit</code> in title-then-<code>objectId</code> order. <code>page=</code> picks the page (from 1; anything else gets a 400). Each page carries RFC 5005 <code>first</code>, <code>previous</code> and <code>next</code> links that keep every other parameter. The root and the language list are not paged.</li>
+<li><b>Paged acquisition feeds (new).</b> On Azure, a <code>lang=</code> or <code>tag=</code> feed holds every matching book. With this PR, it holds at most <code>OPDS_PAGE_SIZE</code> books a page, for now 100,000 (Azure's limit, so no feed is split; it will drop to 500 once key holders have been told), fetched with Parse <code>skip</code>/<code>limit</code> in title-then-<code>objectId</code> order. <code>page=</code> picks the page (from 1; anything else gets a 400). Each page carries RFC 5005 <code>first</code>, <code>previous</code> and <code>next</code> links that keep every other parameter. The root and the language list are not paged.</li>
 <li><b>The self link carries <code>tag</code>.</b> On Azure, a tag feed's self link drops it. With this PR, the self and paging links keep it, so page 2 of a tag feed lists the right books.</li>
 <li><b>Four feed bugs from Azure fixed.</b> On Azure, a tag-only ePUB feed is always empty, an account with no referrer tag gets <code>--missing--</code> inside an XML comment (invalid XML), a language name with <code>&amp;</code> or <code>"</code> breaks the feed, and the root opened with <code>epub=true</code> keeps that filter on its "All books" link. With this PR, all four are fixed, each with a test. The <code>tag=list:SEL&amp;epub=true</code> feed now lists 38 ePUBs, each naming its language.</li>
 <li><b>Shared code tidied.</b> One escaper (<code>escapeMarkup</code>) serves OPDS and social; social now writes <code>'</code> as <code>&amp;apos;</code>. One bucket table in <code>_shared/buckets.ts</code> serves fs and the OPDS links, including <code>getS3LinkBase</code>'s upload/harvest pairing. The query is read into typed parameters, and an unknown <code>src=</code> now gets a 400 where Azure silently used production. The OPDS link builders moved to <code>opds/fsLinks.ts</code>, and the api-key check is given its Parse server instead of a test-only magic key.</li>
@@ -75,30 +75,30 @@ th{font-weight:600;color:#4a4844}
 <h2>Quality gate</h2>
 <table>
 <tr><th>Check</th><th>Result</th></tr>
-<tr><td>Typecheck (<code>deno check</code>, as CI runs it)</td><td>Passed at <span class="numeral">76269ff</span></td></tr>
+<tr><td>Typecheck (<code>deno check</code>, as CI runs it)</td><td>Passed at <span class="numeral">7287f96</span></td></tr>
 <tr><td>Lint</td><td>N/A: this repo has no lint step</td></tr>
-<tr><td>Deno tests (all suites; about 10 s)</td><td><span class="numeral">197 passed · 0 failed · 2 ignored</span>. The ignored tests are live tests that need Parse credentials. Log: <code>%TEMP%\test-runs\opds-tidy-6.log</code>.</td></tr>
-<tr><td>CI (<code>test</code>)</td><td>Passed at <span class="numeral">76269ff</span></td></tr>
+<tr><td>Deno tests (all suites; about 10 s)</td><td><span class="numeral">198 passed · 0 failed · 2 ignored</span>. The ignored tests are live tests that need Parse credentials. Log: <code>%TEMP%\test-runs\opds-pagesize-1.log</code>.</td></tr>
+<tr><td>CI (<code>test</code>)</td><td>Passed at <span class="numeral">7287f96</span></td></tr>
 <tr><td>Merge with <code>develop</code></td><td>Up to date: <code>develop</code> has not moved since the rebase</td></tr>
-<tr><td>Feed comparison (production Parse, 5 feeds)</td><td>After the tidy-ups: byte-identical to before. After the bug fixes: the tag ePUB feed has its 38 entries, and the Thai language list escapes <code>'</code> in names and URL-encodes a code holding a space; the other three feeds are unchanged.</td></tr>
+<tr><td>Feed comparison (production Parse, 5 feeds)</td><td>After the tidy-ups: byte-identical to before. After the bug fixes: the tag ePUB feed has its 38 entries, and the Thai language list escapes <code>'</code> in names and URL-encodes a code holding a space; the other three feeds are unchanged. With the page size at 100,000, no feed has a <code>next</code> link, and <code>lang=tpi</code> holds the same 1,632 books as Azure's feed.</td></tr>
 <tr><td>Other stacks</td><td>N/A: the repo has only Deno code under test</td></tr>
 </table>
 </section>
 
 <section class="card">
 <h2>What changed this run</h2>
-<p>The owner chose to do the shared-code tidy-ups in this PR (<span class="numeral">b571deb</span>). Devin then found five bugs that the port had copied from Azure; the owner chose to fix four of them (<span class="numeral">8864725</span>, with the facet link tidied in <span class="numeral">b1577bd</span>) and leave the fifth. Devin's re-review found that the first fix left tag-only ePUB entries without a language, which <span class="numeral">76269ff</span> fixes. The migration plan names the fixes (<span class="numeral">25b60a6</span>). See the <a href="https://github.com/BloomBooks/bloom-core-supabase/pull/12/commits" target="_blank" rel="noopener">commit list</a>.</p>
+<p>The owner decided that the first deploy should not split any feed. <code>OPDS_PAGE_SIZE</code> is now 100,000, the limit of Azure's catalog query, as a plain constant with a comment that it will drop to 500 once key holders have been told (<span class="numeral">7287f96</span>). <code>getCatalog</code> takes the page size as an optional last argument, so the paging tests page with 50 books while production keeps the constant, and a new test checks that by default a feed of 1,234 books comes on page 1 with no <code>next</code> link. The PR description and the migration plan's Phase 4 note say the same.</p>
 </section>
 
 <section class="card">
 <h2>Reviewer outcomes</h2>
 <table>
 <tr><th>Reviewer</th><th>Outcome</th></tr>
-<tr><td>Local review (light sub-agent pass)</td><td>Clean for the tidy-ups.</td></tr>
-<tr><td>Walkaround + /simplify</td><td>Three passes this run. 9 changes kept, among them <code>getS3LinkBase</code> reading the bucket pairing from <code>kBuckets</code>, one builder for both fs links, the api-key check taking its server, and the facet link built by <code>GetParamsForHref</code>. Skipped, among others: a one-pass escaper, a module-level date constant, and escaping the feed's base URL in every link (only an odd request path could need it).</td></tr>
-<tr><td>Devin</td><td>Ran on <span class="numeral">b571deb</span>, <span class="numeral">25b60a6</span> and <span class="numeral">76269ff</span>. 6 bugs found: 5 fixed with tests, and 1 (links on a request sent straight to Supabase, not through the worker) left by the owner's decision, with a reply on its thread. The review of <span class="numeral">76269ff</span> is clean. 3 informational items, unchanged from earlier rounds.</td></tr>
-<tr><td>Greptile</td><td>Reviewed <span class="numeral">76269ff</span>: no comments.</td></tr>
-<tr><td>CI</td><td>Passed at <span class="numeral">76269ff</span>.</td></tr>
+<tr><td>Local review</td><td>Clean. Done inline rather than by a sub-agent, because this task allows no subagents.</td></tr>
+<tr><td>Walkaround</td><td>No changes. Done inline, for the same reason; the diff is one constant, one parameter passed through, and the tests.</td></tr>
+<tr><td>Devin</td><td>Did not run on <span class="numeral">7287f96</span>: its job errored with "git provider rate limit", and Devin keeps one job per commit, so reloading the page did not retry it. No substitute reviewer ran, because this task allows no subagents. Its review of <span class="numeral">76269ff</span>, the commit before, was clean.</td></tr>
+<tr><td>Greptile</td><td>Reviewed <span class="numeral">7287f96</span>: no comments.</td></tr>
+<tr><td>CI</td><td>Passed at <span class="numeral">7287f96</span>.</td></tr>
 </table>
 </section>
 
@@ -106,8 +106,8 @@ th{font-weight:600;color:#4a4844}
 <h2>Worth knowing</h2>
 <ul>
 <li>Merging into <code>develop</code> deploys the function to the staging Supabase project, but staging's worker does not route <code>opds</code> to it. Before cutover: set <code>BLOOM_PARSE_CATALOG_SERVICE_PASSWORD</code> on each Supabase project, add <code>opds</code> to staging's routing list, and run the Azure comparison on staging.</li>
+<li>At cutover no feed is split. Before the page size drops to 500, the api key holders need to be told to follow <code>next</code> links.</li>
 <li>At cutover partners will also see the four bug fixes: tag-only ePUB feeds gain entries, and the facets and header comments become valid XML.</li>
-<li>Paging changes the contract for partners at cutover: a client that ignores <code>next</code> links will see only the first 500 books of a large language.</li>
 <li><code>phase5-stats</code>, <code>phase7-book-cleanup</code> and <code>phase8-books</code> still sit on the old <code>phase4-opds</code> commit (<span class="numeral">8e1b861</span>) and need rebasing onto this one.</li>
 </ul>
 </section>
@@ -116,7 +116,7 @@ th{font-weight:600;color:#4a4844}
 <div>
 <section class="card">
 <h2>Open decisions</h2>
-<p>None. The owner settled both questions of this run: the shared-code tidy-ups went into this PR, and four of Devin's five Azure bugs were fixed, the fifth left as it is.</p>
+<p>None. The owner set the page size for the first deploy to 100,000.</p>
 </section>
 </div>
 </div>
