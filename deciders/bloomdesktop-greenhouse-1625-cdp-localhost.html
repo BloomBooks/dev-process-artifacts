@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Preflight: PR 9234 — run-bloom restart wait</title>
+<style>
+body{margin:0;background:#faf8f4;color:#222;font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:1150px;margin:0 auto;padding:24px;display:grid;grid-template-columns:2fr 1fr;gap:20px}
+main>*{min-width:0}
+@media(max-width:800px){main{grid-template-columns:1fr}}
+h1,h2{font-family:Georgia,"Times New Roman",serif;font-weight:normal}
+h1{font-size:1.5em;margin:0 0 8px}
+h2{font-size:1.2em;margin:0 0 8px}
+header{grid-column:1/-1}
+.card{background:#fff;border:1px solid #e3ded4;border-radius:6px;padding:16px 18px;margin-bottom:16px}
+.chip{display:inline-block;border:1px solid #cfc8ba;border-radius:12px;padding:2px 10px;margin:2px 4px 2px 0;font-size:.9em;background:#fff}
+a.chip{color:#2e5c8a;text-decoration:none}
+table{border-collapse:collapse;width:100%}
+td,th{border-top:1px solid #eee;padding:6px 8px;text-align:left;vertical-align:top}
+.numeral{font-family:Consolas,monospace;font-variant-numeric:tabular-nums}
+</style>
+</head>
+<body>
+<main>
+<header>
+<h1>Preflight report — run-bloom: saveCollectionSettings waits out a Restart over CDP</h1>
+<p>Clean run on <span class="numeral">c591ff2bab</span> (squashed). Every reviewer finished; nothing waits on a person's decision.</p>
+<div>
+<!-- pr-state:begin --><span class="chip" data-pr-state="ready">Ready for review</span><!-- pr-state:end -->
+<span class="chip">Mergeable</span>
+<span class="chip">Bots quiet</span>
+<span class="chip">0 decisions waiting</span>
+</div>
+<div>
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9234">PR #9234</a>
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9234/files">Files changed</a>
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9234/commits">Commits</a>
+<a class="chip" href="https://devinreview.com/BloomBooks/BloomDesktop/pull/9234">Devin review</a>
+</div>
+</header>
+<section>
+<div class="card">
+<h2>What this PR is about</h2>
+<p><b>Purpose.</b> The papercut "run-bloom: driveCollectionSettings.mjs misses a Bloom that restarted" reported two faults in the run-bloom skill's Collection Settings driver after a Restart. The first, that <code>connectToBloom</code> reached only 127.0.0.1 while the reopened web view listened on [::1], was fixed by PR 9210. The second was still on master: while Bloom reopens the collection, <code>saveCollectionSettings</code> polled <code>api/collection/settings</code>, which Bloom has taken off by then. Bloom therefore raised its modal "Cannot Find API Endpoint" box, which kept it from reopening until someone closed the box. This PR fixes that for agents that drive Bloom, and changes no product code.</p>
+<p><b>What the PR does.</b></p>
+<ul>
+<li>On master, <code>saveCollectionSettings</code> polled <code>collection/settings</code> every 2 s after a Restart. With this PR, it will wait for the reopened collection's main window over CDP and send Bloom no HTTP request meanwhile. Bloom builds that window only after the reopened collection has registered its endpoints.</li>
+<li>On master, <code>connectToBloom</code> held the CDP polling loop itself. With this PR, that loop is a separate <code>waitForShellPage</code> that both functions use.</li>
+<li>New: run-bloom's SKILL.md tells an agent writing its own script not to ask any collection endpoint while Bloom reopens a collection.</li>
+<li>The PR deletes the papercut's entry from PAPERCUTS.md.</li>
+</ul>
+</div>
+<div class="card">
+<h2>Quality gate</h2>
+<table>
+<tr><th>Check</th><th>Result</th></tr>
+<tr><td>node:test, driveCollectionSettings.test.mjs</td><td><span class="numeral">2 passed</span>, 3 runs in a row. Master's driver fails the new test, because it made 1 settings request.</td></tr>
+<tr><td>Prettier</td><td>Clean</td></tr>
+<tr><td>Typecheck / ESLint</td><td>Not run: neither covers <code>.claude/skills</code> scripts, which sit outside the ESLint base path.</td></tr>
+<tr><td>C# and front-end tests</td><td>Not run: the diff touches no C# or front-end code.</td></tr>
+<tr><td>Repo check: e2e specs at nightly size</td><td>Did not apply: the diff changes no <code>src/BloomE2E/tests</code> spec.</td></tr>
+</table>
+</div>
+<div class="card">
+<h2>What changed this run</h2>
+<p>This was the first run. Fixes from the review: the test's cleanup closes its HTTP stand-in even when Chromium fails to start (Greptile), and the stand-in sets its reopening flag before the new shell shows (local review).</p>
+</div>
+<div class="card">
+<h2>Reviewer outcomes</h2>
+<table>
+<tr><td>Local review (light)</td><td>Done. One test timing risk was found and fixed.</td></tr>
+<tr><td>Walkaround</td><td>Done. The run moved one doc comment back onto its function, and <code>/simplify</code> made 3 simplifications (the shared wait throws its own error, plus a simpler test stand-in and port setup).</td></tr>
+<tr><td>Devin</td><td>Complete and clean on 29fec12d22, the same tree as the squashed commit: no Bugs and no Investigate flags.</td></tr>
+<tr><td>Greptile</td><td>Complete on b34bdd65f0, with 1 finding (test cleanup), which was fixed, answered and resolved.</td></tr>
+<tr><td>CI</td><td>pr-automation passed.</td></tr>
+</table>
+</div>
+</section>
+<aside>
+<div class="card">
+<h2>Open decisions</h2>
+<p>None.</p>
+</div>
+</aside>
+</main>
+</body>
+</html>
