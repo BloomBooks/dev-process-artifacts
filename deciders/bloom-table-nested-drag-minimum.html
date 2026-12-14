@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preflight: bloom-table PR 18, nested drag minimum</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#faf8f4;color:#222;font:15px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif;padding:28px}
+h1,h2,h3{font-family:Georgia,"Times New Roman",serif;font-weight:600;color:#1d1d1d}
+h1{font-size:24px;margin-bottom:8px}
+h2{font-size:18px;margin-bottom:10px}
+h3{font-size:15px;margin:14px 0 4px}
+p,li{margin-bottom:6px}
+ul{padding-left:20px}
+a{color:#2b5d8c}
+code{font:13px ui-monospace,Consolas,monospace;background:#f1ede4;padding:1px 4px;border-radius:3px}
+.numeral{font-family:ui-monospace,Consolas,monospace;font-variant-numeric:tabular-nums}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.chip{border:1px solid #d9d3c5;background:#fff;border-radius:999px;padding:3px 12px;font-size:13px}
+.chip.warn{border-color:#d7a54b;background:#fff7e6}
+.grid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:22px;margin-top:18px}
+.grid>div{min-width:0}
+.card{background:#fff;border:1px solid #e3ddd0;border-radius:8px;padding:18px 20px;margin-bottom:18px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+td,th{border-bottom:1px solid #eee7da;padding:6px 8px;text-align:left;vertical-align:top}
+th{font-weight:600}
+.ok{color:#2e7d32;font-weight:600}
+.bad{color:#b4531a;font-weight:600}
+section[data-decision]{border-left:3px solid #2b5d8c;padding-left:12px;margin-bottom:22px}
+.opt{margin:8px 0 8px 4px}
+.opt b{display:block}
+.rec{color:#2b5d8c;font-weight:600}
+.meta{color:#666;font-size:13px}
+@media (max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<h1>Preflight: a drag cannot make a nested table's row or column vanish</h1>
+<p>bloom-table, branch <code>nested-drag-minimum</code>, at commit <a href="https://github.com/BloomBooks/bloom-table/commit/ae4f5b7ec7d98a17ba1f26670ede54fa80a4e55b" target="_blank" rel="noopener"><span class="numeral">ae4f5b7</span></a>. Everything is clean, except for three decisions that are waiting on you.</p>
+<div class="chips">
+<!-- pr-state:begin --><span class="chip" data-pr-state="draft"><a href="https://github.com/BloomBooks/bloom-table/pull/18" target="_blank" rel="noopener">Draft PR</a></span><!-- pr-state:end -->
+<span class="chip">Mergeable</span>
+<span class="chip">Bots finished</span>
+<span class="chip warn">3 decisions waiting</span>
+</div>
+<div class="chips">
+<a class="chip" href="https://github.com/BloomBooks/bloom-table/pull/18" target="_blank" rel="noopener">PR #18</a>
+<a class="chip" href="https://github.com/BloomBooks/bloom-table/pull/18/files" target="_blank" rel="noopener">Files changed</a>
+<a class="chip" href="https://github.com/BloomBooks/bloom-table/pull/18/commits" target="_blank" rel="noopener">Commits</a>
+<a class="chip" href="https://issues.bloomlibrary.org/youtrack/issue/BL-17166" target="_blank" rel="noopener">BL-17166</a>
+<a class="chip" href="https://devinreview.com/BloomBooks/bloom-table/pull/18" target="_blank" rel="noopener">Devin review</a>
+</div>
+
+<div class="grid">
+<div>
+<div class="card">
+<h2>What this PR is about</h2>
+<h3>Problem</h3>
+<p>In a table inside a table cell, dragging the line between two rows (or two columns) toward the far edge can shrink the row or column after it to nothing. Once it has, the user can't get it back, because pressing that line resizes the outer table instead (BL-17166, reported by Colin Suggett).</p>
+<h3>Cause</h3>
+<p>A nested table gives its "fill" and "hug" rows and columns no minimum size, so the drag limit let the next track go to 0px. The line between the two tracks then lay on the nested table's outline, and every press on that outline was handed to the outer table.</p>
+<h3>What the PR does</h3>
+<ul>
+<li><b>The drag minimum in a nested table.</b> On master, a drag in a nested table can leave the next "fill" or "hug" track 0px, and can shrink the dragged track only to a top-level table's 50px or 20px. With this PR, both minimums are 5px in a nested table. Top-level tables keep their old minimums.</li>
+<li><b>Layout is unchanged.</b> A table that nobody drags lays out exactly as on master; that was your decision.</li>
+<li><b>Which table a press on the outline resizes.</b> On master, every press on a nested table's outline goes to the outer table. With this PR, only the edge of the nested table's last row or column does. An earlier line that lies on the outline beside 0px tracks stays the nested table's, so those tracks can be dragged back, including in existing books.</li>
+</ul>
+</div>
+
+<div class="card">
+<h2>Quality gate</h2>
+<table>
+<tr><th>Check</th><th>Result</th></tr>
+<tr><td>Typecheck (<code>tsc --noEmit</code>)</td><td class="ok">passed</td></tr>
+<tr><td>Lint</td><td>N/A, the repo has no lint step</td></tr>
+<tr><td>TypeScript tests related to the change (vitest)</td><td class="ok"><span class="numeral">26 files · 557 passed</span></td></tr>
+<tr><td>New tests, against master's code</td><td><span class="numeral">6 of 6</span> fail, as they should</td></tr>
+<tr><td>Bloom e2e <code>tables-nested-drag.spec.ts</code>, against this branch's build (at <span class="numeral">0aeea03</span>)</td><td class="ok"><span class="numeral">2 passed</span></td></tr>
+<tr><td>bloom-table Playwright suite</td><td>not run, because no spec there covers dragging</td></tr>
+<tr><td>Merge with master</td><td class="ok">already up to date</td></tr>
+</table>
+</div>
+
+<div class="card">
+<h2>What changed this run</h2>
+<p>This run wrote the fix and its tests. The walkaround then folded the two minimum helpers into one, and made the new tests share the existing nested-table fixture. Devin's two findings are posted as open threads. <a href="https://github.com/BloomBooks/bloom-table/pull/18/commits" target="_blank" rel="noopener">Commits</a>.</p>
+</div>
+
+<div class="card">
+<h2>Reviewer outcomes</h2>
+<table>
+<tr><th>Reviewer</th><th>Outcome</th></tr>
+<tr><td>Local review</td><td>Light sub-agent pass, clean: no findings.</td></tr>
+<tr><td>Walkaround</td><td>7 changes, no proposals. One helper (<code>dragMinimums</code>) replaced two; the renderer comment now describes layout only; the tests share one fixture.</td></tr>
+<tr><td>Devin</td><td>Complete on <span class="numeral">ae4f5b7</span>: 2 Bugs, both open for your decision (<a href="https://github.com/BloomBooks/bloom-table/pull/18#discussion_r4916297985" target="_blank" rel="noopener">overlapping cells</a>, <a href="https://github.com/BloomBooks/bloom-table/pull/18#discussion_r4916298315" target="_blank" rel="noopener">double-click in a narrow column</a>).</td></tr>
+<tr><td>Greptile</td><td>Complete on <span class="numeral">ae4f5b7</span>: no issues.</td></tr>
+<tr><td>CI</td><td>Only the Greptile check runs on this repo: passed.</td></tr>
+</table>
+</div>
+
+<div class="card">
+<h2>Worth knowing</h2>
+<ul>
+<li>Bloom picks this up only after a <code>dist-v0.1.14</code> release and a dependency bump. The Bloom branch <code>BL-17166-nested-minimum</code> holds the e2e spec for that, committed locally but not yet pushed.</li>
+<li>Devin's overlapping-cells finding is reasoned from the CSS (the default cell padding is 8px and 10px). It has not yet been seen in a browser.</li>
+</ul>
+</div>
+</div>
+
+<div>
+<div class="card">
+<h2>Open decisions</h2>
+<p class="meta">Answer these on the form in your Claude chat.</p>
+
+<section data-decision>
+<h3>Should a nested table's drag minimum grow to fit the cells' own padding, so a squeezed column's cells don't spill over the next column?</h3>
+<p>A cell can't be drawn narrower than its padding and border, about 21px wide and 17px high at the default padding. A nested column squeezed to 5px with another after it has cells that stick out about 16px over the next one. The line a press finds is then the cells' edge, inside the next column. A 5px <i>last</i> column is fine, because the host cell clips it. <a href="https://github.com/BloomBooks/bloom-table/pull/18#discussion_r4916297985" target="_blank" rel="noopener">Devin's thread</a>.</p>
+<div class="opt"><b>Minimum = the larger of 5px and what the track's cells need for padding and border <span class="rec">(recommended)</span></b>Cells never overlap, and you still get 5px wherever the padding allows. At the default padding a squeezed column keeps about 21px and a row about 17px. Risk: low. About 45 lines, in drag-to-resize.ts, unit tests and a Playwright test.</div>
+<div class="opt"><b>Raise the fixed nested minimum to about 21px (column) and 17px (row)</b>One constant per axis. However, a cell with custom padding still spills, and a cell with no padding can't go below 21px. Risk: low. About 6 lines.</div>
+<div class="opt"><b>Leave as is</b>Keep 5px; a squeezed middle column's cells spill over the next column.</div>
+</section>
+
+<section data-decision>
+<h3>In a 5px nested column with no padding, double-clicking inside it makes the column Hug instead of entering the nested table. Change that?</h3>
+<p>The 5px band where a press grabs a line covers the whole of such a cell. With the default padding the cell is about 21px wide, so the band is only its right quarter. Any other cell still enters the nested table, and Hug brings the column back to a usable width. <a href="https://github.com/BloomBooks/bloom-table/pull/18#discussion_r4916298315" target="_blank" rel="noopener">Devin's thread</a>.</p>
+<div class="opt"><b>Leave as is <span class="rec">(recommended)</span></b>It happens only at 5px with padding 0, and the double-click restores a usable width.</div>
+<div class="opt"><b>Make the band at most a third of a narrow cell's width</b>Leaves most of the cell for entering the table. However, the line becomes a 1–2px target. Risk: medium. About 15 lines.</div>
+</section>
+
+<section data-decision>
+<h3>bloom-table's ui-strings test timed out once in the full suite. Should it get a longer timeout?</h3>
+<p>The test that opens every menu and tab takes about 2.4s on its own. It hit vitest's 5-second default once, in a full run with the machine heavily loaded. This PR doesn't touch that code.</p>
+<div class="opt"><b>Give that one test a 20-second timeout, with a comment <span class="rec">(recommended)</span></b>Done on a separate test-only branch. Risk: low. About 3 lines.</div>
+<div class="opt"><b>Leave as is</b>The test keeps the default; log a papercut.</div>
+</section>
+</div>
+</div>
+</div>
+</body>
+</html>
