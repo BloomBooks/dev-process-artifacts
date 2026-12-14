@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Preflight: BL-17460 Turnstile download cookie (BloomLibrary2 PR 648)</title>
+<title>Preflight: BL-17460 Turnstile download token (BloomLibrary2 PR 648)</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 body{background:#faf8f4;color:#2a2722;font:15px/1.55 -apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;padding:24px}
@@ -33,13 +33,13 @@ section[data-decision]{border-left:3px solid #b5652a;padding-left:12px;margin-bo
 </head>
 <body>
 <div class="header">
-<h1>Bloom Library: a download cookie through Cloudflare Turnstile before book downloads</h1>
-<p>Preflight ran on BloomLibrary2 branch <code>BL-17460-turnstile-downloads</code> at <span class="numeral">ccd095be</span>. The gates are green, and the reviewers' findings were fixed. The PR stays a draft until the API worker's endpoint and the production site key exist.</p>
+<h1>Bloom Library: a download token through Cloudflare Turnstile before book downloads</h1>
+<p>Preflight ran on BloomLibrary2 branch <code>BL-17460-turnstile-downloads</code> at <span class="numeral">4143e78a</span>, after the switch from a cookie to a token in the download URL. The gates are green, and every reviewer finding was fixed. The PR stays a draft until the API worker's endpoint and the production site key exist.</p>
 <div class="chips">
 <!-- pr-state:begin --><span class="chip" data-pr-state="draft">Draft PR</span><!-- pr-state:end -->
 <span class="chip">Mergeable</span>
 <span class="chip">Bot threads resolved</span>
-<span class="chip">3 decisions waiting</span>
+<span class="chip">1 decision waiting</span>
 </div>
 <div class="chips">
 <a class="chip" href="https://github.com/BloomBooks/BloomLibrary2/pull/648" target="_blank" rel="noopener">PR #648</a>
@@ -55,13 +55,14 @@ section[data-decision]{border-left:3px solid #b5652a;padding-left:12px;margin-bo
 <div class="card">
 <h2>What this PR is about</h2>
 <h3>Purpose</h3>
-<p>Phase 1 of opening up OPDS and book downloads will make <code>api.bloomlibrary.org/v1/fs</code> refuse a book file unless the request carries an OPDS account token, a Bloom Library download cookie, or an allow-listed Story Producer path. The site's own buttons are the biggest legitimate user of <code>/v1/fs</code>, and a key in the site's JavaScript would be public. So the site will prove that it is a real browser with Cloudflare Turnstile, and the worker will answer with a signed HttpOnly cookie. This PR is the site's side of that exchange.</p>
+<p>Phase 1 of opening up OPDS and book downloads will make <code>api.bloomlibrary.org/v1/fs</code> refuse a book file unless the request carries an OPDS account token, a Bloom Library download token, or an allow-listed Story Producer path. The site's own buttons are the biggest legitimate user of <code>/v1/fs</code>, and a key in the site's JavaScript would be public. So the site proves that it is a real browser with Cloudflare Turnstile, and the worker answers with a short-lived signed token that the site puts in the download URL. This PR is the site's side of that exchange.</p>
 <h3>What the PR does</h3>
 <ul>
-<li><b>A download session before each book download (new).</b> On master, a download button follows its <code>/v1/fs</code> URL at once. With this PR, the site first gets a Turnstile token and POSTs it to <code>{api}/download-session</code> if it has no unexpired session, and then downloads as before. Downloads that start together share one request; a request that takes longer than 15 s counts as failed; and the site trusts a session for at most an hour by the device's clock.</li>
-<li><b>Turnstile, loaded on the first download (new).</b> The site uses Cloudflare's always-passes test key unless it is on bloomlibrary.org and <a href="https://github.com/BloomBooks/BloomLibrary2/blob/ccd095be/src/connection/Turnstile.ts#L8" target="_blank" rel="noopener"><code>kProductionSiteKey</code></a> is set.</li>
-<li><b>Failures (new).</b> When the worker answers 403, the site asks the user whether to try again; Cancel downloads nothing. Any other failure starts the download anyway.</li>
-<li><b>One helper for every book-file download.</b> On master, each button starts its own download. With this PR, the PDF/ePUB/BloomPUB icons, Read Offline and the app-hosted Download button all call <code>downloadBookFile</code> or <code>BookDownloadLink</code>, and their analytics run only once a download has started. The download URLs do not change.</li>
+<li><b>A download token before each book download (new).</b> On master, a download button follows its <code>/v1/fs</code> URL at once. With this PR, the site first gets a Turnstile token and POSTs it as JSON to <code>{api}/download-session</code> (no credentials) if it has no unexpired download token, then downloads the URL with the token's query string appended after the existing parameters. Downloads that start together share one request; a request that takes longer than 15 s counts as failed; and the site trusts a token for at most an hour by the device's clock.</li>
+<li><b>Turnstile, loaded on the first download (new).</b> The site uses Cloudflare's always-passes test key unless it is on bloomlibrary.org and <a href="https://github.com/BloomBooks/BloomLibrary2/blob/4143e78a/src/connection/Turnstile.ts#L8" target="_blank" rel="noopener"><code>kProductionSiteKey</code></a> is set.</li>
+<li><b>Failures (new).</b> When the worker answers 403, the site asks the user whether to try again; Cancel downloads nothing. Any other failure starts the download without a token.</li>
+<li><b>One helper for every book-file download.</b> On master, each button starts its own download. With this PR, the PDF/ePUB/BloomPUB icons, Read Offline and the app-hosted Download button all call <code>downloadBookFile</code> or <code>BookDownloadLink</code>, and their analytics run only once a download has started.</li>
+<li><b>The staff Formats panel's links carry a token (new).</b> On master, the panel links straight to the fs URLs. With this PR, it gets a token when it opens (for a harvested book), renews it while open, and its file links can't be clicked until the first request settles.</li>
 </ul>
 </div>
 
@@ -70,10 +71,10 @@ section[data-decision]{border-left:3px solid #b5652a;padding-left:12px;margin-bo
 <table>
 <tr><th>Check</th><th>Result</th></tr>
 <tr><td>Typecheck (tsc)</td><td>No errors in changed files; <span class="numeral">22</span> pre-existing errors elsewhere, the same as on master</td></tr>
-<tr><td>Lint (eslint)</td><td>Pass</td></tr>
-<tr><td>Unit tests (vitest), related</td><td><span class="numeral">130 passed</span> (src/connection, BookDetail, appHosted)</td></tr>
-<tr><td>E2E (Playwright), related specs</td><td><span class="numeral">3 passed</span>: bookDownloadSession (2), missingFontNotice (1); CI e2e passed</td></tr>
-<tr><td>Repo check: oldest browser</td><td>Pass: "All pages ran in Chrome 64"</td></tr>
+<tr><td>Lint (eslint, 0 warnings)</td><td>Pass</td></tr>
+<tr><td>Unit tests (vitest), related</td><td><span class="numeral">151 passed</span> (src/connection, BookDetail, appHosted)</td></tr>
+<tr><td>E2E (Playwright), related specs</td><td><span class="numeral">3 passed</span>: bookDownloadSession (2), missingFontNotice (1)</td></tr>
+<tr><td>Repo check: oldest browser</td><td>Pass at 4143e78a: "All pages ran in Chrome 64"</td></tr>
 <tr><td>C# / other stacks</td><td>N/A: none in this repo</td></tr>
 <tr><td>Merge with master</td><td>Already up to date</td></tr>
 </table>
@@ -81,26 +82,28 @@ section[data-decision]{border-left:3px solid #b5652a;padding-left:12px;margin-bo
 
 <div class="card">
 <h2>What changed this run</h2>
-<p>This run wrote the feature and its tests, fixed Devin's and Greptile's findings (download callbacks now run only when a download starts, and the session request has a time limit), and opened the draft PR. See the <a href="https://github.com/BloomBooks/BloomLibrary2/pull/648/commits" target="_blank" rel="noopener">commit list</a>.</p>
+<p>This run moved the PR from a download cookie to a token in the download URL, as the worker's new contract asks, gave the staff Formats panel tokens, and fixed the reviewers' findings on that panel (stale tokens, links clicked before the token arrived, a link with no file reloading the page). See the <a href="https://github.com/BloomBooks/BloomLibrary2/pull/648/commits" target="_blank" rel="noopener">commit list</a>.</p>
 </div>
 
 <div class="card">
 <h2>Reviewer outcomes</h2>
 <table>
 <tr><th>Reviewer</th><th>State</th></tr>
-<tr><td>Local review (light sub-agent pass)</td><td>2 findings. Fixed: a slow device clock could keep an expired session. Reported: the empty production key (decision 1).</td></tr>
-<tr><td>Walkaround + /simplify</td><td>Complete. It added a shared download-link component, a preconnect, a simpler retry, and the e2e stub in a helper. No proposals.</td></tr>
-<tr><td>Devin</td><td>Complete on 5ac95299: one bug, <a href="https://github.com/BloomBooks/BloomLibrary2/pull/648#discussion_r4918989519" target="_blank" rel="noopener">fixed and resolved</a>. Devin unavailable on ccd095be (rate limit, twice): a substituted Claude Sonnet sub-agent reviewed 5ac95299..ccd095be (full sha ccd095be): clean.</td></tr>
-<tr><td>Greptile</td><td>Two findings, both fixed and resolved (<a href="https://github.com/BloomBooks/BloomLibrary2/pull/648#discussion_r4918965936" target="_blank" rel="noopener">canceled downloads</a>, <a href="https://github.com/BloomBooks/BloomLibrary2/pull/648#discussion_r4918965959" target="_blank" rel="noopener">no time limit</a>). Its summary has not been updated since 90a9ef88, so it has not reviewed the current code.</td></tr>
-<tr><td>CI</td><td>Complete: e2e passed at ccd095be.</td></tr>
+<tr><td>Local review (light sub-agent pass)</td><td>2 findings. Fixed: the Formats panel's token went stale after an hour. Reported: the empty production key (the open decision).</td></tr>
+<tr><td>Walkaround + /simplify</td><td>Complete. It limited the panel's token request to harvested books, added a shared <code>isBookFileArtifact</code>, and changed the preconnect to a DNS prefetch. No proposals.</td></tr>
+<tr><td>Devin</td><td>Complete on 4143e78a: re-review clean. All three bugs it raised on the token version are fixed and marked resolved by Devin.</td></tr>
+<tr><td>Greptile</td><td>Reviewed 505b7122: one finding (<a href="https://github.com/BloomBooks/BloomLibrary2/pull/648#discussion_r4919820999" target="_blank" rel="noopener">Formats links stop working</a>), fixed in fcc11189 and resolved. It has not reviewed the two fix commits after that.</td></tr>
+<tr><td>CI</td><td>Complete: e2e passed at 4143e78a.</td></tr>
 </table>
 </div>
 
 <div class="card">
 <h2>Worth knowing</h2>
 <ul>
-<li>Links that leave the site can't carry the cookie, so the worker will redirect them once it enforces it: the FreeLearningIO CSV export's ePub column, Bloom Reader's in-app downloads (Android's DownloadManager doesn't send the WebView's cookies), Story Producer's app-hosted downloads, and downloads from an embedded library in a partner's iframe.</li>
-<li><code>e2e/missingFontNotice.e2e.ts</code> downloads a real PDF. It passes now through the fail-open path, but will need <code>answerBookDownloads</code> once the worker enforces the cookie.</li>
+<li>The worker must match: a CORS preflight answer for JSON POSTs from the site's origins, without credentials; <code>200 {"token", "expiresAt"}</code>; 403 for a rejected Turnstile token. On <code>/v1/fs</code> the token's parameters come last, after <code>v=</code>, <code>download=1</code> and <code>formats=</code>, which it must let through. The token isn't tied to one book. HEAD requests must pass without a token.</li>
+<li>Bloom Reader's and Story Producer's DownloadManager downloads and embedded-library downloads now carry the token, because it is in the URL.</li>
+<li>The FreeLearningIO CSV export's ePub links carry no token, so they will be redirected once the worker enforces tokens; they need an account token.</li>
+<li><code>e2e/missingFontNotice.e2e.ts</code> downloads a real PDF. It passes now through the fail-open path, but will need <code>answerBookDownloads</code> once the worker enforces tokens.</li>
 </ul>
 </div>
 </div>
@@ -108,32 +111,14 @@ section[data-decision]{border-left:3px solid #b5652a;padding-left:12px;margin-bo
 <div>
 <div class="card">
 <h2>Open decisions</h2>
-<p>The coordinator that dispatched this preflight relays these decisions to the developer.</p>
+<p>The coordinator that dispatched this preflight relays this decision to the developer.</p>
 
 <section data-decision>
 <h3>Rollout: what should the site do on bloomlibrary.org before its production Turnstile key is set?</h3>
-<p>The production key is empty, so the site uses Cloudflare's test key everywhere. The worker's production secret would reject that key's token with a 403, and the user would get the retry prompt on every download. While the worker's endpoint doesn't exist, downloads still work, because a 404 means the site downloads anyway.</p>
+<p>The production key is empty, so the site uses Cloudflare's test key everywhere. The worker's production secret would reject that key's token with a 403, and the user would get the retry prompt on every download, with no way to download. While the worker's endpoint doesn't exist, downloads still work, because a 404 means the site downloads without a token.</p>
 <ul>
-<li><span class="rec">Recommended: leave as is, and set the key before the worker enforces the cookie.</span> The PR stays a draft until both exist. Risk: someone deploys the worker first. Code: 0 lines.</li>
-<li>Skip the session on bloomlibrary.org while no production key is set, so the PR could merge now and behave like master. Risk: it acts as a hidden feature flag. Code: about 5 lines and a test.</li>
-</ul>
-</section>
-
-<section data-decision>
-<h3>Should the uploader/moderator artifact links in the visibility panel also get a session?</h3>
-<p>The visibility panel (<code>ArtifactAndChoice</code>) opens fs URLs in a new tab. Those links don't go through the helper, because waiting for a session before opening a tab trips popup blockers. Without a session from an earlier download, they will land on the book page.</p>
-<ul>
-<li><span class="rec">Recommended: leave as is.</span> Only staff and uploaders use these links, and one download from the same page gives them a session. Code: 0 lines.</li>
-<li>Open the tab at once and set its address after the session. Risk: a blank tab when the session fails. Code: about 15 lines.</li>
-</ul>
-</section>
-
-<section data-decision>
-<h3>For the worker: how should Bloom Reader, Story Producer and embedded-library downloads get through?</h3>
-<p>Installed copies of Bloom Reader download through Android's DownloadManager, which doesn't send the WebView's cookies. An embedded library runs in a third-party iframe, where a SameSite=Lax cookie isn't set or sent. This PR can't fix either of these; the decision belongs to the worker.</p>
-<ul>
-<li><span class="rec">Recommended: plan an allowance in the worker</span> (for example, a short-lived signed parameter that the site adds for app-hosted and embedded downloads, or a cookie with <code>SameSite=None; Partitioned</code> for embeds). A later Bloom Reader could also copy the cookie from CookieManager. Code: in the worker.</li>
-<li>Accept that these downloads go to the book page. Risk: Bloom Reader's in-app library stops downloading.</li>
+<li><span class="rec">Recommended: leave as is, and set the key before the worker enforces tokens.</span> The PR stays a draft until both exist. Risk: someone deploys the worker first. Code: 0 lines.</li>
+<li>Skip the token on bloomlibrary.org while no production key is set, so the PR could merge now and behave like master. Risk: it acts as a hidden feature flag. Code: about 5 lines and a test.</li>
 </ul>
 </section>
 </div>
