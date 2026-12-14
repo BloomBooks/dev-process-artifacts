@@ -1,109 +1,61 @@
 <!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Preflight: BL-17112 reader tools</title>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Preflight report: BL-17112 reader-stepper (PR 9223)</title>
 <style>
-  *, *::before, *::after { box-sizing: border-box; }
-  body { margin: 0; background: #faf7f2; color: #2a2723; font: 15px/1.55 -apple-system, "Segoe UI", Roboto, sans-serif; }
-  main { max-width: 1180px; margin: 0 auto; padding: 24px 16px 48px; }
-  h1, h2, h3 { font-family: Georgia, "Times New Roman", serif; font-weight: 600; margin: 0 0 8px; }
-  h1 { font-size: 24px; }
-  h2 { font-size: 18px; margin-top: 4px; }
-  h3 { font-size: 15px; margin-top: 14px; }
-  p { margin: 0 0 10px; }
-  a { color: #2f5d8a; }
-  .summary { margin: 6px 0 12px; }
-  .chips, .links { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
-  .chip { border: 1px solid #d8d1c5; background: #fff; border-radius: 999px; padding: 2px 10px; font-size: 13px; }
-  .chip.ok { border-color: #9cc5a1; background: #f0f8f1; }
-  .grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 16px; margin-top: 16px; }
-  .grid > * { min-width: 0; }
-  .card { background: #fff; border: 1px solid #e3ddd2; border-radius: 8px; padding: 16px; margin-bottom: 16px; }
-  table { width: 100%; border-collapse: collapse; font-size: 14px; }
-  th, td { text-align: left; vertical-align: top; padding: 6px 8px; border-top: 1px solid #eee7dc; }
-  th { font-weight: 600; }
-  .numeral { font-family: ui-monospace, Consolas, monospace; font-variant-numeric: tabular-nums; }
-  ul { margin: 0 0 10px; padding-left: 20px; }
-  @media (max-width: 800px) { .grid { grid-template-columns: minmax(0, 1fr); } }
-</style>
-</head>
-<body>
-<main>
-  <h1>Preflight: BL-17112, reader tools while a page loads</h1>
-  <p class="summary">Preflight is clean: the local review's two findings are fixed, Devin and Greptile raised nothing actionable, CI passed, and the related unit and end-to-end tests pass. No decisions wait on a person.</p>
-  <div class="chips">
-    <!-- pr-state:begin --><span class="chip" data-pr-state="ready">Ready for review</span><!-- pr-state:end -->
-    <span class="chip ok">Mergeable</span>
-    <span class="chip ok">Bots quiet</span>
-    <span class="chip ok">0 decisions waiting</span>
-  </div>
-  <div class="links">
-    <a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9223" target="_blank" rel="noopener">PR #9223</a>
-    <a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9223/files" target="_blank" rel="noopener">Files changed</a>
-    <a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9223/commits" target="_blank" rel="noopener">Commits</a>
-    <a class="chip" href="https://issues.bloomlibrary.org/youtrack/issue/BL-17112" target="_blank" rel="noopener">BL-17112</a>
-    <a class="chip" href="https://devinreview.com/BloomBooks/BloomDesktop/pull/9223" target="_blank" rel="noopener">Devin review</a>
-  </div>
-
-  <div class="grid">
-    <div>
-      <section class="card">
-        <h2>What this PR is about</h2>
-        <h3>Problem</h3>
-        <p>While Bloom loads a page in the Edit tab, the Leveled Reader can show a leveled book as "Book is not Leveled", with its level, statistics and buttons all hidden, for about a second. The Decodable Reader can do the same for a decodable book. The 2026-12-12 nightly caught it: in <code>reader-tool-keeps-caret.spec.ts</code>, the setup saw the Leveled Reader's "Level 1 of 6" stepper, and 260 ms later the stepper was gone.</p>
-        <h3>Cause</h3>
-        <p>Since BL-17436, the reader panels and their switch decide what to show by reading the <code>leveled-reader</code> or <code>decodable-reader</code> class on the page body, every time they render. While Bloom loads a page, the page frame holds a document with no Bloom page and none of the book's classes. That happens on every page change, and on the reload after the Leveled Reader saves the level of a new book. A panel that re-renders in that moment, because a request it made came back, finds no class.</p>
-        <h3>What the PR does</h3>
-        <ul>
-          <li>On master, <code>isReaderToolEnabledOnCurrentPage</code> answers only from the page body. With this PR, it will keep the answer that the last Bloom page gave and give that answer while the frame holds neither the class nor a Bloom page. A Bloom page without the class still says the book is not a reader. The answer lasts for one book, because Bloom reloads the toolbox when the Edit tab shows another book.</li>
-          <li>On master, the switch toggles the class on the page body directly. With this PR, it will do so through the new <code>setReaderToolEnabledOnCurrentPage</code>, which also records the user's choice.</li>
-        </ul>
-      </section>
-
-      <section class="card">
-        <h2>Quality gate</h2>
-        <table>
-          <tr><th>Check</th><th>Result</th></tr>
-          <tr><td>Typecheck (front end)</td><td>passed</td></tr>
-          <tr><td>Lint and formatting (changed files)</td><td>passed; one warning on an unchanged line</td></tr>
-          <tr><td>TypeScript unit tests related to the change (vitest related)</td><td><span class="numeral">77 files · 1167 passed</span></td></tr>
-          <tr><td>New component test against master's product code</td><td>fails as it should, for both panels</td></tr>
-          <tr><td>End-to-end: <code>reader-tool-keeps-caret.spec.ts</code> at the nightly's window size</td><td><span class="numeral">15 / 15 passed</span> at 2590913338 (and <span class="numeral">30 / 30</span> on an earlier version of the fix)</td></tr>
-          <tr><td>End-to-end: four other reader specs</td><td><span class="numeral">7 / 7 passed</span> at 2590913338</td></tr>
-          <tr><td>C# tests</td><td>not run: no C# in the diff</td></tr>
-          <tr><td>Repo check "E2E specs at the nightly's window size"</td><td>did not apply: no spec changed</td></tr>
-          <tr><td>Merge with master</td><td>already up to date</td></tr>
-        </table>
-      </section>
-
-      <section class="card">
-        <h2>What changed this run</h2>
-        <p>The first run, which made the fix, its component test and the pull request. The light review's two findings (the answer was kept per frame element, which other-pages mode replaces on every page change, and could carry over to another book) changed how the answer is kept, and the walkaround then simplified it to one answer per toolbox. See the <a href="https://github.com/BloomBooks/BloomDesktop/pull/9223/commits" target="_blank" rel="noopener">commit</a>.</p>
-      </section>
-
-      <section class="card">
-        <h2>Reviewer outcomes</h2>
-        <table>
-          <tr><th>Reviewer</th><th>Outcome</th></tr>
-          <tr><td>Local review (light sub-agent pass)</td><td>2 findings, both fixed before the push.</td></tr>
-          <tr><td>Walkaround</td><td>5 changes kept, no proposals: dropped the per-book key (the toolbox reloads with the book), merged two branches, reused <code>getBloomPageElement</code>, fixed the switch's comment, and tidied the test.</td></tr>
-          <tr><td>Devin</td><td>Complete for 2590913338: no Bugs, no Investigate flags, one Informational flag that agrees the remembered answer lasts for one book.</td></tr>
-          <tr><td>Greptile</td><td>Complete for 2590913338: "No actionable issues found."</td></tr>
-          <tr><td>CI</td><td>Complete: all checks passed or were skipped.</td></tr>
-          <tr><td>Repo check</td><td>Did not apply: no e2e spec changed.</td></tr>
-        </table>
-      </section>
-    </div>
-
-    <div>
-      <section class="card">
-        <h2>Open decisions</h2>
-        <p>None. A person reviews the pull request before it merges.</p>
-      </section>
-    </div>
-  </div>
-</main>
-</body>
-</html>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#faf8f4;color:#222;font:15px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif;padding:24px}
+h1,h2,h3{font-family:Georgia,"Times New Roman",serif;font-weight:600}
+h1{font-size:24px;margin-bottom:6px} h2{font-size:19px;margin:0 0 10px} h3{font-size:16px;margin:12px 0 6px}
+p,ul,ol{margin:6px 0} ul,ol{padding-left:22px} li{margin:4px 0}
+a{color:#1d5fa8} code{font:13px ui-monospace,Consolas,monospace;background:#f0ece4;padding:0 3px;border-radius:3px;overflow-wrap:anywhere}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.chip{border:1px solid #d8d2c6;background:#fff;border-radius:12px;padding:2px 10px;font-size:13px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:16px}
+.grid>div{min-width:0}
+.card{background:#fff;border:1px solid #e2ddd3;border-radius:8px;padding:16px;margin-bottom:16px}
+table{border-collapse:collapse;width:100%} td{border-top:1px solid #eee;padding:6px 4px;vertical-align:top}
+td:first-child{width:40%;color:#555}
+.num{font-variant-numeric:tabular-nums;font-family:ui-monospace,Consolas,monospace;font-size:13px}
+.rec{background:#e5f1e5;color:#245c24;border-radius:8px;padding:0 6px;font-size:12px}
+.meta{color:#666;font-size:13px}
+.opts>li{margin:10px 0}
+@media (max-width:900px){.grid{grid-template-columns:1fr}}
+</style></head><body>
+<h1>BL-17112: reader tools keep showing a reader book as one while a page loads</h1>
+<p>Preflight on branch <code>BL-17112-reader-stepper</code> at <a href="https://github.com/BloomBooks/BloomDesktop/commit/13b9917ac6abf8bbc8db40e96daf2c9a21f7abd0" target="_blank" rel="noopener">13b9917ac6</a>: gates and bots clean, one e2e failure that master shares, 4 decisions waiting.</p>
+<div class="chips">
+<!-- pr-state:begin --><span class="chip" data-pr-state="draft">Draft PR</span><!-- pr-state:end -->
+<span class="chip">Mergeable</span><span class="chip">Bots quiet</span><span class="chip">4 decisions waiting</span>
+</div>
+<div class="chips">
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9223" target="_blank" rel="noopener">PR #9223</a>
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9223/files" target="_blank" rel="noopener">Files changed</a>
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9223/commits" target="_blank" rel="noopener">Commits</a>
+<a class="chip" href="https://issues.bloomlibrary.org/youtrack/issue/BL-17112" target="_blank" rel="noopener">BL-17112</a>
+<a class="chip" href="https://devinreview.com/BloomBooks/BloomDesktop/pull/9223" target="_blank" rel="noopener">Devin review</a>
+</div>
+<div class="grid">
+<div>
+<section class="card"><h2>What this PR is about</h2><p>Fixes <a href="https://issues.bloomlibrary.org/youtrack/issue/BL-17112" target="_blank" rel="noopener">BL-17112</a>, and replaces the fix for <a href="https://issues.bloomlibrary.org/youtrack/issue/BL-17436" target="_blank" rel="noopener">BL-17436</a> (closed in favor of BL-17112).</p>
+<h3>Problem</h3>
+<p>While Bloom loads a page in the Edit tab, the Leveled Reader can show a leveled book as "Book is not Leveled", with its level, statistics and buttons hidden, for about a second. The Decodable Reader can do the same for a decodable book. The 2026-12-12 nightly (<a href="https://github.com/BloomBooks/BloomDesktop/actions/runs/48926489577" target="_blank" rel="noopener">run 48926489577</a>) caught it in <code>reader-tool-keeps-caret.spec.ts</code>: the Leveled Reader's "Level 1 of 6" stepper was there, and 260 ms later it was gone.</p>
+<h3>Cause</h3>
+<p>Since BL-17436, the reader panels and their "book is leveled/decodable" switch decide what to show by reading the <code>leveled-reader</code> or <code>decodable-reader</code> class on the page body, each time they render. While Bloom loads a page into the page frame, the frame holds a document with none of the book's classes. That happens on every page change, and on the reload that follows when the Leveled Reader saves the level of a new book (<code>EditingModel.EnsureLevelAttrCorrect</code>). A panel that re-rendered in that window found no class.</p>
+<h3>What the PR does</h3>
+<ul><li>On master, the reader panels and the switch read the page body on every render. With this PR, the toolbox learns whether the book is a leveled and a decodable reader once, when it loads, and the panels read that. The flags come in the toolbox's existing request, renamed from <code>toolbox/enabledTools</code> (which returned only the tool list) to <code>toolbox/bookToolState</code>, and the toolbox stores them before it offers any tool. Bloom loads the toolbox afresh for each visit to the Edit tab, so the flags are always the current book's.</li><li>On master, the switch toggled the page's class and posted the change. With this PR, the switch is the only thing that changes the toolbox's flags: it updates them, the page, and the book, and it sends each POST only after the previous one has come back, so two quick clicks reach the book in the order they were made.</li><li>New: when a page arrives that disagrees with the flags (the server built it before a click on the switch), the running reader tool's <code>newPageReady</code> puts the flags, the level and the stage on it.</li><li>On master, a level or stage change rewrote the page body's reader attributes every time. With this PR, it writes only what differs, so code watching the page sees no change when nothing changed.</li><li>In the e2e suite, <code>reader-template-normal-fonts.spec.ts</code> sometimes failed with "Bloom never added the Just Text page": a new Leveled Reader book saves its level and reloads the page, and Bloom drops an add-page request that arrives during that reload. With this PR, the spec waits for the restore and the saved level first.</li></ul></section>
+<section class="card"><h2>Quality gate</h2><table><tr><td>Typecheck (tsc)</td><td>passed</td></tr><tr><td>Lint (eslint, changed files)</td><td>passed, 0 errors</td></tr><tr><td>Merge with master</td><td>clean (merged at 13b9917ac6)</td></tr><tr><td>TypeScript tests (vitest, related)</td><td><span class=num>732 passed</span> in 62 files</td></tr><tr><td>C# tests (NUnit: ToolboxApi, ReadersApi, Book)</td><td><span class=num>267 passed</span></td></tr><tr><td>Repo check: changed e2e spec at the nightly window size</td><td><code>reader-template-normal-fonts.spec.ts</code> passed (also 12 of 12 in repeats at 2c05cc763f)</td></tr><tr><td>Reader e2e specs at the nightly window size</td><td><span class=num>56 passed · 1 skipped · 1 failed</span>: <code>reader-quick-test-leveled-word-lengths</code>, which fails on master too, from an existing race between saving and restoring the level (see decisions)</td></tr></table></section>
+<section class="card"><h2>What changed this run</h2><p>Simplified the reader-kinds store and its tests from the walkaround, made the fonts e2e spec wait for a new Leveled Reader book's save and reload before adding a page (12 of 12 passes after), merged master, and closed BL-17436 in favor of BL-17112. <a href="https://github.com/BloomBooks/BloomDesktop/pull/9223/commits" target="_blank" rel="noopener">Commits</a></p></section>
+<section class="card"><h2>Reviewer outcomes</h2><table><tr><td>Local review (light sub-agent pass)</td><td>Clean, no findings.</td></tr><tr><td>Walkaround (with /simplify)</td><td>5 changes kept (one listener helper, a shared mock-storage helper, a single store setter, a simpler class toggle, tidier test cleanup); 2 proposals, in the decisions.</td></tr><tr><td>Devin</td><td>Complete on 13b9917ac6: no bugs, no Investigate flags, 2 Informational. <a href="https://devinreview.com/BloomBooks/BloomDesktop/pull/9223" target="_blank" rel="noopener">Devin review</a></td></tr><tr><td>Greptile</td><td>Complete on 13b9917ac6: "safe to merge; no actionable new issue", no inline comments.</td></tr><tr><td>CI</td><td>pr-automation and Greptile passed; no-dependency-changes skipped; Reviewable pending (that is the human review).</td></tr></table></section>
+</div>
+<div>
+<h2>Open decisions</h2>
+<p>These are answered in the decider form in Andrew's Claude chat.</p>
+<section class="card" data-decision><h3>Should every newly loaded page be brought into line with the book's reader kinds, whichever tool is open, rather than only while a reader tool is the open one?</h3><p>When you flip a reader switch, Bloom may already be building the next page from the book as it was before the click. The arriving page then has the old reader classes and level or stage number. With this PR, only the Leveled or Decodable Reader's <code>newPageReady</code> corrects such a page, so with another tool open (Talking Book, say) that page keeps the old classes until a later page change. The book itself is always right, and this needs a switch click during a page load followed by a switch to another tool, so a user would rarely see it; when they did, the page's reader formatting would be wrong until they moved to another page.</p>
+<p>The walkaround's altitude review suggested calling the correction from the toolbox's shared page-ready path, which runs for every tool, so no tool has to remember it. That changes behavior (it now runs with any tool open), which is why it is here.</p><ol class="opts"><li><strong>Correct the page from the toolbox's shared page-ready path</strong> <span class="rec">recommended</span><div>Recommended because it closes the gap for every tool in one place, and the two reader tools' <code>newPageReady</code> lose a line each instead of each carrying the duty.</div><div class="meta">Risk: low (it runs on every page load; the correction writes nothing when the page already agrees, which a test checks) · Code: ~25 lines (toolbox.ts, the two reader tools, and a test in bookReaderKinds.spec.tsx)</div></li><li><strong>Leave as is:</strong> Only the reader tools correct a stale page; with another tool open, it stays stale until the next page change.</li></ol></section><section class="card" data-decision><h3>Should Bloom's API handle requests first-come, first-served (or bloomApi offer an ordered post), instead of the reader switch queueing its own POSTs?</h3><p>Two quick clicks on a reader switch send two POSTs (<code>toolbox/leveled</code> true, then false). Bloom's API lock does not guarantee that the first request to arrive is the first to run, so they could reach the book in the wrong order and leave it saved opposite to what the switch shows. This PR makes the switch wait for each POST to come back before sending the next (<code>switchPostsInOrder</code> in bookReaderKinds.ts), which a test checks.</p>
+<p>The altitude review pointed out that the ordering problem belongs to the API layer: any other client code that sends dependent POSTs back to back has the same race. A fair lock in <code>BloomApiHandler</code>, or an <code>postInOrder</code> helper in <code>bloomApi.ts</code>, would fix it once. Either is outside this PR's diff and touches a path every API call goes through.</p><ol class="opts"><li><strong>Keep the client-side queue in this PR; file a card for the API-level fix</strong> <span class="rec">recommended</span><div>Recommended because this PR's fix is small, tested and local, while a change to the API lock touches every request Bloom serves and deserves its own card and review.</div><div class="meta">Risk: low (the race stays possible for other callers until the card is done) · Code: ~0 lines (none in this PR; a new YouTrack card)</div></li><li><strong>Add an ordered-post helper to bloomApi.ts in this PR</strong><div>Moves the queue out of the reader store into a reusable helper, so the next caller with the same need finds it.</div><div class="meta">Risk: low (small; only the reader switch uses it at first) · Code: ~30 lines (bloomApi.ts, bookReaderKinds.ts, and a test)</div></li><li><strong>Leave as is:</strong> The switch keeps its own queue and nothing is filed for the API layer.</li></ol></section><section class="card" data-decision><h3>Is it acceptable that a change to the book's reader kinds made by anything other than the switch is not seen until the toolbox next loads?</h3><p>The store learns the reader kinds once, when the toolbox loads for the book (each visit to the Edit tab). Only the reader switches change them while the toolbox is open, and they update the store themselves. Today nothing else in Bloom changes a book's leveled/decodable classes while the Edit tab is open; only some e2e helpers do, and they leave and re-enter the Edit tab afterwards, which reloads the toolbox. A future feature that changed them from elsewhere (a menu command, a Team Collection update while editing) would leave the panels showing the old state until the next Edit-tab visit.</p>
+<p>The PR description currently states this as a case left as it is; it was my call, not yours, so it needs your decision.</p><ol class="opts"><li><strong>Have Bloom tell the toolbox when the reader kinds change</strong><div>Makes the store follow the book whoever changes it: SetIsLeveled/SetIsDecodable would send a websocket message that calls setBookReaderKinds.</div><div class="meta">Risk: low (a new message and listener, for a case that no current code produces) · Code: ~30 lines (Book.cs or ToolboxApi.cs, toolbox.ts, a C# and a TS test)</div></li><li><strong>Leave as is:</strong> The toolbox learns the reader kinds once per Edit-tab visit; only the switches change them in between. <span class="rec">recommended</span><div>No code in Bloom changes the reader kinds while the Edit tab is open, so the extra message would serve only a hypothetical feature.</div></li></ol></section><section class="card" data-decision><h3>Should the Leveled Reader race that loses a level change get a card (and the flaky leveled-sentences test with it)?</h3><p><code>reader-quick-test-leveled-word-lengths.spec.ts</code> failed in this preflight, and also fails on master (1 of 3 runs on master 25d61f1e58, 5 of 6 on this branch; the samples are too small to say the branch makes it more frequent). The cause, traced with logging on both:</p>
+<p>1. A click on the level arrow saves the level (<code>saveState</code>), and the server's <code>EnsureLevelAttrCorrect</code> saves the book and reloads the page. 2. A second click lands while that reload is in flight, and saves the new level. 3. The reload's activation (<code>useToolLifecycle</code>) restores the level from <code>toolbox/settings</code>, fetched before the second save landed, so the tool goes back one level. 4. <code>newPageReady</code> calls <code>setMarkupType</code>, which calls <code>saveState</code>, so the stale level is saved over the user's choice.</p>
+<p>A user who clicks the arrows quickly can lose a level change the same way. <code>reader-quick-test-leveled-sentences.spec.ts</code> failed once earlier in this work, likely the same race. I create cards only when you ask.</p><ol class="opts"><li><strong>File a card for the race</strong> <span class="rec">recommended</span><div>Recommended because it is a real user-facing bug in master code (a quick second click can be undone and saved over), and two nightly specs can trip on it.</div><div class="meta">Risk: low (a card only) · Code: ~0 lines (none)</div></li><li><strong>Leave as is:</strong> No card; the race is recorded only in PR 9223's description.</li></ol></section>
+</div>
+</div>
+</body></html>
