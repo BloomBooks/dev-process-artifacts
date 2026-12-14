@@ -37,19 +37,19 @@ th{font-weight:600;color:#4a4844}
 </head>
 <body>
 <h1>Preflight: OPDS on Supabase, with paged feeds</h1>
-<p class="summary">bloom-core-supabase, branch <code>phase4-opds</code>, HEAD <a href="https://github.com/BloomBooks/bloom-core-supabase/commit/ab8283e" target="_blank" rel="noopener"><span class="numeral">ab8283e</span></a>. Gates and CI are green, Greptile is clean, and Devin could not run, so a different model reviewed in its place. One question is open.</p>
+<p class="summary">bloom-core-supabase, branch <code>phase4-opds</code>, HEAD <a href="https://github.com/BloomBooks/bloom-core-supabase/commit/76269ff" target="_blank" rel="noopener"><span class="numeral">76269ff</span></a>. Gates and CI are green, and Devin and Greptile are clean at this commit. Nothing is waiting on a decision.</p>
 <div class="chips">
 <!-- pr-state:begin --><span class="chip" data-pr-state="draft">Draft PR</span><!-- pr-state:end -->
 <span class="chip ok">Mergeable</span>
 <span class="chip ok">Bots quiet</span>
-<span class="chip warn">1 decision waiting</span>
+<span class="chip ok">No decisions waiting</span>
 </div>
 <div class="chips">
 <span class="chip"><a href="https://github.com/BloomBooks/bloom-core-supabase/pull/12" target="_blank" rel="noopener">PR #12</a></span>
 <span class="chip"><a href="https://github.com/BloomBooks/bloom-core-supabase/pull/12/files" target="_blank" rel="noopener">Files changed</a></span>
 <span class="chip"><a href="https://github.com/BloomBooks/bloom-core-supabase/pull/12/commits" target="_blank" rel="noopener">Commits</a></span>
 <span class="chip"><a href="https://issues.bloomlibrary.org/youtrack/issue/BL-17460" target="_blank" rel="noopener">BL-17460</a></span>
-<span class="chip"><a href="https://devinreview.com/BloomBooks/bloom-core-supabase/pull/12" target="_blank" rel="noopener">Devin review</a></span>
+<span class="chip"><a href="https://app.devin.ai/review/BloomBooks/bloom-core-supabase/pull/12" target="_blank" rel="noopener">Devin review</a></span>
 <span class="chip"><a href="https://github.com/BloomBooks/bloom-core-supabase/pull/12#issuecomment-5027961310" target="_blank" rel="noopener">Greptile</a></span>
 </div>
 
@@ -65,6 +65,8 @@ th{font-weight:600;color:#4a4844}
 <li><b>The OPDS function on Supabase (new).</b> It produces the same catalog, book entries and api-key checks as Azure. A local comparison against the Azure code gave identical XML for feeds that fit on one page, apart from the order of books that share a title and raw UTF-8 in place of numeric character references.</li>
 <li><b>Paged acquisition feeds (new).</b> On Azure, a <code>lang=</code> or <code>tag=</code> feed holds every matching book. With this PR, it holds at most 500 books a page (<code>OPDS_PAGE_SIZE</code>), fetched with Parse <code>skip</code>/<code>limit</code> in title-then-<code>objectId</code> order. <code>page=</code> picks the page (from 1; anything else gets a 400). Each page carries RFC 5005 <code>first</code>, <code>previous</code> and <code>next</code> links that keep every other parameter. The root and the language list are not paged.</li>
 <li><b>The self link carries <code>tag</code>.</b> On Azure, a tag feed's self link drops it. With this PR, the self and paging links keep it, so page 2 of a tag feed lists the right books.</li>
+<li><b>Four feed bugs from Azure fixed.</b> On Azure, a tag-only ePUB feed is always empty, an account with no referrer tag gets <code>--missing--</code> inside an XML comment (invalid XML), a language name with <code>&amp;</code> or <code>"</code> breaks the feed, and the root opened with <code>epub=true</code> keeps that filter on its "All books" link. With this PR, all four are fixed, each with a test. The <code>tag=list:SEL&amp;epub=true</code> feed now lists 38 ePUBs, each naming its language.</li>
+<li><b>Shared code tidied.</b> One escaper (<code>escapeMarkup</code>) serves OPDS and social; social now writes <code>'</code> as <code>&amp;apos;</code>. One bucket table in <code>_shared/buckets.ts</code> serves fs and the OPDS links, including <code>getS3LinkBase</code>'s upload/harvest pairing. The query is read into typed parameters, and an unknown <code>src=</code> now gets a 400 where Azure silently used production. The OPDS link builders moved to <code>opds/fsLinks.ts</code>, and the api-key check is given its Parse server instead of a test-only magic key.</li>
 <li><b>No production routing change.</b> Neither wrangler environment lists <code>opds</code>. The migration plan's Phase 4 now says what cutover waits for, including the chosen per-account token on download links.</li>
 </ul>
 </section>
@@ -73,29 +75,30 @@ th{font-weight:600;color:#4a4844}
 <h2>Quality gate</h2>
 <table>
 <tr><th>Check</th><th>Result</th></tr>
-<tr><td>Typecheck (<code>deno check</code>, as CI runs it)</td><td>Passed at <span class="numeral">ab8283e</span></td></tr>
+<tr><td>Typecheck (<code>deno check</code>, as CI runs it)</td><td>Passed at <span class="numeral">76269ff</span></td></tr>
 <tr><td>Lint</td><td>N/A: this repo has no lint step</td></tr>
-<tr><td>Deno tests (all suites; about 20 s)</td><td><span class="numeral">185 passed · 0 failed · 2 ignored</span>. The ignored and skipped tests are the live tests that need Parse credentials.</td></tr>
-<tr><td>CI (<code>test</code>)</td><td>Passed at <span class="numeral">ab8283e</span></td></tr>
-<tr><td>Merge with <code>develop</code></td><td>Up to date; the branch was rebased onto <code>develop</code> at the start of the run</td></tr>
+<tr><td>Deno tests (all suites; about 10 s)</td><td><span class="numeral">197 passed · 0 failed · 2 ignored</span>. The ignored tests are live tests that need Parse credentials. Log: <code>%TEMP%\test-runs\opds-tidy-6.log</code>.</td></tr>
+<tr><td>CI (<code>test</code>)</td><td>Passed at <span class="numeral">76269ff</span></td></tr>
+<tr><td>Merge with <code>develop</code></td><td>Up to date: <code>develop</code> has not moved since the rebase</td></tr>
+<tr><td>Feed comparison (production Parse, 5 feeds)</td><td>After the tidy-ups: byte-identical to before. After the bug fixes: the tag ePUB feed has its 38 entries, and the Thai language list escapes <code>'</code> in names and URL-encodes a code holding a space; the other three feeds are unchanged.</td></tr>
 <tr><td>Other stacks</td><td>N/A: the repo has only Deno code under test</td></tr>
 </table>
 </section>
 
 <section class="card">
 <h2>What changed this run</h2>
-<p>Rebased the July port onto current <code>develop</code> (resolved conflicts in <code>cloudflare/worker.js</code> and the migration plan, and took <code>opds</code> back out of production routing), added paging with its tests, and fixed what the reviews found: fs links for a request with no <code>/v1</code> in its URL, a failed Parse query that escaped as an unhandled rejection, and the catalog query now going through the existing <code>getBooks</code>. See the <a href="https://github.com/BloomBooks/bloom-core-supabase/pull/12/commits" target="_blank" rel="noopener">commit list</a>.</p>
+<p>The owner chose to do the shared-code tidy-ups in this PR (<span class="numeral">b571deb</span>). Devin then found five bugs that the port had copied from Azure; the owner chose to fix four of them (<span class="numeral">8864725</span>, with the facet link tidied in <span class="numeral">b1577bd</span>) and leave the fifth. Devin's re-review found that the first fix left tag-only ePUB entries without a language, which <span class="numeral">76269ff</span> fixes. The migration plan names the fixes (<span class="numeral">25b60a6</span>). See the <a href="https://github.com/BloomBooks/bloom-core-supabase/pull/12/commits" target="_blank" rel="noopener">commit list</a>.</p>
 </section>
 
 <section class="card">
 <h2>Reviewer outcomes</h2>
 <table>
 <tr><th>Reviewer</th><th>Outcome</th></tr>
-<tr><td>Local review (light sub-agent pass)</td><td>2 found, 2 fixed: the fs-link base for a URL with no <code>/v1</code>, and the plan's wording about the page order.</td></tr>
-<tr><td>Walkaround + /simplify</td><td>Two passes. 11 changes kept, among them parallel Parse queries, one collator and a Map for merging languages, the catalog query through <code>getBooks</code> (no unused <code>uploader</code> include), and simpler page handling. The feed output was byte-identical before and after. The larger tidy-ups of shared code went to the decision on the right.</td></tr>
-<tr><td>Devin</td><td>Devin unavailable (every job, 5 of them across <span class="numeral">40b59f5</span> and <span class="numeral">ab8283e</span>, errored with "git provider rate limit"). Substituted a Sonnet sub-agent review instead: of the whole PR at <span class="numeral">40b59f5</span>, then of the change to <span class="numeral">ab8283e</span>. It found 1 problem, a failed Parse query that escaped as an unhandled rejection, which is fixed with a test. The review of <span class="numeral">ab8283e</span> was clean.</td></tr>
-<tr><td>Greptile</td><td>Complete at <span class="numeral">40b59f5</span>, after a re-trigger: no findings ("Safe to merge"). It has not re-reviewed the last fix commit, which only changes how the two queries are awaited.</td></tr>
-<tr><td>CI</td><td>Passed at <span class="numeral">ab8283e</span>.</td></tr>
+<tr><td>Local review (light sub-agent pass)</td><td>Clean for the tidy-ups.</td></tr>
+<tr><td>Walkaround + /simplify</td><td>Three passes this run. 9 changes kept, among them <code>getS3LinkBase</code> reading the bucket pairing from <code>kBuckets</code>, one builder for both fs links, the api-key check taking its server, and the facet link built by <code>GetParamsForHref</code>. Skipped, among others: a one-pass escaper, a module-level date constant, and escaping the feed's base URL in every link (only an odd request path could need it).</td></tr>
+<tr><td>Devin</td><td>Ran on <span class="numeral">b571deb</span>, <span class="numeral">25b60a6</span> and <span class="numeral">76269ff</span>. 6 bugs found: 5 fixed with tests, and 1 (links on a request sent straight to Supabase, not through the worker) left by the owner's decision, with a reply on its thread. The review of <span class="numeral">76269ff</span> is clean. 3 informational items, unchanged from earlier rounds.</td></tr>
+<tr><td>Greptile</td><td>Reviewed <span class="numeral">76269ff</span>: no comments.</td></tr>
+<tr><td>CI</td><td>Passed at <span class="numeral">76269ff</span>.</td></tr>
 </table>
 </section>
 
@@ -103,6 +106,7 @@ th{font-weight:600;color:#4a4844}
 <h2>Worth knowing</h2>
 <ul>
 <li>Merging into <code>develop</code> deploys the function to the staging Supabase project, but staging's worker does not route <code>opds</code> to it. Before cutover: set <code>BLOOM_PARSE_CATALOG_SERVICE_PASSWORD</code> on each Supabase project, add <code>opds</code> to staging's routing list, and run the Azure comparison on staging.</li>
+<li>At cutover partners will also see the four bug fixes: tag-only ePUB feeds gain entries, and the facets and header comments become valid XML.</li>
 <li>Paging changes the contract for partners at cutover: a client that ignores <code>next</code> links will see only the first 500 books of a large language.</li>
 <li><code>phase5-stats</code>, <code>phase7-book-cleanup</code> and <code>phase8-books</code> still sit on the old <code>phase4-opds</code> commit (<span class="numeral">8e1b861</span>) and need rebasing onto this one.</li>
 </ul>
@@ -112,21 +116,7 @@ th{font-weight:600;color:#4a4844}
 <div>
 <section class="card">
 <h2>Open decisions</h2>
-<p>Answer through the coordinator, or in the developer's Claude chat.</p>
-<section class="decision" data-decision>
-<h3>Tidy up the shared code that the OPDS port adds, in this PR or later?</h3>
-<p>/simplify suggested several restructurings of code this PR adds or copies from Azure. None of them changes what the feed contains. I left them out to keep this PR's diff focused on the port and paging:</p>
-<ul>
-<li>One XML/HTML escaper shared by opds (<code>encodeXML</code>) and social (<code>escapeHtml</code>).</li>
-<li>One table of fs bucket names, shared by the fs function and the OPDS link builders.</li>
-<li>Check <code>src=</code> against the known environments, the way <code>getEnvironment</code> checks <code>env=</code>. An unknown value already falls back to production.</li>
-<li>Build the catalog parameters field by field with typed readers, instead of casting the query string and correcting <code>epub</code>, <code>minimalnavlinks</code> and <code>page</code> afterwards.</li>
-<li>Move the OPDS-only link builders out of <code>_shared/BloomParseServer.ts</code> into <code>opds/</code>.</li>
-<li>Replace the test-only <code>pretend-parse-server-down</code> key, inherited from Azure, with an injectable server.</li>
-</ul>
-<div class="opt rec"><b>Leave them for a follow-up card (recommended).</b> This keeps the port reviewable against Azure. Risk: low. About 0 lines now.</div>
-<div class="opt"><b>Do them in this PR.</b> This leaves cleaner shared code, but the review grows and the code drifts further from the Azure original that the output comparison checked. Risk: low to medium. About 150 lines.</div>
-</section>
+<p>None. The owner settled both questions of this run: the shared-code tidy-ups went into this PR, and four of Devin's five Azure bugs were fixed, the fifth left as it is.</p>
 </section>
 </div>
 </div>
