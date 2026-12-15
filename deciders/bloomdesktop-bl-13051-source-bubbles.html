@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preflight: BL-13051 Motion Preview times to the recordings Listen plays (PR 9256)</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#faf8f4;color:#2a2a2a;font:15px/1.55 -apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;padding:28px}
+h1,h2,h3{font-family:Georgia,"Times New Roman",serif;font-weight:600;color:#1f2a36}
+h1{font-size:24px;margin-bottom:8px}
+h2{font-size:18px;margin-bottom:10px}
+h3{font-size:15px;margin:14px 0 4px}
+p,ul{margin-bottom:8px}
+ul{padding-left:20px}
+li{margin-bottom:4px}
+a{color:#2c5d8f}
+code{font-family:Consolas,Menlo,monospace;font-size:13px;background:#f1eee8;padding:1px 4px;border-radius:3px}
+.numeral{font-family:Consolas,Menlo,monospace;font-variant-numeric:tabular-nums}
+.header{max-width:1280px;margin:0 auto 18px}
+.chips,.links{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.chip{display:inline-block;border:1px solid #d8d2c6;background:#fff;border-radius:14px;padding:2px 11px;font-size:13px}
+.chip.ok{border-color:#8fbf9a;background:#eef7f0}
+.links a{display:inline-block;border:1px solid #c7d3e0;background:#fff;border-radius:14px;padding:2px 11px;font-size:13px;text-decoration:none}
+.grid{max-width:1280px;margin:0 auto;display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:18px}
+.grid>div{min-width:0}
+.card{background:#fff;border:1px solid #e3ddd2;border-radius:8px;padding:16px 18px;margin-bottom:16px}
+.tablewrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%}
+th,td{text-align:left;vertical-align:top;border-bottom:1px solid #eee8de;padding:6px 8px;font-size:14px}
+th{font-weight:600;color:#55606b}
+.pass{color:#2d7a44;font-weight:600}
+.na{color:#7a7368}
+@media (max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<div class="header">
+<h1>Preflight: the Motion tool's Preview times the picture to the recordings that Listen plays</h1>
+<p>A preflight run on branch <code>BL-13051-source-bubbles</code> at <span class="numeral">83a815090b</span>, on 2026-12-15. Every gate and reviewer is green, and nothing waits on the developer.</p>
+<div class="chips">
+<!-- pr-state:begin --><span class="chip" data-pr-state="draft">Draft PR</span><!-- pr-state:end -->
+<span class="chip ok">Mergeable</span>
+<span class="chip ok">Bots quiet</span>
+<span class="chip ok">0 decisions waiting</span>
+</div>
+<div class="links">
+<a href="https://github.com/BloomBooks/BloomDesktop/pull/9256" target="_blank" rel="noopener">PR #9256</a>
+<a href="https://github.com/BloomBooks/BloomDesktop/pull/9256/files" target="_blank" rel="noopener">Files changed</a>
+<a href="https://github.com/BloomBooks/BloomDesktop/pull/9256/commits" target="_blank" rel="noopener">Commits</a>
+<a href="https://issues.bloomlibrary.org/youtrack/issue/BL-13051" target="_blank" rel="noopener">BL-13051</a>
+<a href="https://devinreview.com/BloomBooks/BloomDesktop/pull/9256" target="_blank" rel="noopener">Devin review</a>
+<a href="https://app.greptile.com/-/switch-tenant?tenant=bloom&amp;next=%2Fbloombooks%2Fbloomdesktop%2Fpull%2F9256" target="_blank" rel="noopener">Greptile</a>
+</div>
+</div>
+
+<div class="grid">
+<div>
+<section class="card">
+<h2>What this PR is about</h2>
+<h3>Problem</h3>
+<p>After <a href="https://github.com/BloomBooks/BloomDesktop/pull/9066" target="_blank" rel="noopener">PR 9066</a>, the Motion tool's Preview still moved the picture long after the shown narration ended, on a page whose text also exists in other languages. In Steve McConnel's test book, a page with English shown and French and Spanish text moved the picture for <span class="numeral">11.5 s</span>, though the English narration that it played lasted <span class="numeral">5.6 s</span>, so the Preview ended in about 6 seconds of silence.</p>
+<h3>Cause</h3>
+<p>On master, the Preview adds up the length of every recording on the page that it doesn't judge hidden. The source bubble on the shown text box holds copies of the other languages' text, recordings included, outside any text box. So the hidden-language check looked at the copy itself, and the copy on the bubble's front tab counted. PR 9066's e2e test missed this because it added its hidden box after the page had loaded, when no bubble held a copy yet.</p>
+<h3>What the PR does</h3>
+<ul>
+<li>On master, the Preview chooses which recordings to time by a rule of its own. With this PR, it will time exactly the recordings that Listen to the Whole Page plays (<a href="https://github.com/BloomBooks/BloomDesktop/blob/83a815090b/src/BloomBrowserUI/bookEdit/toolbox/motion/motionTool.tsx#L1005" target="_blank" rel="noopener"><code>calculateDuration</code></a> calls <a href="https://github.com/BloomBooks/BloomDesktop/blob/83a815090b/src/BloomBrowserUI/bookEdit/toolbox/talkingBook/audioRecording.ts#L676" target="_blank" rel="noopener"><code>getRecordingsThatListenPlays</code></a>). So it leaves out recordings in hidden boxes, their copies in source bubbles, and the boxes that the narration skips.</li>
+<li>On master, the checks that decide which text boxes are recordable are instance methods of the Talking Book tool's <code>AudioRecording</code>. With this PR, they will be static methods (<a href="https://github.com/BloomBooks/BloomDesktop/blob/83a815090b/src/BloomBrowserUI/bookEdit/toolbox/talkingBook/audioRecording.ts#L686" target="_blank" rel="noopener"><code>getRecordableTextBoxes</code></a>, <a href="https://github.com/BloomBooks/BloomDesktop/blob/83a815090b/src/BloomBrowserUI/bookEdit/toolbox/talkingBook/audioRecording.ts#L712" target="_blank" rel="noopener"><code>isRecordableTextBox</code></a>), which the Talking Book tool and the Motion tool share. The Talking Book tool decides exactly as before.</li>
+<li>The e2e test that came with PR 9066 will now leave the page and come back, so that the source bubble holds the hidden recording's copy, before it checks the Preview's length.</li>
+</ul>
+</section>
+
+<section class="card">
+<h2>Quality gate</h2>
+<div class="tablewrap"><table>
+<tr><th>Check</th><th>Result</th></tr>
+<tr><td>TypeScript typecheck (BloomBrowserUI)</td><td class="pass">passed</td></tr>
+<tr><td>ESLint</td><td class="pass">0 errors</td></tr>
+<tr><td>Vitest, Talking Book and Motion</td><td><span class="pass">passed</span> <span class="numeral">285 / 285</span></td></tr>
+<tr><td>E2E: the changed spec at the nightly window size, on the merged HEAD</td><td><span class="pass">passed</span> <span class="numeral">1 / 1</span></td></tr>
+<tr><td>E2E: related Motion and Talking Book specs</td><td><span class="pass">passed</span> <span class="numeral">6 / 6</span> after the walkaround. Two others, <code>motion-preview-saves-page</code> and <code>talking-book-basics</code>, fail on master too (<a href="https://issues.bloomlibrary.org/youtrack/issue/BL-17500" target="_blank" rel="noopener">BL-17500</a>, <a href="https://issues.bloomlibrary.org/youtrack/issue/BL-17501" target="_blank" rel="noopener">BL-17501</a>).</td></tr>
+<tr><td>C# tests</td><td class="na">not run: no C# in the diff</td></tr>
+<tr><td>Merge with master</td><td class="pass">clean</td></tr>
+</table></div>
+</section>
+
+<section class="card">
+<h2>What changed this run</h2>
+<p>This was the PR's first run. It wrote the fix and its test (<a href="https://github.com/BloomBooks/BloomDesktop/pull/9256/commits/810fc65dcb" target="_blank" rel="noopener">810fc65dcb</a>), folded in the walkaround's five clean-ups, and merged master (<a href="https://github.com/BloomBooks/BloomDesktop/pull/9256/commits/83a815090b" target="_blank" rel="noopener">83a815090b</a>). It also filed BL-17500 and BL-17501 for the two specs that fail on master.</p>
+</section>
+
+<section class="card">
+<h2>Reviewer outcomes</h2>
+<div class="tablewrap"><table>
+<tr><th>Reviewer</th><th>Outcome</th></tr>
+<tr><td>Local review (light sub-agent pass)</td><td>Clean: no correctness findings. One comment was softened.</td></tr>
+<tr><td>Walkaround and /simplify</td><td>Five changes, no proposals. The Preview and the Talking Book tool now share one definition of a recordable text box, and the test uses the shared page-reload helper.</td></tr>
+<tr><td>Devin</td><td>Complete: no bugs, nothing to investigate, one informational note that needs no action (<a href="https://github.com/BloomBooks/BloomDesktop/pull/9256#issuecomment-7738826126" target="_blank" rel="noopener">log</a>).</td></tr>
+<tr><td>Greptile</td><td>Complete on HEAD: "no actionable issues were found".</td></tr>
+<tr><td>CI</td><td>Complete: pr-automation passed; the dependency check was skipped.</td></tr>
+<tr><td>Repo check: e2e specs at the nightly window size</td><td>Passed: the changed spec passed headless at the nightly size.</td></tr>
+</table></div>
+</section>
+
+<section class="card">
+<h2>Worth knowing</h2>
+<ul>
+<li>The picture can still start moving a fraction of a second before the voice starts, because the motion begins before the narration has loaded. That gap is left out of this PR at the developer's request.</li>
+</ul>
+</section>
+</div>
+
+<div>
+<section class="card">
+<h2>Open decisions</h2>
+<p>None. Nothing in this run needs the developer's decision.</p>
+</section>
+</div>
+</div>
+</body>
+</html>
