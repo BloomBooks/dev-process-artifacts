@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preflight report: BL-17233 bubble scroll bar (PR 9187)</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#faf8f3;color:#25221d;font:15px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif;padding:28px}
+h1,h2,h3{font-family:Georgia,"Times New Roman",serif;font-weight:600}
+h1{font-size:24px;margin-bottom:6px}
+h2{font-size:18px;margin-bottom:10px}
+h3{font-size:15px;margin:14px 0 4px}
+p,ul{margin-bottom:8px}
+ul{padding-left:20px}
+li{margin-bottom:4px}
+a{color:#7a4a12}
+code{font-family:Consolas,monospace;font-size:13px;background:#f1ece2;padding:0 3px;border-radius:3px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.chip{display:inline-block;border:1px solid #d9d1c2;background:#fff;border-radius:999px;padding:2px 10px;font-size:13px}
+.chip.ok{border-color:#9cc59a;background:#eef7ec}
+.chip.wait{border-color:#e0b86a;background:#fdf5e4}
+.grid{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:20px;margin-top:18px}
+.grid>div{min-width:0}
+.card{background:#fff;border:1px solid #e4ddcf;border-radius:8px;padding:16px 18px;margin-bottom:16px}
+table{border-collapse:collapse;width:100%}
+td,th{border-top:1px solid #eee6d8;padding:6px 8px;text-align:left;vertical-align:top}
+th{font-weight:600;width:30%}
+.numeral{font-family:Consolas,monospace;font-variant-numeric:tabular-nums}
+.rec{color:#2f6b2c;font-weight:600}
+.opt{border-left:3px solid #e4ddcf;padding-left:10px;margin:8px 0}
+@media (max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<h1>Preflight report: a bubble's scroll bar is hidden or missing (BL-17233)</h1>
+<p>Preflight run of 2026-12-15 on <code>BL-17233-bubble-scrollbar</code> at <a href="https://github.com/BloomBooks/BloomDesktop/commit/8d14d48ae0c91c5794b728e6a0c98e26ea7ffbd3" target="_blank" rel="noopener"><code>8d14d48ae0</code></a>.</p>
+<div class="chips">
+<!-- pr-state:begin --><span class="chip" data-pr-state="draft">Draft PR</span><!-- pr-state:end -->
+<span class="chip ok">Merges cleanly with master</span>
+<span class="chip ok">Reviewers finished; no open findings</span>
+<span class="chip wait">3 decisions waiting on you</span>
+</div>
+<div class="chips">
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9187" target="_blank" rel="noopener">PR #9187</a>
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9187/files" target="_blank" rel="noopener">Files changed</a>
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9187/commits" target="_blank" rel="noopener">Commits</a>
+<a class="chip" href="https://issues.bloomlibrary.org/youtrack/issue/BL-17233" target="_blank" rel="noopener">BL-17233</a>
+<a class="chip" href="https://devinreview.com/BloomBooks/BloomDesktop/pull/9187" target="_blank" rel="noopener">Devin review</a>
+<a class="chip" href="https://reviewable.io/reviews/BloomBooks/BloomDesktop/9187" target="_blank" rel="noopener">Reviewable</a>
+</div>
+
+<div class="grid">
+<div>
+<div class="card">
+<h2>What this PR is about</h2>
+<h3>Problem</h3>
+<p>On a Device page, a speech bubble whose text runs past its bottom should get a scroll bar so a reader can reach the rest. Sometimes it got none: the nightly's BloomPUB Bubbles test failed that way on 2026-12-10. In review, John Thomson found a second form of it. While he edited a bubble at the bottom of the canvas, no scroll bar could be seen, even after typing or pasting several lines, although the text scrolled with the wheel and arrow keys; the scroll bar appeared only after a page change.</p>
+<h3>Cause</h3>
+<ul>
+<li>Bloom rebuilds scroll bars only when a box starts or stops fitting, and bloom-player gives a bubble no scroll bar while it overflows by less than about a third of a line. A bubble that first overflowed by that little never got another rebuild.</li>
+<li>Every check while a rebuild waited postponed it, so steady typing held it off until the typing stopped.</li>
+<li>niceScroll gives a scroll bar the z-index of the box it scrolls. The box being edited has z-index 1 (<code>.bloom-editable:focus</code>), so its scroll bar was drawn under the bubble's translationGroup and comicaljs's canvas.</li>
+</ul>
+<h3>What the PR does</h3>
+<ul>
+<li>On master, a box asks for a rebuild only when it starts or stops fitting. With this PR, a box in a canvas element that has no scroll bar also asks for one whenever its text runs further past it than the last rebuild saw.</li>
+<li>On master, a check of typed text postpones a waiting rebuild. With this PR, it leaves the rebuild where it is, so the scroll bar is made while the person goes on typing; a drag still postpones it.</li>
+<li>On master, the scroll bar of the bubble being edited is drawn under the bubble. With this PR, <a href="https://github.com/BloomBooks/BloomDesktop/blob/8d14d48ae0c91c5794b728e6a0c98e26ea7ffbd3/src/BloomBrowserUI/bookEdit/css/editMode.less#L766-L774" target="_blank" rel="noopener"><code>editMode.less</code></a> gives every canvas element's scroll bar the translationGroup's z-index, so it shows on top whether or not the bubble is being edited.</li>
+<li>Now that the scroll bar of the bubble being edited can be pressed, a press on it would have dragged the bubble (Devin). With this PR, <a href="https://github.com/BloomBooks/BloomDesktop/blob/8d14d48ae0c91c5794b728e6a0c98e26ea7ffbd3/src/BloomBrowserUI/bookEdit/js/canvasElementManager/CanvasElementPointerInteractions.ts#L853-L868" target="_blank" rel="noopener"><code>isMouseEventAlreadyHandled</code></a> leaves a press on that scroll bar to the scroll bar, as it leaves a press in the text to the text. A press on another bubble's scroll bar still selects and drags that bubble, as on master.</li>
+</ul>
+</div>
+
+<div class="card">
+<h2>Quality gate</h2>
+<table>
+<tr><th>Typecheck</th><td>passed (after the master merge)</td></tr>
+<tr><th>Lint</th><td>no errors (7 warnings in OverflowChecker.ts, all in lines the PR does not change)</td></tr>
+<tr><th>TypeScript tests (vitest)</th><td><span class="numeral">78 passed</span> in the three browser specs the PR touches, and <span class="numeral">1137 passed in 73 files</span> for <code>vitest related</code> on the changed files, at <code>8d14d48ae0</code></td></tr>
+<tr><th>C# tests</th><td>not run — no C# in the diff</td></tr>
+<tr><th>E2E (repo check)</th><td>did not apply — the diff changes no <code>src/BloomE2E/tests/*.spec.ts</code></td></tr>
+<tr><th>Merge with master</th><td>merged cleanly (<a href="https://github.com/BloomBooks/BloomDesktop/commit/8d14d48ae0c91c5794b728e6a0c98e26ea7ffbd3" target="_blank" rel="noopener"><code>8d14d48ae0</code></a>)</td></tr>
+</table>
+</div>
+
+<div class="card">
+<h2>What changed this run</h2>
+<p>Found why the scroll bar could not be seen while editing and fixed it with one <code>editMode.less</code> rule, then fixed the bubble drag that Devin found a press on that scroll bar would start; each has a browser test in <code>canvasElementScrollBar.browser.spec.ts</code> that fails without it. The walkaround moved the canvas test-page set-up into <code>canvasTestPage.ts</code>, shared with <code>canvasElementHit.browser.spec.ts</code>, and named the parts of the rebuild test in <code>fixScrollBarsIfNeeded</code>. Master merged in; the PR is back in draft; the PR description and the card's test ideas were rewritten for the new cause. <a href="https://github.com/BloomBooks/BloomDesktop/pull/9187/commits" target="_blank" rel="noopener">Commits</a>.</p>
+</div>
+
+<div class="card">
+<h2>Reviewer outcomes</h2>
+<table>
+<tr><th>Local review</th><td>light sub-agent pass: clean, no findings.</td></tr>
+<tr><th>Walkaround</th><td>Two passes, each with /simplify. 4 changes (shared <code>canvasTestPage.ts</code>; named parts of the rebuild test; one check for a press in the edited text or its scroll bar; a shared <code>middleOf</code> in the test), 3 proposals, now the decisions on the right.</td></tr>
+<tr><th>Devin</th><td>complete on <code>4d89ced4d7</code>: one new bug (a drag on the scroll bar of the bubble being edited moved the bubble), fixed in <code>8d14d48ae0</code> and its <a href="https://github.com/BloomBooks/BloomDesktop/pull/9187#discussion_r4937055207" target="_blank" rel="noopener">thread</a> resolved; its three earlier bugs are marked fixed by Devin. Devin unavailable (git provider rate limit) for <code>8d14d48ae0</code>; substituted Claude Sonnet sub-agent review of <code>8d14d48ae0c91c5794b728e6a0c98e26ea7ffbd3</code>: no findings.</td></tr>
+<tr><th>Greptile</th><td>complete on <code>4d89ced4d7</code>, re-triggered by this run: "no actionable new issue". It has not reviewed <code>8d14d48ae0</code>, the press fix; the substitute review above covers that commit.</td></tr>
+<tr><th>CI</th><td>complete: pr-automation passed on <code>8d14d48ae0</code>; no other checks run on this PR. Reviewable shows pending until a person reviews.</td></tr>
+<tr><th>Human review</th><td>John Thomson's Reviewable review (changes requested, 2026-12-11) still has open discussions, which Greenhouse workers answered; they are John's to resolve.</td></tr>
+</table>
+</div>
+
+<div class="card">
+<h2>Worth knowing</h2>
+<ul>
+<li>The <code>editMode.less</code> rule has not been seen working in a running Bloom: the Release Bloom on port 8094 was built from <code>41df8e861e</code>, before it. Its browser test checks that the scroll bar is the topmost element, but not how it looks beside the bubble's controls.</li>
+</ul>
+</div>
+</div>
+
+<div>
+<div class="card">
+<h2>Open decisions</h2>
+<p>Answer these in the Claude chat for this worktree.</p>
+
+<section data-decision>
+<h3>Should the PR decide that a box has no scroll bar by looking for the scroll bar itself, rather than for the scrolling-bubble class?</h3>
+<p><code>mayLackScrollBar</code> treats a box in a canvas element as lacking a scroll bar when it has no <code>scrolling-bubble</code> class. That is right with today's bloom-player. bloom-player's BL-17458 branch stops treating a canvas table cell as a bubble, so cells will get scroll bars without that class; every cell with a scroll bar would then look as if it lacked one, and each further overflow would ask for a needless multi-second rebuild in a big table.</p>
+<div class="opt"><span class="rec">Recommended:</span> <b>Look for the box's scroll bar itself.</b> The test then says what it means and survives the bloom-player change. Risk medium: a wrong way of detecting niceScroll could bring the bug back (a test would catch it). About 25 lines in 2 files.</div>
+<div class="opt"><b>Do it when Bloom takes the BL-17458 bloom-player.</b> A note on BL-17458 carries it. Risk low: the bump may land without it. No code here.</div>
+<div class="opt"><b>Leave as is:</b> <code>mayLackScrollBar</code> keeps testing the class.</div>
+</section>
+
+<section data-decision>
+<h3>Should a box ask for a rebuild only when its text has run out of sight far enough that the rebuild could give it a scroll bar?</h3>
+<p>Any growth in a scroll-bar-less bubble's overflow asks for a rebuild, even when the total is still under bloom-player's threshold, where the rebuild cannot give a scroll bar. Typing into a bubble that has just started to overflow asks at one line wrap uselessly, then at the next usefully. The saving matters only on a slow computer with a big table on the page; not measured.</p>
+<div class="opt"><b>Ask only when the overflow passes bloom-player's threshold.</b> One pause instead of two. Risk medium: Bloom's copy of the threshold can drift from bloom-player's. About 30 lines.</div>
+<div class="opt"><b>Ignore growth of less than a pixel.</b> Guards against rounding noise only. Risk low. About 10 lines.</div>
+<div class="opt"><span class="rec">Recommended: Leave as is.</span> The extra rebuild happens at a line wrap while a bubble first overflows, and copying the threshold adds a way to bring the original bug back.</div>
+</section>
+
+<section data-decision>
+<h3>Should pressing the scroll bar of a bubble you are not editing scroll it, instead of selecting and dragging the bubble?</h3>
+<p>The PR now leaves a press on the scroll bar of the bubble being edited to the scroll bar (<a href="https://github.com/BloomBooks/BloomDesktop/pull/9187#discussion_r4937055207" target="_blank" rel="noopener">Devin's thread</a>). A bubble you are not editing behaves as on master: its scroll bar shows, but the canvas claims a press on it before niceScroll sees it, so a press selects the bubble and a drag moves it; that scroll bar never scrolls.</p>
+<div class="opt"><span class="rec">Recommended:</span> <b>Every scroll bar scrolls; a press on one also selects its bubble.</b> One rule for every scroll bar, and it stays clear which bubble you are working on. Risk medium: someone used to grabbing a bubble by its right edge would find that strip scrolls. About 20 lines.</div>
+<div class="opt"><b>Every scroll bar scrolls, and the press does nothing else.</b> Smallest general rule; the bubble is not selected. Risk medium. About 12 lines.</div>
+<div class="opt"><b>Leave as is:</b> only the scroll bar of the bubble being edited scrolls.</div>
+</section>
+</div>
+</div>
+</div>
+</body>
+</html>
