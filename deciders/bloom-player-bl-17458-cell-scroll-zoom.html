@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preflight: bloom-player PR 469 (BL-17458)</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#faf8f3;color:#2a2a2a;font:15px/1.55 -apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;padding:28px}
+h1,h2,h3{font-family:Georgia,"Times New Roman",serif;font-weight:600}
+h1{font-size:24px;margin-bottom:6px}
+h2{font-size:18px;margin-bottom:10px}
+h3{font-size:15px;margin:12px 0 4px}
+p,ul{margin-bottom:8px}
+ul{padding-left:20px}
+a{color:#1d5fa8}
+code{font-family:Consolas,Menlo,monospace;font-size:13px;background:#f1eee6;padding:0 3px;border-radius:3px}
+.numeral{font-family:Consolas,Menlo,monospace;font-variant-numeric:tabular-nums}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.chip{display:inline-block;border:1px solid #d8d3c6;background:#fff;border-radius:12px;padding:2px 10px;font-size:13px}
+.chip.ok{border-color:#9cc59c;background:#f1f8f1}
+.grid{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:20px;margin-top:18px}
+.grid>div{min-width:0}
+.card{background:#fff;border:1px solid #e2ddd0;border-radius:8px;padding:16px 18px;margin-bottom:16px}
+table{border-collapse:collapse;width:100%}
+td,th{border-bottom:1px solid #eee8dc;padding:6px 8px;text-align:left;vertical-align:top}
+th{font-weight:600;font-size:13px;color:#555}
+@media (max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<h1>Preflight: a scroll bar on a scaled page is placed at its box's edge (BL-17458)</h1>
+<p>Run on bloom-player branch <code>BL-17458-cell-scroll-zoom</code> at <a href="https://github.com/BloomBooks/bloom-player/commit/c250c090e8a716adfe04c678a4dc52eacde7b698" target="_blank" rel="noopener"><code>c250c09</code></a>, 2026-12-16. Every gate and reviewer is clean; nothing is waiting on a decision.</p>
+<div class="chips">
+<!-- pr-state:begin --><span class="chip" data-pr-state="draft">Draft PR</span><!-- pr-state:end -->
+<span class="chip ok">Mergeable</span>
+<span class="chip ok">Bots quiet</span>
+<span class="chip ok">0 decisions waiting</span>
+</div>
+<div class="chips">
+<a class="chip" href="https://github.com/BloomBooks/bloom-player/pull/469" target="_blank" rel="noopener">PR #469</a>
+<a class="chip" href="https://github.com/BloomBooks/bloom-player/pull/469/files" target="_blank" rel="noopener">Files changed</a>
+<a class="chip" href="https://github.com/BloomBooks/bloom-player/pull/469/commits" target="_blank" rel="noopener">Commits</a>
+<a class="chip" href="https://issues.bloomlibrary.org/youtrack/issue/BL-17458" target="_blank" rel="noopener">BL-17458</a>
+<a class="chip" href="https://devinreview.com/BloomBooks/bloom-player/pull/469" target="_blank" rel="noopener">Devin review</a>
+</div>
+
+<div class="grid">
+<div>
+<div class="card">
+<h2>What this PR is about</h2>
+<h3>Problem</h3>
+<p>At any zoom other than 100% in Bloom's Edit tab, the scroll bar of a table cell whose text does not fit is drawn in the wrong place: above or below the cell, and off its right edge (<a href="https://issues.bloomlibrary.org/youtrack/issue/BL-17458#focus=Comments-102-80612.0-0" target="_blank" rel="noopener">Colin's report</a>). The same happens in Bloom Player whenever it scales a page to fit the window.</p>
+<h3>Cause</h3>
+<p>nicescroll puts a box's scroll bar in the nearest positioned element around the box, at the box's distance from it as measured on screen. On a scaled page that distance is already scaled, and the scaling then scales the bar's position again. Master corrected this by the translation group's padding, which is the whole distance for an ordinary text box but not for a box in a table cell, whose distance includes the cell's place in the table. Master also gave every box on the page the correction worked out for one of them.</p>
+<h3>What the PR does</h3>
+<ul>
+<li><strong>Placing the bar.</strong> On master each bar is moved by the padding correction. With this PR, each bar's own offset measurement is divided by the scale at that moment, which is right for any box at any depth, and stays right when the table re-lays out or the window changes size.</li>
+<li><strong>The body case.</strong> When nicescroll puts the bar under the body (BL-14112), the old correction still applies, unchanged; it now handles only that case.</li>
+<li><strong>Types.</strong> The nicescroll object, untyped on master, gets a small interface and one helper for the three places that read it.</li>
+</ul>
+</div>
+
+<div class="card">
+<h2>Quality gate</h2>
+<table>
+<tr><th>Check</th><th>Result</th></tr>
+<tr><td>Typecheck (<code>tsc --noEmit</code>)</td><td>passed</td></tr>
+<tr><td>Lint</td><td>not run: the repo's eslint config covers only the built bundle, not source</td></tr>
+<tr><td>Unit tests (vitest, related to <code>scrolling.ts</code>)</td><td><span class="numeral">40 passed</span></td></tr>
+<tr><td>E2E (Playwright, the specs this PR adds or changes)</td><td><span class="numeral">5 passed</span>: <code>scroll-bar-on-scaled-page</code>, <code>scroll-without-swipe</code>, <code>image-description-toggle</code></td></tr>
+<tr><td>Repo check: player runs in the oldest supported Chrome</td><td>passed: "All books ran in Chrome 54."</td></tr>
+<tr><td>C# tests</td><td>N/A: none in this repo</td></tr>
+<tr><td>Merge with master</td><td>already up to date; mergeable</td></tr>
+</table>
+</div>
+
+<div class="card">
+<h2>What changed this run</h2>
+<p>Gave <code>placeRailAsScaled</code>'s parameter a name and a type; extended the e2e test to an ordinary text box and to a window resize; moved three specs' fixture edits into shared helpers; tidied <code>scrolling.ts</code> (one typed helper, a flattened <code>ComputeNiceScrollOffsets</code>, two stale comments). See the <a href="https://github.com/BloomBooks/bloom-player/pull/469/commits" target="_blank" rel="noopener">commits</a>.</p>
+</div>
+
+<div class="card">
+<h2>Reviewer outcomes</h2>
+<table>
+<tr><th>Reviewer</th><th>Outcome</th></tr>
+<tr><td>Local review (light sub-agent pass)</td><td>clean, no findings.</td></tr>
+<tr><td>Walkaround (with <code>/simplify</code>)</td><td>6 changes made, no proposals.</td></tr>
+<tr><td>Devin</td><td>complete at <code>c250c09</code>: no bugs, no flags to investigate, one informational note (<a href="https://github.com/BloomBooks/bloom-player/pull/469#issuecomment-7777940800" target="_blank" rel="noopener">consultation log</a>).</td></tr>
+<tr><td>Other review bots</td><td>none active on this repo.</td></tr>
+<tr><td>CI</td><td>no CI checks run on bloom-player PRs; the Reviewable status tracks the human review.</td></tr>
+<tr><td>Repo check (old Chromium)</td><td>passed.</td></tr>
+</table>
+</div>
+
+<div class="card">
+<h2>Worth knowing</h2>
+<ul>
+<li>Bloom Desktop's Edit-tab zoom has not been checked against the code as it now stands. The Bloom Desktop bump PR will run its e2e tests of a table cell at 150% and 70% zoom.</li>
+</ul>
+</div>
+</div>
+
+<div>
+<div class="card">
+<h2>Open decisions</h2>
+<p>None.</p>
+</div>
+</div>
+</div>
+</body>
+</html>
