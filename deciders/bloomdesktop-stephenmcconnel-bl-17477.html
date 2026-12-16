@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preflight: BL-17477 — a table in a nested split lines up with the text (PR #9300)</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#faf8f4;color:#2a2722;font:15px/1.55 -apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;padding:28px}
+h1,h2,h3{font-family:Georgia,"Times New Roman",serif;font-weight:600;color:#1f1c18}
+h1{font-size:22px;margin-bottom:8px}
+h2{font-size:17px;margin-bottom:10px}
+h3{font-size:14px;margin:12px 0 4px;color:#5a4a2f}
+p{margin:6px 0}
+ul{margin:6px 0 6px 20px}
+li{margin:3px 0}
+a{color:#7a4b12}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.chip{display:inline-block;border:1px solid #d9d1c3;background:#fff;border-radius:999px;padding:2px 10px;font-size:13px}
+.chip.ok{border-color:#9bc29b;background:#f1f8f1}
+.chip.wait{border-color:#d8b46a;background:#fdf6e6}
+.grid{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:20px;margin-top:18px}
+.grid>div{min-width:0}
+@media (max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+.card{background:#fff;border:1px solid #e3ddd1;border-radius:8px;padding:16px 18px;margin-bottom:16px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+td,th{border-bottom:1px solid #eee7da;padding:6px 8px;text-align:left;vertical-align:top}
+th{font-weight:600;color:#5a4a2f}
+.numeral{font-family:Consolas,Menlo,monospace;font-variant-numeric:tabular-nums}
+.pass{color:#2d6a2d;font-weight:600}
+.fail{color:#a33;font-weight:600}
+.opt{border-left:3px solid #e3ddd1;padding-left:10px;margin:8px 0}
+.opt.rec{border-left-color:#7a4b12}
+.small{font-size:13px;color:#6b6255}
+code{font-family:Consolas,Menlo,monospace;font-size:13px;background:#f4efe6;padding:0 3px;border-radius:3px}
+</style>
+</head>
+<body>
+<h1>Preflight: a table in a nested split lines up with the text</h1>
+<p>Preflight ran clean on BL-17477's second PR; two decisions are waiting.</p>
+<div class="chips">
+<!-- pr-state:begin --><span class="chip" data-pr-state="draft"><a href="https://github.com/BloomBooks/BloomDesktop/pull/9300" target="_blank" rel="noopener">Draft PR</a></span><!-- pr-state:end -->
+<span class="chip ok">Mergeable</span>
+<span class="chip ok">Bots quiet</span>
+<span class="chip wait">2 decisions waiting</span>
+</div>
+<div class="chips">
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9300" target="_blank" rel="noopener">PR #9300</a>
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9300/files" target="_blank" rel="noopener">Files changed</a>
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9300/commits" target="_blank" rel="noopener">Commits</a>
+<a class="chip" href="https://issues.bloomlibrary.org/youtrack/issue/BL-17477" target="_blank" rel="noopener">BL-17477</a>
+<a class="chip" href="https://devinreview.com/BloomBooks/BloomDesktop/pull/9300" target="_blank" rel="noopener">Devin</a>
+<a class="chip" href="https://app.greptile.com/-/switch-tenant?tenant=bloom&amp;next=%2Fbloombooks%2Fbloomdesktop%2Fpull%2F9300" target="_blank" rel="noopener">Greptile</a>
+</div>
+
+<div class="grid">
+<div>
+<div class="card">
+<h2>What this PR is about</h2>
+<h3>Problem</h3>
+<p>At the Device (ebook) page sizes, a table that Change Layout puts between two text boxes (text / table / text) sticks out past the text on both sides, by about 1.6mm. A table beside a single text box already lined up, after <a href="https://github.com/BloomBooks/BloomDesktop/pull/9235" target="_blank" rel="noopener">PR #9235</a>. Colin's book "Test BL-17477" shows the problem on its first content page.</p>
+<h3>Cause</h3>
+<p>On master, <code>basePage.less</code> gives a table the text box's inset only when the table sits directly in a section of the page's top-level split. A table between two text boxes is in a split inside one of those sections, so no inset rule matched it.</p>
+<h3>What the PR does</h3>
+<ul>
+<li>On master, the table inset rule matches only a table in a top-level section. With this PR, it will match a table that is a direct child of a section at any depth of splitting (<a href="https://github.com/BloomBooks/BloomDesktop/blob/a49042f9d036902571358e0b64d74cf8501d4b1f/src/content/bookLayout/basePage.less#L944" target="_blank" rel="noopener">basePage.less:944</a>).</li>
+<li>On master, the inset comes off a table's inner edge only in a top-level split. With this PR, it will come off every edge that lies inside a split, at any depth.</li>
+<li>On master, a gray text box gives its full padding only to a table in the same top-level split. With this PR, a top-level gray text box will give it to every table on its page.</li>
+<li>New e2e tests build Colin's text / table / text page and a side-by-side table inside a nested split. A new <code>addSectionInChangeLayout</code> helper finds the new empty section itself.</li>
+</ul>
+</div>
+
+<div class="card">
+<h2>Quality gate</h2>
+<table>
+<tr><th>Check</th><th>Result</th></tr>
+<tr><td>Typecheck (BloomE2E <code>tsc</code>)</td><td class="pass">pass</td></tr>
+<tr><td>Formatting (prettier, changed files)</td><td class="pass">pass</td></tr>
+<tr><td>Merge with master</td><td class="pass">clean (fast-forward)</td></tr>
+<tr><td>Repo check: changed e2e spec, headless, nightly window size</td><td><span class="pass">pass</span> <span class="numeral">6 / 6</span> at a49042f</td></tr>
+<tr><td>Other e2e specs that use the changed helper (<code>tables-ui-language</code>)</td><td><span class="fail">1 failed</span>, unrelated: unlocalized "Experiment" menu section (decision 2)</td></tr>
+<tr><td>TypeScript unit tests (vitest)</td><td>not run — no front-end TypeScript in the diff</td></tr>
+<tr><td>C# tests</td><td>not run — no C# in the diff</td></tr>
+</table>
+</div>
+
+<div class="card">
+<h2>What changed this run</h2>
+<p>Extended the table inset to nested splits, added two e2e tests, merged their checks into shared helpers after the walkaround, and fast-forwarded to the latest master. <a href="https://github.com/BloomBooks/BloomDesktop/commit/a49042f9d036902571358e0b64d74cf8501d4b1f" target="_blank" rel="noopener">a49042f</a> is the one commit.</p>
+</div>
+
+<div class="card">
+<h2>Reviewer outcomes</h2>
+<table>
+<tr><td>Local review (light sub-agent pass)</td><td>clean — no findings.</td></tr>
+<tr><td>Walkaround + /simplify</td><td>5 changes kept, all in the tests and helpers plus a flatter Less selector; 1 proposal (decision 1).</td></tr>
+<tr><td><a href="https://devinreview.com/BloomBooks/BloomDesktop/pull/9300" target="_blank" rel="noopener">Devin</a></td><td>complete at a49042f: no bugs, nothing to investigate, 1 informational note that describes intended behavior.</td></tr>
+<tr><td>Greptile</td><td>complete at a49042f: "no actionable defects".</td></tr>
+<tr><td>CI</td><td>pr-automation passed; Reviewable waits on a human reviewer.</td></tr>
+<tr><td>Repo check (e2e at nightly size)</td><td>passed, 6 / 6.</td></tr>
+</table>
+</div>
+
+<div class="card">
+<h2>Worth knowing</h2>
+<ul>
+<li>Not looked at in a published book by hand; the round-2 test ideas on the card ask a tester to check the BloomPUB preview.</li>
+<li>An earlier run of <code>tables-cell-overflow.spec.ts</code> failed once in setup: every request from the Edit tab to Bloom's local server got "Network Error". It did not recur, and its cause is unknown.</li>
+</ul>
+</div>
+</div>
+
+<div>
+<div class="card">
+<h2>Open decisions</h2>
+<p class="small">Answer these in the decider form in Steve's Claude chat.</p>
+
+<section data-decision class="card">
+<h3>Should text boxes in nested splits get the same any-depth inset that tables now get?</h3>
+<p>A text box is padded at the Device sizes only in a top-level section or in five nested layouts listed by hand. Elsewhere (for example beside a table inside a nested split) its text sits at the section's edge, so the table, inset like top-level text, does not line up with it. Colin's book is not affected.</p>
+<div class="opt rec"><b>Make a separate card for it</b> (recommended) — it changes the layout of existing books and deserves its own testing. Risk low: the gap stays until then. <span class="numeral">0</span> lines here.</div>
+<div class="opt"><b>Do it in this PR</b> — one rule for tables and text boxes, and the five hand-listed layouts could go. Risk high: every book with a nested split could change. About <span class="numeral">150</span> lines.</div>
+<div class="opt">Leave as is: text boxes keep today's padding rules, and nothing records the gap.</div>
+</section>
+
+<section data-decision class="card">
+<h3>What about the tables-ui-language test that failed on an unlocalized "Experiment" menu section?</h3>
+<p><code>tables-ui-language.spec.ts</code> "the table menu is localized under every border tab" failed: the table menu shows an "Experiment" section whose strings are not localized. This PR does not touch the menu, and no Nightly Failure card covers it.</p>
+<div class="opt rec"><b>File a card</b> (recommended) — the nightly will hit the same failure. Risk low. <span class="numeral">0</span> lines.</div>
+<div class="opt">Leave as is: nothing is filed; the nightly reports it.</div>
+</section>
+</div>
+</div>
+</div>
+</body>
+</html>
