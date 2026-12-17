@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preflight report: BloomLibrary2 PR 651, BL-17534 stats speed</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body { background: #f7f5f0; color: #22201c; font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  a { color: #1d5d90; }
+  h1, h2, h3 { font-family: Georgia, "Times New Roman", serif; font-weight: 600; line-height: 1.25; margin: 0 0 .5em; }
+  h1 { font-size: 1.6rem; }
+  h2 { font-size: 1.2rem; }
+  h3 { font-size: 1rem; margin-top: 1em; }
+  p, ul { margin: 0 0 .8em; }
+  ul { padding-left: 1.2em; }
+  li { margin-bottom: .4em; }
+  header { max-width: 1200px; margin: 0 auto; padding: 28px 20px 8px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+  .chip { display: inline-block; border: 1px solid #d8d2c4; background: #fff; border-radius: 999px; padding: 3px 12px; font-size: .9rem; }
+  .chip a { text-decoration: none; }
+  main { max-width: 1200px; margin: 0 auto; padding: 8px 20px 40px; display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 20px; }
+  main > div { min-width: 0; }
+  @media (max-width: 860px) { main { grid-template-columns: minmax(0, 1fr); } }
+  .card { background: #fff; border: 1px solid #ddd6c8; border-radius: 8px; padding: 18px 20px; margin-bottom: 20px; }
+  .tablewrap { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; }
+  th, td { text-align: left; vertical-align: top; padding: 7px 10px; border-bottom: 1px solid #ebe6da; }
+  th { font-weight: 600; }
+  .numeral { font-family: ui-monospace, Consolas, monospace; font-variant-numeric: tabular-nums; }
+  .ok { color: #2f6f3a; font-weight: 600; }
+  .note { color: #8a5a00; font-weight: 600; }
+  code { font-family: ui-monospace, Consolas, monospace; font-size: .92em; background: #f3efe6; padding: 0 3px; border-radius: 3px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Preflight report: the stats page asks the server each question once</h1>
+  <p>Second run on this branch. The date range change that the developer picked is in, and every reviewer has answered for the last commit.</p>
+  <div class="chips">
+    <!-- pr-state:begin --><span class="chip" data-pr-state="draft">Draft PR</span><!-- pr-state:end -->
+    <span class="chip">Mergeable</span>
+    <span class="chip">Bots quiet</span>
+    <span class="chip">0 decisions waiting</span>
+  </div>
+  <div class="chips">
+    <span class="chip"><a href="https://github.com/BloomBooks/BloomLibrary2/pull/651" target="_blank" rel="noopener">PR #651</a></span>
+    <span class="chip"><a href="https://github.com/BloomBooks/BloomLibrary2/pull/651/files" target="_blank" rel="noopener">Files changed</a></span>
+    <span class="chip"><a href="https://github.com/BloomBooks/BloomLibrary2/pull/651/commits" target="_blank" rel="noopener">Commits</a></span>
+    <span class="chip"><a href="https://issues.bloomlibrary.org/youtrack/issue/BL-17534" target="_blank" rel="noopener">BL-17534</a></span>
+    <span class="chip"><a href="https://devinreview.com/BloomBooks/BloomLibrary2/pull/651" target="_blank" rel="noopener">Devin review</a></span>
+    <span class="chip"><a href="https://github.com/BloomBooks/analytics-postgreSQL/pull/27" target="_blank" rel="noopener">SQL half: analytics-postgreSQL PR #27</a></span>
+  </div>
+</header>
+<main>
+  <div>
+    <section class="card">
+      <h2>What this PR is about</h2>
+      <h3>Purpose</h3>
+      <p>The stats screens of Bloom Library are slow: a stats request takes the server from one second to more than a minute. Most of that is SQL, which <a href="https://github.com/BloomBooks/analytics-postgreSQL/pull/27" target="_blank" rel="noopener">analytics-postgreSQL PR 27</a> addresses. This PR is the client's share: the stats page sent the same slow request again every time the user changed the screen, the date range or the week/month grouping, so a visitor paid the wait on every click.</p>
+      <h3>What the PR does</h3>
+      <ul>
+        <li><strong>The page stays mounted.</strong> On master, <code>React.lazy</code> is called inside the component, so every change of the address unmounts the whole stats page and sends its requests again. With this PR it is at module scope and the page will stay mounted.</li>
+        <li><strong>The address alone says which screen is shown.</strong> On master, the page keeps the chosen screen in state and the remount is what makes Back change the screen. With this PR, the chooser will push the new address and the page will show the screen that the address names.</li>
+        <li><strong>Choosing another screen keeps the date range.</strong> On master, choosing a screen sets the range back to All Time. With this PR, the range will stay.</li>
+        <li><strong>Each stats answer is kept for the life of the page.</strong> On master, coming back to a screen asks again, and two screens send the same per-book request each. With this PR, each answer will be kept under its endpoint and filter, and two screens asking at once will share one request.</li>
+        <li><strong>The Overview's book count starts with the stats request.</strong> On master it starts only when the stats have arrived.</li>
+        <li><strong>A CSV export has the current rows, with a header for every column.</strong> On master, the export keeps the rows that a screen first offered and takes its header from the first row, so a Book Statistics CSV can have blank languages or a language name in a column with no header.</li>
+      </ul>
+    </section>
+
+    <section class="card">
+      <h2>Quality gate</h2>
+      <div class="tablewrap">
+      <table>
+        <tr><th>Check</th><th>Result</th></tr>
+        <tr><td>Type check (<code>tsc --noEmit</code>)</td><td><span class="note">No gate in this repo.</span> It reports <span class="numeral">22</span> errors, the same as before the change, none in changed lines.</td></tr>
+        <tr><td>Lint</td><td><span class="ok">Passed</span></td></tr>
+        <tr><td>Merge with master</td><td><span class="ok">Already up to date</span></td></tr>
+        <tr><td>TypeScript unit tests (vitest)</td><td><span class="ok">Passed</span>, <span class="numeral">288</span> tests</td></tr>
+        <tr><td>End-to-end on the fake library (Playwright)</td><td><span class="ok">Passed</span>, <span class="numeral">21</span> tests in the two specs that the change reaches</td></tr>
+        <tr><td>Repo check: oldest supported browser</td><td><span class="note">Passed on the second and third run after each build.</span> The first run after each build failed at the app-hosted language search, a page that this PR does not touch.</td></tr>
+        <tr><td>C# tests</td><td>N/A: none in this repo</td></tr>
+      </table>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>What changed this run</h2>
+      <p>One commit: choosing another stats screen now keeps the date range, with an end-to-end test, as the developer picked on the decision form. The PR description and the test ideas on the card were refreshed to match. <a href="https://github.com/BloomBooks/BloomLibrary2/pull/651/commits" target="_blank" rel="noopener">Commits</a></p>
+    </section>
+
+    <section class="card">
+      <h2>Reviewer outcomes</h2>
+      <div class="tablewrap">
+      <table>
+        <tr><th>Reviewer</th><th>Outcome</th></tr>
+        <tr><td>Local review</td><td>Light sub-agent pass on this run's change: clean, no findings. The first run's pass found one problem, fixed with a test (a screen kept the Overview's gray background).</td></tr>
+        <tr><td>Walkaround</td><td>Nothing to change on this run. The first run's walkaround, with <code>/simplify</code>, made nine changes; its one proposal was the date range question, now decided.</td></tr>
+        <tr><td>Devin</td><td>Complete for the last commit: no open bug and no flag to investigate. Across the branch it raised two bugs, both in the CSV export and both fixed: <a href="https://github.com/BloomBooks/BloomLibrary2/pull/651#discussion_r4956402673" target="_blank" rel="noopener">blank languages</a> and <a href="https://github.com/BloomBooks/BloomLibrary2/pull/651#discussion_r4956432054" target="_blank" rel="noopener">a column with no header</a>.</td></tr>
+        <tr><td>Greptile</td><td>Has not reviewed the current code. It reviewed the first commit and raised <a href="https://github.com/BloomBooks/BloomLibrary2/pull/651#discussion_r4956405302" target="_blank" rel="noopener">one finding about a test's timing</a>, fixed; it did not review the four commits after that.</td></tr>
+        <tr><td>CI (<code>e2e</code>)</td><td>Complete: passed on the last commit.</td></tr>
+        <tr><td>Repo check: oldest supported browser</td><td>See the quality gate.</td></tr>
+      </table>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Worth knowing</h2>
+      <ul>
+        <li>Nobody has opened the changed stats page against the real API. The end-to-end tests run on a fake that answers each endpoint with the test's rows whatever the filter.</li>
+        <li>The first open of a screen stays as slow as today until the SQL in <a href="https://github.com/BloomBooks/analytics-postgreSQL/pull/27" target="_blank" rel="noopener">analytics-postgreSQL PR 27</a> is run on production by someone with the <code>silpgadmin</code> login.</li>
+        <li>The oldest-browser check failed on its first run after each of two builds and passed on every run after that. Its language search step takes its starting count of languages as soon as the list appears.</li>
+        <li><code>CollectionStatsPage</code> finds <code>/stats</code> in the address with <code>indexOf</code>, on master too, so a collection whose address starts with "stats" would be sent to the wrong address when a screen is chosen.</li>
+      </ul>
+    </section>
+  </div>
+  <div>
+    <section class="card">
+      <h2>Open decisions</h2>
+      <p>None. The three questions of the first run were answered in the developer's Claude chat and have been carried out.</p>
+    </section>
+  </div>
+</main>
+</body>
+</html>
