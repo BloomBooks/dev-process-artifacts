@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preflight report: PR 9305 (BL-17516)</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#faf8f3;color:#222;font:15px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif;padding:24px}
+h1,h2,h3{font-family:Georgia,"Times New Roman",serif;font-weight:600;color:#1d2a3a}
+h1{font-size:24px;margin-bottom:6px}h2{font-size:18px;margin-bottom:10px}h3{font-size:15px;margin:12px 0 4px}
+p,ul{margin-bottom:8px}ul{padding-left:20px}li{margin-bottom:4px}
+a{color:#245c8a}
+code{font-family:Consolas,monospace;font-size:13px;background:#f0ede5;padding:0 3px;border-radius:3px}
+.numeral{font-family:Consolas,monospace;font-variant-numeric:tabular-nums}
+header{margin-bottom:18px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.chip{display:inline-block;border:1px solid #cfc8b8;background:#fff;border-radius:12px;padding:2px 10px;font-size:13px}
+.chip.ok{border-color:#9cc49c;background:#eef7ee}.chip.wait{border-color:#e0b66b;background:#fdf5e6}
+.grid{display:grid;grid-template-columns:3fr 2fr;gap:18px}
+.grid>div{min-width:0}
+@media (max-width:900px){.grid{grid-template-columns:1fr}}
+.card{background:#fff;border:1px solid #e2ddd0;border-radius:8px;padding:16px 18px;margin-bottom:16px}
+table{border-collapse:collapse;width:100%}
+td,th{border-bottom:1px solid #eee8db;padding:6px 8px;text-align:left;vertical-align:top}
+th{font-size:13px;color:#555}
+.opt{border:1px solid #e2ddd0;border-radius:6px;padding:10px;margin:8px 0}
+.rec{border-color:#9cc49c;background:#f5fbf5}
+.small{font-size:13px;color:#555}
+</style>
+</head>
+<body>
+<header>
+<h1>Preflight report: keep an image description's sentence id when two markup passes overlap</h1>
+<p>Preflight run on <span class="numeral">2026-12-17</span>, head <a href="https://github.com/BloomBooks/BloomDesktop/commit/30ee0d5755ecf389e1edc69141a59ca08ad7292f" target="_blank" rel="noopener"><span class="numeral">30ee0d5755</span></a>. All gates and reviewers are clean; one walkaround proposal waits on you.</p>
+<div class="chips">
+<!-- pr-state:begin --><span class="chip" data-pr-state="draft">Draft PR</span><!-- pr-state:end -->
+<span class="chip ok">Mergeable</span>
+<span class="chip ok">Bots quiet</span>
+<span class="chip wait">1 decision waiting on you</span>
+</div>
+<div class="chips">
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9305" target="_blank" rel="noopener">PR #9305</a>
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9305/files" target="_blank" rel="noopener">Files changed</a>
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9305/commits" target="_blank" rel="noopener">Commits</a>
+<a class="chip" href="https://issues.bloomlibrary.org/youtrack/issue/BL-17516" target="_blank" rel="noopener">BL-17516</a>
+<a class="chip" href="https://devinreview.com/BloomBooks/BloomDesktop/pull/9305" target="_blank" rel="noopener">Devin review</a>
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9305#issuecomment-7815942974" target="_blank" rel="noopener">Greptile review</a>
+</div>
+</header>
+
+<div class="grid">
+<div>
+<section class="card">
+<h2>What this PR is about</h2>
+<h3>Problem</h3>
+<p>When someone types an image description and then opens the Talking Book tool, the description's sentence can be marked for recording under one id and then, a fraction of a second later, be given a different id. A recording made under the first id is then orphaned: the Talking Book tool shows the sentence as unrecorded, and the ePUB and BloomPUB play nothing for it. The e2e test <code>talking-book-playback-order.spec.ts</code> (Test Case 253) failed this way once, because it records as soon as the sentence is marked.</p>
+<h3>Cause</h3>
+<p>Two markup passes ran on the description box at once, and the slower one wrote last. When the Talking Book tool opens, its page setup works out each box's new markup from a copy of the box, then waits for every box's recording checks before writing any of it; in the failed run one check took <span class="numeral">541 ms</span>. The typing pass's <span class="numeral">500 ms</span> timer fired inside that wait and marked the description, and the test recorded under that id. Page setup then wrote the markup it had worked out from its older copy, in which the sentence had no id yet, so the sentence got a new one. Nothing checked whether the box had changed since the markup was worked out.</p>
+<h3>What the PR does</h3>
+<ul>
+<li>On master, the action that <a href="https://github.com/BloomBooks/BloomDesktop/blob/30ee0d5755ecf389e1edc69141a59ca08ad7292f/src/BloomBrowserUI/bookEdit/toolbox/talkingBook/audioRecording.ts#L4267" target="_blank" rel="noopener"><code>getActionToMakeAudioSentenceElementsLeaf</code></a> returns writes the markup it worked out earlier, even if another pass has marked the box up since. With this PR, the action notes the box's content when the markup is worked out, and <a href="https://github.com/BloomBooks/BloomDesktop/blob/30ee0d5755ecf389e1edc69141a59ca08ad7292f/src/BloomBrowserUI/bookEdit/toolbox/talkingBook/audioRecording.ts#L4388" target="_blank" rel="noopener">if the content has changed when it runs</a>, it works the markup out again from the content as it is then, reusing the ids already there.</li>
+<li>Comments on the callers that described the action as valid only when nothing had changed in the meantime now say that a late action marks up the text as it is then.</li>
+<li>New: <a href="https://github.com/BloomBooks/BloomDesktop/blob/30ee0d5755ecf389e1edc69141a59ca08ad7292f/src/BloomBrowserUI/bookEdit/toolbox/talkingBook/audioRecordingSpec.ts#L3232" target="_blank" rel="noopener">two unit tests</a> that recreate the overlap and a text change during the wait; both fail on master.</li>
+</ul>
+</section>
+
+<section class="card">
+<h2>Quality gate</h2>
+<table>
+<tr><th>Check</th><th>Result</th></tr>
+<tr><td>Typecheck</td><td>passed</td></tr>
+<tr><td>Lint (eslint, prettier)</td><td>passed, no errors</td></tr>
+<tr><td>TypeScript tests (vitest, related to the change)</td><td><span class="numeral">1191 passed · 76 files</span></td></tr>
+<tr><td>C# tests (dotnet test)</td><td>not run — no C# in the diff</td></tr>
+<tr><td>E2E specs at the nightly window size (repo check)</td><td>did not apply — no e2e spec added or changed</td></tr>
+<tr><td>Merge with master</td><td>already up to date; mergeable</td></tr>
+</table>
+</section>
+
+<section class="card">
+<h2>What changed this run</h2>
+<p>Committed the fix and its two unit tests as one <a href="https://github.com/BloomBooks/BloomDesktop/commit/30ee0d5755ecf389e1edc69141a59ca08ad7292f" target="_blank" rel="noopener">commit</a>, opened the draft PR, linked it on the card and posted the test ideas there.</p>
+</section>
+
+<section class="card">
+<h2>Reviewer outcomes</h2>
+<table>
+<tr><th>Reviewer</th><th>Outcome</th></tr>
+<tr><td>Local review</td><td>Light sub-agent pass: clean, no findings.</td></tr>
+<tr><td>Walkaround</td><td>5 changes (comments that described the old action contract, a test reusing <code>makeAudioSentenceElementsLeafTest</code>); 1 proposal, on the right.</td></tr>
+<tr><td>Devin</td><td>Complete: no bugs, nothing to investigate, one informational note. <a href="https://devinreview.com/BloomBooks/BloomDesktop/pull/9305" target="_blank" rel="noopener">Review</a></td></tr>
+<tr><td>Greptile</td><td>Complete on the head commit: no comments. <a href="https://github.com/BloomBooks/BloomDesktop/pull/9305#issuecomment-7815942974" target="_blank" rel="noopener">Summary</a></td></tr>
+<tr><td>CI</td><td>Complete: pr-automation passed; no-dependency-changes skipped.</td></tr>
+</table>
+</section>
+
+<section class="card">
+<h2>Worth knowing</h2>
+<ul>
+<li>The fix has not been exercised in a running Bloom. The race depends on timing, so a passing run of <code>talking-book-playback-order.spec.ts</code> would not show it; the unit tests recreate the overlap directly.</li>
+<li>Books whose recordings were already orphaned by this bug stay orphaned; the fix only stops new ones.</li>
+</ul>
+</section>
+</div>
+
+<div>
+<section class="card">
+<h2>Open decisions</h2>
+<p class="small">Answered in Steve McConnel's Claude chat, on the decider form that preflight showed there.</p>
+<section data-decision>
+<h3>Should the fix work out the markup when the action runs, instead of checking whether the box changed?</h3>
+<p>The fix notes the paragraph's HTML when the markup is worked out and, if the HTML changed by the time the action runs, works the markup out again. The <code>/simplify</code> review suggested moving the whole body of <code>getActionToMakeAudioSentenceElementsLeaf</code> into the returned action, so the markup is always worked out at the moment it is written: no snapshot, comparison or second pass. The altitude review judged the current check the right depth. Behavior is the same either way.</p>
+<div class="opt"><strong>Move the work into the action</strong><br>Stale markup becomes impossible by construction, and the snapshot and second pass go away.<br><span class="small">Risk: medium — re-indents about 110 lines on the shared markup path, a harder diff to review. Code: about <span class="numeral">120</span> lines, 1 product file.</span></div>
+<div class="opt rec"><strong>Leave as is (recommended)</strong><br>The fix keeps its snapshot check. Recommended because the check is six lines in a function that every markup pass uses, and the reviews found it correct and at the right depth; the restructure gives the same behavior through a much larger diff.</div>
+</section>
+</section>
+</div>
+</div>
+</body>
+</html>
