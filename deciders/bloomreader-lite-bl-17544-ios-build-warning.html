@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Preflight report: BloomReader-Lite PR #27 (BL-17544)</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#faf8f4;color:#2a2723;font:15px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif;padding:28px}
+h1,h2,h3{font-family:Georgia,"Times New Roman",serif;font-weight:600}
+h1{font-size:24px;margin-bottom:8px}h2{font-size:18px;margin-bottom:10px}h3{font-size:15px;margin:12px 0 4px}
+p,ul{margin-bottom:8px}ul{padding-left:20px}
+a{color:#2f5d8a}
+.wrap{max-width:1200px;margin:0 auto}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.chip{border:1px solid #d8d2c7;background:#fff;border-radius:12px;padding:2px 10px;font-size:13px}
+.grid{display:grid;grid-template-columns:3fr 2fr;gap:18px;margin-top:16px}
+.grid>div{min-width:0}
+.card{background:#fff;border:1px solid #e3ddd2;border-radius:8px;padding:16px 18px;margin-bottom:16px}
+table{border-collapse:collapse;width:100%}td,th{border-top:1px solid #eee7db;padding:6px 8px;text-align:left;vertical-align:top}
+.numeral{font-family:ui-monospace,Consolas,monospace;font-variant-numeric:tabular-nums}
+.rec{color:#2f6b3a;font-weight:600}
+@media(max-width:860px){.grid{grid-template-columns:1fr}}
+</style></head><body><div class="wrap">
+<h1>Preflight: a failed iOS build warns instead of failing the run</h1>
+<p>All gates and reviewers are clean. One decision is open: whether to run the workflow once by hand to test the change.</p>
+<div class="chips">
+<!-- pr-state:begin --><span class="chip" data-pr-state="draft">Draft PR</span><!-- pr-state:end -->
+<span class="chip">Mergeable</span><span class="chip">Bots quiet</span><span class="chip">1 decision waiting</span>
+</div>
+<div class="chips">
+<a class="chip" href="https://github.com/BloomBooks/BloomReader-Lite/pull/27" target="_blank" rel="noopener">PR #27</a>
+<a class="chip" href="https://github.com/BloomBooks/BloomReader-Lite/pull/27/files" target="_blank" rel="noopener">Files changed</a>
+<a class="chip" href="https://github.com/BloomBooks/BloomReader-Lite/pull/27/commits" target="_blank" rel="noopener">Commits</a>
+<a class="chip" href="https://issues.bloomlibrary.org/youtrack/issue/BL-17544" target="_blank" rel="noopener">BL-17544</a>
+<a class="chip" href="https://devinreview.com/BloomBooks/BloomReader-Lite/pull/27" target="_blank" rel="noopener">Devin review</a>
+</div>
+<div class="grid"><div>
+<section class="card"><h2>What this PR is about</h2>
+<h3>Purpose</h3>
+<p>"Build (Automatic)" fails on every push to master. The Android half passes. The iOS half fails at EAS's credentials step ("Distribution Certificate is not validated for non-interactive builds. Failed to set up credentials.", <a href="https://github.com/BloomBooks/BloomReader-Lite/actions/runs/50129043916" target="_blank" rel="noopener">run 50129043916</a>), because the Apple distribution certificate and credentials do not exist yet. Until they do, the iOS build's failure should show as a warning, so that a red run means that something is really broken.</p>
+<h3>What the PR does</h3>
+<ul>
+<li>On master, a failed iOS EAS build fails the whole run. With this PR, the iOS leg's "EAS Local Build" step has <code>continue-on-error</code>, so its failure no longer fails the run. A comment on the step says to remove this once the Apple credentials are available (<a href="https://github.com/BloomBooks/BloomReader-Lite/blob/22d7784ba0b75c0143b6cf9769e061b412ad7ff6/.github/workflows/build-local.yml#L94-L99" target="_blank" rel="noopener">build-local.yml:94</a>).</li>
+<li>New: when that step fails, a step posts a warning annotation, "iOS build failed", which says that no iOS binary was uploaded.</li>
+<li>On master, the upload step runs after any successful build. With this PR, it runs only when the EAS build succeeded, so a failed iOS build uploads nothing.</li>
+<li>Unchanged: the Android build, and every iOS step before the EAS build (install, compile, lint, test, the web-app copy check), still fail the run when they fail.</li>
+</ul></section>
+<section class="card"><h2>Quality gate</h2><table>
+<tr><th>Check</th><th>Result</th></tr>
+<tr><td>Typecheck, lint, TypeScript tests</td><td>Not run: the diff changes only a workflow file, which none of them reach.</td></tr>
+<tr><td>Workflow run</td><td>Not run: no workflow runs on pull requests, and a manual run of "Local Build" waits on the decision at right.</td></tr>
+<tr><td>Merge with master</td><td>Already up to date; mergeable.</td></tr>
+</table></section>
+<section class="card"><h2>What changed this run</h2>
+<p>One commit, <a href="https://github.com/BloomBooks/BloomReader-Lite/commit/22d7784ba0b75c0143b6cf9769e061b412ad7ff6" target="_blank" rel="noopener">22d7784</a>, which makes the workflow change. The PR is opened and linked on the card.</p></section>
+<section class="card"><h2>Reviewer outcomes</h2><table>
+<tr><td>Local review (light sub-agent pass)</td><td>Clean: no findings.</td></tr>
+<tr><td>Walkaround and /simplify</td><td>One change: the warning step's condition no longer also tests the platform, because only the iOS step can fail without failing the job.</td></tr>
+<tr><td>Devin</td><td>Complete: no bugs and no flags to investigate, plus one informational note.</td></tr>
+<tr><td>Greptile</td><td>Complete: no findings ("appears safe to merge").</td></tr>
+<tr><td>CI</td><td>No workflow runs on pull requests in this repo; only Greptile's check, which passed.</td></tr>
+</table></section>
+<section class="card"><h2>Worth knowing</h2><ul>
+<li>Manual "Local Build" runs get the same behavior. A green run will no longer mean that an iOS binary exists, so "Publish iOS" against such a run would fail at its download step.</li>
+</ul></section>
+</div><div>
+<section class="card" data-decision><h2>Run the workflow once to test the change?</h2>
+<p>These decisions are answered to the agent that ran this preflight, through its coordinator.</p>
+<p>No workflow runs on pull requests, so nothing has yet exercised the change. A manual dispatch of "Local Build" on the branch, channel "developer", takes about 12 minutes of GitHub runners (Android on Ubuntu, iOS on macOS). It runs <code>eas build --local</code> on the runners, with no EAS cloud build and nothing published. It should end green, with the "iOS build failed" warning.</p>
+<ul>
+<li><span class="rec">Recommended:</span> run it once. Why: it is the only test of the change, and it is cheap. Risk: none beyond runner minutes. Code: 0 lines.</li>
+<li>Don't run it; the next push to master will show the result. Why: no cost now. Risk: if the workflow is wrong, master stays red until another fix. Code: 0 lines.</li>
+</ul></section>
+</div></div></div></body></html>
