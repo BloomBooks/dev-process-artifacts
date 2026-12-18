@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preflight report: PR 9332, a pasted video keeps its trim</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#faf8f3;color:#2b2a27;font:15px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif;padding:28px}
+h1,h2,h3{font-family:Georgia,"Times New Roman",serif;font-weight:600}
+h1{font-size:24px;margin-bottom:8px}
+h2{font-size:18px;margin-bottom:10px}
+h3{font-size:15px;margin:12px 0 4px}
+p,ul{margin-bottom:8px}
+ul{padding-left:20px}
+a{color:#1f5f8b}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.chip{border:1px solid #d6d1c4;background:#fff;border-radius:999px;padding:3px 11px;font-size:13px}
+.grid{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:20px;margin-top:18px}
+.grid>div{min-width:0}
+.card{background:#fff;border:1px solid #e2ddd0;border-radius:8px;padding:16px 18px;margin-bottom:16px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+td,th{border-top:1px solid #eee8da;padding:6px 8px;text-align:left;vertical-align:top}
+.numeral{font-variant-numeric:tabular-nums;font-family:ui-monospace,Consolas,monospace;font-size:13px}
+.ok{color:#2e7d32;font-weight:600}
+@media (max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<h1>Preflight report: a pasted video keeps its trim, and the copy-page test finds its file</h1>
+<p>The gates and reviewers are clean. One question waits for a person: whether to redesign how Bloom notices videos edited outside Bloom. The pull request stays a draft until it is answered.</p>
+<div class="chips">
+<!-- pr-state:begin --><span class="chip" data-pr-state="draft">Draft PR</span><!-- pr-state:end -->
+<span class="chip">Mergeable</span><span class="chip">1 decision waiting</span>
+</div>
+<div class="chips"><a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9332" target="_blank" rel="noopener">PR #9332</a><a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9332/files" target="_blank" rel="noopener">Files changed</a><a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9332/commits" target="_blank" rel="noopener">Commits</a><a class="chip" href="https://issues.bloomlibrary.org/youtrack/issue/BL-17570" target="_blank" rel="noopener">BL-17570</a><a class="chip" href="https://devinreview.com/BloomBooks/BloomDesktop/pull/9332" target="_blank" rel="noopener">Devin review</a></div>
+<div class="grid"><div>
+<div class="card"><h2>What this PR is about</h2>
+<h3>Problem</h3><p>The copy-page end-to-end test (Test Case ID 348) failed 1 run in 5 on Hatton's machine, reporting the pasted video's file missing. The file was there, but Bloom had added <code>?now=</code> to its src and dropped its trim.</p>
+<h3>Cause</h3><p>Bloom's own copy of the pasted video had brand-new file times. When the window was activated soon after the paste, the check for videos edited outside Bloom took that copy for an outside edit, rewrote its src and dropped the trim. The test's file check then looked for a name that included the query.</p>
+<h3>Fix</h3><ul><li>On master, the copy has the paste's times. With this PR, it will keep the source video's creation and write times.</li><li>On master, the test helper strips only <code>#t=</code>. With this PR, it will strip <code>?now=</code> too.</li><li>On master, the outside-edit check compares local clock times. With this PR, it will compare UTC times, so the hour that repeats when daylight saving time ends cannot make an inherited time look newer (found by Devin).</li></ul></div>
+<div class="card"><h2>Quality gate</h2><table><tr><th>Check</th><th>Result</th></tr>
+<tr><td>The paste unit test without the fix</td><td class="ok">failed, as expected</td></tr>
+<tr><td>BookTests InsertPageAfter* and SignLanguage* on 12b85ed5e5</td><td class="ok"><span class="numeral">36 of 36 passed</span></td></tr>
+<tr><td>copy-page.spec.ts on 4b8e30409f, default window size</td><td class="ok"><span class="numeral">3 of 3 passed</span></td></tr>
+<tr><td>copy-page.spec.ts on 4b8e30409f, nightly window size</td><td class="ok"><span class="numeral">1 of 1 passed</span></td></tr>
+<tr><td>BloomE2E TypeScript (tsc)</td><td class="ok">passed</td></tr>
+<tr><td>Repo check: e2e specs at the nightly window size</td><td>did not apply: no spec file changed (copy-page.spec.ts was run anyway)</td></tr>
+<tr><td>Front-end unit tests</td><td>not run: no front-end product code in the diff</td></tr>
+</table></div>
+<div class="card"><h2>Reviewer outcomes</h2><table>
+<tr><td>Local review (light sub-agent pass)</td><td>Clean.</td></tr>
+<tr><td>Walkaround</td><td>/simplify ran: one comment clarified, one proposal (below). A second pass after Devin's fix needed no /simplify.</td></tr>
+<tr><td>Devin</td><td>Complete on 12b85ed5e5: its one bug (repeated daylight-saving hour) fixed and marked resolved by Devin.</td></tr>
+<tr><td>Greptile</td><td>Complete on bbba678ca2: no findings. It has not reviewed the UTC follow-up on this draft.</td></tr>
+<tr><td>CI</td><td>pr-automation passed; no build checks run on this PR.</td></tr>
+</table></div>
+</div><div><div class="card"><h2>Open decisions</h2>
+<p><b>Should Bloom tell an outside edit from its own new video files by comparing the folder before and after the window was inactive?</b> The altitude review of the walkaround found that this PR fixes one of Bloom's own writers (the paste), while import already needs its own one-shot flag. A snapshot of the video folder's file times at deactivation, compared at activation, would ignore every new file Bloom makes and remove both workarounds (about 15 lines in SignLanguageApi.cs and Shell.cs). It goes to the work item's decider in the Bloom dashboard.</p></div></div></div>
+</body></html>
