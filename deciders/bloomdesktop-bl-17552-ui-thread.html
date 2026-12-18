@@ -23,12 +23,12 @@ th{font-weight:600;border-top:0}.numeral{font-family:ui-monospace,Consolas,monos
 </style></head><body>
 <header>
 <h1>Preflight report: Bloom's calls to the UI thread behind one interface (BL-17552)</h1>
-<p>Preflight ran on branch <code>BL-17552-ui-thread</code> at commit <code>d655b44435</code>. The checks and reviewers are done. Five of the six decisions are answered; one is being discussed.</p>
+<p>Preflight ran on branch <code>BL-17552-ui-thread</code> at commit <code>31273a269e</code>. The checks and reviewers are done, and three decisions are waiting on the developer.</p>
 <div class="chips">
 <!-- pr-state:begin --><span class="chip" data-pr-state="draft">Draft PR</span><!-- pr-state:end -->
 <span class="chip">Mergeable, no conflicts</span>
 <span class="chip">Bots quiet</span>
-<span class="chip"><span class="numeral">1</span> decision waiting on the developer</span>
+<span class="chip"><span class="numeral">3</span> decisions waiting on the developer</span>
 </div>
 <div class="chips">
 <span class="chip"><a href="https://github.com/BloomBooks/BloomDesktop/pull/9318" target="_blank" rel="noopener">PR #9318</a></span>
@@ -47,11 +47,25 @@ th{font-weight:600;border-top:0}.numeral{font-family:ui-monospace,Consolas,monos
 <h3>What the PR does</h3>
 <ul>
 <li><strong>The interface is new.</strong> <code>IUiThread</code>, reached through <code>UiThread.Current</code>, has <code>IsOnUiThread</code>, <code>Invoke</code>, <code>InvokeAsync</code>, <code>BeginInvoke</code>, an <code>Idle</code> event and <code>CreateTimer</code>.</li>
-<li><strong>Two implementations are new.</strong> <code>WinFormsUiThread</code> marshals through a hidden control that <code>Program.Main</code> creates at startup and disposes when the main message loop ends. <code>NoUiThread</code>, the default, runs everything inline for unit tests and console verbs.</li>
-<li><strong>Call sites.</strong> On master, a call site picks a form from <code>Application.OpenForms</code> and invokes on it, or runs the work on its own thread when no form is open. With this PR, it calls <code>UiThread.Current</code>. Members that existed only to carry a control for invoking are gone.</li>
-<li><strong>What stays on WinForms directly</strong> is code whose control can live on another thread (<code>OffScreenBrowser</code>, <code>HtmlThumbNailer</code>, <code>Browser.Navigate</code>), the error reporter's last-resort control, and three sites that each have a bug of their own.</li>
-<li><strong>A test leak.</strong> On master, four tests in <code>RecordVideoWindowTests</code> leave a window open, which hangs the test run on a machine whose keyboard has an <code>und-Latn</code> language tag. With this PR, they dispose their windows.</li>
+<li><strong>Two implementations are new.</strong> <code>WinFormsUiThread</code> marshals through a hidden control that <code>Program.Main</code> creates at startup and disposes when the main message loop ends. <code>NoUiThread</code>, the default, runs everything inline, for unit tests and console verbs.</li>
+<li><strong>Call sites.</strong> On master, a call site picks a form from <code>Application.OpenForms</code> and invokes on it, or runs the work on its own thread when no form is open. With this PR, it calls <code>UiThread.Current</code>.</li>
+<li><strong>What master got from a control being disposed is kept by other means.</strong> On master, work queued on a form or control is dropped when that control is disposed. The hidden control outlives every form, so with this PR a UI-thread API request or a <code>RunOffTheApiLock</code> action that comes up after its collection has closed does not run, and <code>SafeInvoke</code> drops queued work for a control that is gone.</li>
+<li><strong>What stays on WinForms directly</strong> is code whose control can live on another thread (<code>OffScreenBrowser</code>, <code>HtmlThumbNailer</code>, <code>Browser.Navigate</code>), the error reporter's last-resort control, and two sites with bugs on master that a follow-up PR on this card will fix.</li>
+<li><strong>Assert dialogs, apart from the conversion.</strong> On master, a failed <code>Debug.Assert</code> in a debug build opens a dialog unless Bloom was started with <code>--e2e</code>. With this PR, <code>--dont-disturb</code> suppresses it too.</li>
 </ul>
+</section>
+<section class="card">
+<h2>The risks, and what was done about each</h2>
+<p>The PR description's Risk Evaluation gives each of these in full.</p>
+<div class="tablewrap"><table>
+<tr><th>Risk</th><th>What the PR does about it</th><th>What is left</th></tr>
+<tr><td>One new class carries all work for the UI thread</td><td>New stress tests run a real message loop under load and through shutdown. They found two faults at shutdown, and a review found a third; all three are fixed. The fixture passes 20 runs of 20. A call costs about 18 µs, against about 21 µs on master.</td><td>A worker that waits for the UI thread while the UI thread waits for it deadlocks, as on master. No such place was found.</td></tr>
+<tr><td>A UI-thread API handler always runs on the UI thread</td><td>Each period with no window open was read through: no deadlock. One regression found and fixed: a request, or a <code>RunOffTheApiLock</code> action, that comes up after its collection has closed no longer runs.</td><td>A delay of about two seconds is possible on the path that joins a Team Collection from a join file.</td></tr>
+<tr><td>Work that master invoked on a particular control now runs without it</td><td>All 28 such sites and the 18 that pick an open form were checked one by one. One group was worse and is fixed: <code>SafeInvoke</code> drops queued work for a control that is gone, where the first version crashed Bloom.</td><td>Nothing known.</td></tr>
+<tr><td>Timers and idle handlers fire whichever thread starts them</td><td>All of them, about 30, were checked for the thread that starts them. One differs, the developer file watcher (debugger attached only), and is fixed.</td><td>The reload on that timer's tick has no test (a decision below).</td></tr>
+<tr><td>Console verbs, including the harvester's <code>createArtifacts</code></td><td>Each of the eight verbs was traced. A console verb now starts no Team Collection monitoring and no timer. Tests assert that <code>createArtifacts</code> and <code>hydrate</code> leave nothing waiting. <code>createArtifacts</code> gave identical output for seven test books on this branch and on master.</td><td>Five verbs have no end-to-end test of their own. Not monitoring is a change from master (a decision below).</td></tr>
+<tr><td>E2E failures seen while checking this PR</td><td>Three specs failed at least once; none is caused by this PR, and each has a card with its cause (<a href="https://issues.bloomlibrary.org/youtrack/issue/BL-17568" target="_blank" rel="noopener">BL-17568</a>, <a href="https://issues.bloomlibrary.org/youtrack/issue/BL-17569" target="_blank" rel="noopener">BL-17569</a>, <a href="https://issues.bloomlibrary.org/youtrack/issue/BL-17570" target="_blank" rel="noopener">BL-17570</a>). The collection chooser spec fails 3 runs in 10 on master.</td><td>Whether to fix two of them now (a decision below).</td></tr>
+</table></div>
 </section>
 <section class="card">
 <h2>Quality gate</h2>
@@ -60,53 +74,89 @@ th{font-weight:600;border-top:0}.numeral{font-family:ui-monospace,Consolas,monos
 <tr><td>C# build (typecheck)</td><td>Passed, <span class="numeral">0</span> warnings</td></tr>
 <tr><td>Formatting (CSharpier, pre-commit hook)</td><td>Passed</td></tr>
 <tr><td>Merge with master</td><td>Clean; master merged in before the push</td></tr>
-<tr><td>C# tests (<code>dotnet test</code>, whole BloomTests project)</td><td>Passed at <code>363d81c032</code>: <span class="numeral">4492 passed, 1 skipped, 0 failed</span>. After the one-file fix in <code>d655b44435</code>, <code>WinFormsUiThreadTests</code> passed: <span class="numeral">23 of 23</span>. Two earlier runs of the whole project did not finish; see Worth knowing.</td></tr>
+<tr><td>C# tests related to the change</td><td>Passed at the final code: <span class="numeral">928</span> tests of the changed fixtures and the CLI, Team Collection and web namespaces, then <span class="numeral">329</span> after the last one-file fix. The whole BloomTests project also passed before the clean-up commits, at <code>cf1d1a0a32</code>: <span class="numeral">4527 passed, 1 skipped, 0 failed</span>.</td></tr>
+<tr><td>Stress fixture, repeated</td><td><span class="numeral">20 of 20</span> runs passed in full at the final code of <code>WinFormsUiThread</code></td></tr>
 <tr><td>TypeScript tests (vitest)</td><td>Not run: the diff has no TypeScript</td></tr>
-<tr><td>E2E (Playwright), 12 existing specs chosen for the converted paths</td><td><span class="numeral">35 of 39</span> tests passed in the first run of each. One failure is a flaky test that also fails on master; two passed on every rerun; one test was skipped because of <code>--dont-disturb</code>. See the last decision.</td></tr>
+<tr><td>E2E (Playwright), 20 existing spec files chosen for the changed paths</td><td>On <code>31273a269e</code>: <span class="numeral">53 passed, 1 skipped, 0 failed</span>. The skipped test, <code>collection-switch-keeps-focus</code>, does not run under <code>--dont-disturb</code>.</td></tr>
+<tr><td><code>createArtifacts</code> on seven test books, branch against master</td><td>Same exit codes and the same output, file by file</td></tr>
 <tr><td>Repo check: e2e specs at the nightly's window size</td><td>Did not apply: the diff adds or changes no e2e spec</td></tr>
 </table></div>
 </section>
 <section class="card">
 <h2>What changed this run</h2>
-<p>This was the first preflight run on the branch. It wrote the missing tests for behavior that changed at call sites, fixed a shutdown bug that the local review found, added <code>InvokeAsync</code> and other clean-ups from the walkaround, merged master, opened the draft PR, and fixed the one finding from Greptile. <a href="https://github.com/BloomBooks/BloomDesktop/pull/9318/commits" target="_blank" rel="noopener">The PR's commits</a>.</p>
+<p>This run answered the developer's request that each risk say what is being done about it. Four audits and new stress tests found seven places where the PR differed from master; each is fixed with tests, the Risk Evaluation is rewritten around them, and the test ideas on the card are refreshed.</p>
 </section>
 <section class="card">
 <h2>Reviewer outcomes</h2>
 <div class="tablewrap"><table>
 <tr><th>Reviewer</th><th>Outcome</th></tr>
-<tr><td>Local review (light sub-agent pass)</td><td>Complete. One finding, fixed: a worker waiting in <code>Invoke</code> when the UI thread shut down could be told its work had run when it had not.</td></tr>
-<tr><td>Walkaround</td><td>Complete, with <code>/simplify</code>. About 30 changes that keep behavior the same, among them <code>InvokeAsync</code> on the interface and <code>DoOnceOnIdle</code> as an extension method. Its proposals that change behavior are in the decisions.</td></tr>
-<tr><td><a href="https://devinreview.com/BloomBooks/BloomDesktop/pull/9318" target="_blank" rel="noopener">Devin</a></td><td>Complete for <code>d655b44435</code>: no bugs, nothing to investigate, one informational note.</td></tr>
-<tr><td>Greptile</td><td>Complete for <code>363d81c032</code>: one finding, fixed in <code>d655b44435</code> and its <a href="https://github.com/BloomBooks/BloomDesktop/pull/9318#discussion_r4972536417" target="_blank" rel="noopener">thread</a> resolved (a timer change queued before Dispose revived the disposed timer). It has not reviewed <code>d655b44435</code>, which only answers that finding.</td></tr>
-<tr><td>CI (<code>pr-automation</code>)</td><td>Complete: passed on <code>d655b44435</code>.</td></tr>
+<tr><td>Local review (light sub-agent pass)</td><td>Complete. One finding, fixed: a request whose handler had finished could be failed at shutdown.</td></tr>
+<tr><td>Walkaround</td><td>Complete, with <code>/simplify</code>: <span class="numeral">26</span> changes that keep behavior the same, mostly duplicated test helpers merged. No proposals. After the last one-file fix it ran again without <code>/simplify</code>, which that fix did not need.</td></tr>
+<tr><td><a href="https://devinreview.com/BloomBooks/BloomDesktop/pull/9318" target="_blank" rel="noopener">Devin</a></td><td>Complete for <code>31273a269e</code>: no bugs, nothing to investigate, two informational notes.</td></tr>
+<tr><td>Greptile</td><td>Complete for <code>13e178ddf4</code>: one finding, fixed in <code>31273a269e</code> and its <a href="https://github.com/BloomBooks/BloomDesktop/pull/9318#discussion_r4982053094" target="_blank" rel="noopener">thread</a> resolved (a disposed test timer could report that it was running). It has not reviewed <code>31273a269e</code>, whose only change answers that finding.</td></tr>
+<tr><td>CI (<code>pr-automation</code>)</td><td>Complete: passed on <code>31273a269e</code>.</td></tr>
 </table></div>
 </section>
 <section class="card">
 <h2>Worth knowing</h2>
 <ul>
-<li>Two runs of the whole C# project did not finish before the green one. The first hung in <code>SafeXmlTests.Xml_DoesNotProvide_ThreadSafety</code>, a test on master (see its decision). In the second, started seconds after the first was killed, <code>gm.exe</code> failed to start in 10 image tests (exit code -1073741502) and the test host died; those tests pass alone and passed in the third run. The cause of the second was not established.</li>
-<li>Under a console verb, idle is never raised and a timer from the interface never ticks, where master's <code>Application.Idle</code> and WinForms timers do fire inside the console message loop. No console verb in <code>src/BloomExe/CLI</code> reaches code that uses either.</li>
-<li>Not exercised in a running Bloom: audio and video recording, a Bloom Library download with a progress window, a Team Collection on two computers, and BloomPack install. The test ideas on the card cover them.</li>
-<li>Steve's draft PRs for BL-15892 (<a href="https://github.com/BloomBooks/BloomDesktop/pull/9310" target="_blank" rel="noopener">#9310</a>, <a href="https://github.com/BloomBooks/BloomDesktop/pull/9313" target="_blank" rel="noopener">#9313</a>) touch three of the same files. Here, <code>ImageUtils.cs</code> is unchanged, <code>ImageGalleryApi.cs</code> changes two lines, and <code>EditingView.cs</code> changes its timer and invoke lines and loses <code>Invoke(Delegate)</code>.</li>
+<li>Not exercised in a running Bloom: audio and video recording, a Bloom Library download with Bloom closed, a Team Collection on two computers, and a bulk upload of a Team Collection. The test ideas on the card cover them.</li>
+<li>Steve's draft PRs for BL-15892 (<a href="https://github.com/BloomBooks/BloomDesktop/pull/9310" target="_blank" rel="noopener">#9310</a>, <a href="https://github.com/BloomBooks/BloomDesktop/pull/9313" target="_blank" rel="noopener">#9313</a>) touch three of the same files. Here, <code>ImageUtils.cs</code> is unchanged, <code>ImageGalleryApi.cs</code> has two changed lines and <code>EditingView.cs</code> only its timer and invoke lines.</li>
+<li>A follow-up PR on this card will fix two bugs that master has at sites this PR leaves on WinForms (<code>IndicatorInfoApi</code>'s idle handler and <code>RecordVideoWindow</code>'s prevent-sleep timer), as decided on 2026-12-18. It starts after this PR merges.</li>
 </ul>
 </section>
 </div>
 <div>
 <h2>Open decisions</h2>
-<p>This one is being talked through in the developer's Claude chat. The other five were answered on 2026-12-18 and are recorded in the PR description and on the cards. This page has nothing to fill in.</p>
+<p>These are asked in the developer's Claude chat. This page has nothing to fill in.</p>
 <section class="decision" data-decision>
-<h3>After a Team Collection check-in, Bloom skips reloading the book from disk whenever no Bloom window is the active one. Fix it?</h3>
-<p><code>TeamCollectionApi.UpdateUiForBook(reloadFromDisk, renamedTo)</code> runs after a check-in, a check-out and a forced unlock. On master and in this PR alike, it starts with: if <code>Form.ActiveForm</code> is null and a Shell is open, announce the selection change and return. That early return skips <code>CurrentSelection.ReloadFromDisk(renamedTo)</code> even when the caller asked for it.</p>
-<p><code>Form.ActiveForm</code> is null whenever another application has the focus, and a comment in <code>TeamCollection.cs</code> says that it is also null while a browser control inside Bloom is active. The branch was written so that <code>Form.ActiveForm.Invoke</code> would not hit a null reference; now that the work goes through <code>UiThread.Current</code>, nothing needs it. I have not reproduced a user-visible symptom, such as a renamed book whose old name stays on screen after check-in.</p>
+<h3>Under a console verb, should Bloom stop reacting to teammates' Team Collection changes?</h3>
+<p>This is the one place where the PR changes behavior on purpose, so it is yours to confirm.</p>
+<p>The <code>upload</code> console verb builds a whole project, and on a Team Collection that starts Team Collection monitoring (<code>TeamCollectionApi</code>'s constructor calls <code>SetupMonitoringBehavior</code>). Bulk upload from the Publish tab runs this verb in a child process.</p>
+<p><strong>On master</strong>, the verb's process then handles teammates' changes whenever its message loop goes idle: it can copy a teammate's version of a book from the repo over the local one while that book is being uploaded, and for a changed collection file it opens a modal dialog in a process that shows no windows.</p>
+<p><strong>In this PR before today</strong>, the folder watchers still ran and queued changes, but nothing handled them, because a console verb has no UI thread to raise idle.</p>
+<p><strong>In the PR now</strong>, a console verb does not start monitoring at all. The Bloom that started the upload keeps monitoring as usual, and the next ordinary start of Bloom syncs with the repo.</p>
+<p><code>TeamCollectionApiMonitoringTests</code> covers the new rule. No end-to-end test uploads a Team Collection, so the test ideas on the card ask a person to do that once.</p>
 <ol class="options">
-<li><strong>Fix it now, in the follow-up PR</strong> <span class="rec">recommended</span>
-<p>Recommended because the early return has no purpose left, and a reload that depends on which window has the focus is a bug waiting for a report.</p>
-<p class="meta">Risk: medium (the reload then runs in cases where it was skipped for years; a test must show a renamed book reloads). Code: about <span class="numeral">40</span> lines (2 files: TeamCollectionApi.cs and its test).</p></li>
-<li><strong>File a card for it</strong>
-<p>It is on master and outside this card, and the right behavior on Linux, which the comment mentions, deserves its own look.</p>
-<p class="meta">Risk: low (the reload stays skipped until someone takes the card). Code: about <span class="numeral">0</span> lines (none).</p></li>
+<li><strong>Keep it: no monitoring under a console verb</strong> <span class="rec">recommended</span>
+<p>Recommended because an unattended upload should not have books replaced under it or open a dialog nobody can see, and the running Bloom already handles teammates' changes.</p>
+<p class="meta">Risk: low (a teammate's change that arrives during a bulk upload is picked up by the running Bloom or at the next start, not by the upload). Code: about <span class="numeral">0</span> lines (none; already in the PR).</p></li>
+<li><strong>Restore master's behavior</strong>
+<p>The PR would then change nothing about what a console verb does: it would get a third UI-thread implementation whose idle and timers are WinForms's own, as in master's console message loop.</p>
+<p class="meta">Risk: medium (brings back the book copied over during upload and the dialog nobody sees; adds a WinForms-only class that the Electron work must remove). Code: about <span class="numeral">90</span> lines (3 files: 1 new product class, Program.cs, 1 test file; and the two console-mode guards come out).</p></li>
 </ol>
-<p class="meta">Leave as is: UpdateUiForBook keeps skipping the reload when no Bloom window is active.</p>
+
+</section>
+<section class="decision" data-decision>
+<h3>May the reload on the developer file watcher's timer tick go without a test?</h3>
+<p><code>EditingModel</code> has a file watcher that runs only while a debugger is attached. It reloads the page when a file under the browser root changes, which speeds up work on brandings.</p>
+<p>On master its "quiet" timer is started on the watcher's thread, so it never ticks, and the reload after a burst of changes is lost. The first version of this PR made the timer tick, which could run two reloads at once on two threads. The PR now does all of the watcher's work on the UI thread and disposes the timer with the model.</p>
+<p><code>EditingModelTests</code> covers three things: two changes soon after a reload start one timer, <code>Dispose</code> removes it, and a change that comes up after <code>Dispose</code> does nothing. What has no test is the last step, the reload that the tick performs (<code>doReload</code>). It needs an <code>EditingView</code> and a book with real storage, and the fixture builds neither: its view is null.</p>
+<p>This is the same kind of gap as the four timer ticks that you decided on 2026-12-18 to leave without a test.</p>
+<ol class="options">
+<li><strong>Leave the tick's reload without a test</strong> <span class="rec">recommended</span>
+<p>Recommended because the code runs only under a debugger, the path up to the tick is tested, and a test of the reload itself would need a fake view and a real book built only for it.</p>
+<p class="meta">Risk: low (a mistake in the reload would show only to a developer working on brandings with a debugger attached). Code: about <span class="numeral">0</span> lines (none).</p></li>
+<li><strong>Write the test</strong>
+<p>Every behavior the PR changes would then have a test, including this one.</p>
+<p class="meta">Risk: low (more test scaffolding to maintain: a fake view and a book with storage in EditingModelTests). Code: about <span class="numeral">90</span> lines (1 test file, and possibly an interface for the view in 1 product file).</p></li>
+</ol>
+
+</section>
+<section class="decision" data-decision>
+<h3>Should the two e2e failures whose causes are now known be fixed now, in their own PRs?</h3>
+<p>Neither is caused by this PR, and each has a card that now states the cause.</p>
+<p><strong><a href="https://issues.bloomlibrary.org/youtrack/issue/BL-17569" target="_blank" rel="noopener">BL-17569</a>: switching collections can report "Cannot Find API Endpoint" and a null reference.</strong> <code>collection-chooser-recent-collections.spec.ts</code> failed 3 of 10 runs on a build of master and 4 of 10 on this branch, so it fails about one nightly in three. The Collections tab that is closing keeps sending requests. Some arrive while the next collection registers its endpoints one by one, and some after <code>CollectionApi</code> is registered but before its model has loaded. A person on a slow machine or with a big collection gets the same dialogs on alpha and beta builds: BL-17083 reported that and was closed as Cannot Reproduce. The fix is in Bloom: make a project's endpoints appear all at once (or answer a quiet 404 while a project is registering), and have <code>getCurrentEditableCollectionName</code> fail the request when no collection is loaded yet. Two unit tests that fail today are described on the card.</p>
+<p><strong><a href="https://issues.bloomlibrary.org/youtrack/issue/BL-17570" target="_blank" rel="noopener">BL-17570</a>: <code>copy-page.spec.ts</code> failed once in seven runs.</strong> The video file was there. Bloom had added <code>?now=...</code> to the video's <code>src</code>, and the test's file check strips only a <code>#</code> fragment. The fix is one line in a test helper.</p>
+<ol class="options">
+<li><strong>Fix both now</strong> <span class="rec">recommended</span>
+<p>Recommended because one of them fails a third of the nightlies and gives real users error dialogs, both causes are known, and both fixes are small.</p>
+<p class="meta">Risk: low (the endpoint change touches how every project registers its API; unit tests and the spec itself check it). Code: about <span class="numeral">90</span> lines (BL-17569: 3 product files and 2 test files; BL-17570: 1 test helper).</p></li>
+<li><strong>Fix only the collection-switch race now</strong>
+<p>It is the one that users and the nightly hit; the copy-page failure needs a focus change from outside the test and is rare.</p>
+<p class="meta">Risk: low (copy-page will fail again now and then, with a misleading message). Code: about <span class="numeral">85</span> lines (3 product files and 2 test files).</p></li>
+</ol>
+<p class="meta">Leave as is: Both stay on their cards, Ready For Work and tagged Nightly Failure, for whoever picks them up.</p>
 </section>
 </div>
 </main>
