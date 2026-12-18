@@ -20,27 +20,23 @@ code{font-family:Consolas,Menlo,monospace;font-size:13px;background:#f1ede5;padd
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
 .chip{display:inline-block;border:1px solid #d9d2c5;background:#fff;border-radius:12px;padding:2px 10px;font-size:13px}
 .chip.ok{border-color:#9cc3a0;background:#eef7ef}
-.chip.wait{border-color:#e0bd7a;background:#fdf5e4}
 .grid{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:20px;margin-top:18px}
 .grid>div{min-width:0}
 .card{background:#fff;border:1px solid #e3ddd1;border-radius:8px;padding:16px 18px;margin-bottom:16px}
 table{border-collapse:collapse;width:100%}
 td,th{text-align:left;border-top:1px solid #eee8dc;padding:6px 8px;vertical-align:top}
 th{font-weight:600;font-size:13px;color:#5c564b}
-.opt{border-left:3px solid #e3ddd1;padding:4px 10px;margin:6px 0}
-.opt.rec{border-left-color:#4f8a57}
-.meta{font-size:13px;color:#6b6457}
 @media (max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
 </style>
 </head>
 <body>
 <h1>Preflight: keep a file whole when Bloom is killed mid-save</h1>
-<p>BloomDesktop branch <code>BL-17519-Nightly-an-empty</code>, HEAD <a href="https://github.com/BloomBooks/BloomDesktop/commit/1f2a08acccf5eb649d1281d11a5d1e311c196b00" target="_blank" rel="noopener"><code>1f2a08acc</code></a>. Gates, Devin and CI are clean; four decisions wait on you.</p>
+<p>BloomDesktop branch <code>BL-17519-Nightly-an-empty</code>, HEAD <a href="https://github.com/BloomBooks/BloomDesktop/commit/e7756e3316dc9d4702822c48f79f10bfe8ef4b26" target="_blank" rel="noopener"><code>e7756e331</code></a>. Your four decisions are carried out; nothing waits on you but your review.</p>
 <div class="chips">
 <!-- pr-state:begin --><span class="chip" data-pr-state="draft">Draft PR</span><!-- pr-state:end -->
 <span class="chip ok">Mergeable</span>
-<span class="chip ok">Devin and Greptile: nothing open</span>
-<span class="chip wait">4 decisions waiting</span>
+<span class="chip ok">Devin: no open findings</span>
+<span class="chip ok">0 decisions waiting</span>
 </div>
 <div class="chips">
 <a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9323" target="_blank" rel="noopener">PR #9323</a>
@@ -61,9 +57,10 @@ th{font-weight:600;font-size:13px;color:#5c564b}
 <p>On master, libpalaso's <code>RobustFile.WriteAll*</code> empties the target file before writing the new text, so a kill between the two steps leaves it empty. Every Bloom save through RobustFile has that window.</p>
 <h3>What the PR does</h3>
 <ul>
-<li>On master, Bloom uses libpalaso 18.0.0. With this PR it will use 20.1.0-beta0002, built from the merge of <a href="https://github.com/sillsdev/libpalaso/pull/1581" target="_blank" rel="noopener">libpalaso#1581</a>, whose RobustFile writes a temp file and renames it into place. L10NSharp moves to 12.0.0. No stable libpalaso 20.1.0 exists yet.</li>
+<li>On master, Bloom uses libpalaso 18.0.0. With this PR it will use 20.1.0-beta0002, built from the merge of <a href="https://github.com/sillsdev/libpalaso/pull/1581" target="_blank" rel="noopener">libpalaso#1581</a>, whose RobustFile writes a temp file and renames it into place. L10NSharp moves to 12.0.0.</li>
 <li>On master, four saves do their own temp-and-swap (<code>book.userPrefs</code>, Reading App Builder settings, two Freeze Doctor files). With this PR they will call RobustFile directly.</li>
-<li>On master, the Team Collection's local-folder watcher sees only writes, so a save by rename would not sync. With this PR it will also see renames, ignore <code>.tmp</code> files, and ignore a rename event that arrives with no name.</li>
+<li>On master, the AI Image Editor's upload save swaps a fixed <code>&lt;file&gt;.tmp</code> in itself, locked for the whole upload. With this PR it will use libpalaso's public <code>AtomicFileReplacement</code>, with a temp file per upload and the lock only on the swap.</li>
+<li>On master, the Team Collection's local-folder watcher sees only writes and skips a few names one by one. With this PR it will also see renames and queue a sync only for collection files (the sync's own lists plus the color palettes), and it will ignore a rename event with no name.</li>
 <li><code>meta.json</code> and the book's own save keep their swap, because they keep a <code>.bak</code>.</li>
 </ul>
 </div>
@@ -72,27 +69,27 @@ th{font-weight:600;font-size:13px;color:#5c564b}
 <h2>Quality gate</h2>
 <table>
 <tr><th>Check</th><th>Result</th></tr>
-<tr><td>C# build</td><td>passes (BloomExe, BloomTests, FreezeDoctor, WebView2PdfMaker)</td></tr>
-<tr><td>C# tests (BloomTests)</td><td><span class="numeral">4446/4446</span> full suite before the master merge; <span class="numeral">951/951</span> related after it; <span class="numeral">240/240</span> Team Collection at HEAD</td></tr>
+<tr><td>C# build</td><td>passes</td></tr>
+<tr><td>C# tests (BloomTests)</td><td><span class="numeral">4446/4446</span> full suite before the first master merge; <span class="numeral">605/605</span> related (Team Collection, AI Image Editor, UserPrefs, RAB) after the second; <span class="numeral">254/254</span> Team Collection at HEAD</td></tr>
 <tr><td>C# tests (FreezeDoctor)</td><td><span class="numeral">390/390</span></td></tr>
 <tr><td>TypeScript typecheck, lint, vitest</td><td>not run — no front-end code in the diff</td></tr>
-<tr><td>E2E specs (repo check)</td><td>did not apply — the diff changes no spec; four Team Collection and publishing specs passed earlier against libpalaso's PR build</td></tr>
-<tr><td>Merge with master</td><td>clean</td></tr>
+<tr><td>E2E specs (repo check)</td><td>did not apply — the diff changes no spec</td></tr>
+<tr><td>Merge with master</td><td>clean (merged twice)</td></tr>
 </table>
 </div>
 
 <div class="card">
 <h2>What changed this run</h2>
-<p>Moved SIL packages to the beta built from libpalaso's merge, made one new test use a real RobustFile save, merged master, and fixed the null-name rename crash that Devin found. <a href="https://github.com/BloomBooks/BloomDesktop/pull/9323/commits" target="_blank" rel="noopener">Commits</a>.</p>
+<p>Carried out your answers: closed #9291 and repointed the card, kept the beta, made the watcher react only to collection files, and moved the AI Image Editor upload onto <code>AtomicFileReplacement</code>. Fixed two bugs that Devin found on the way (a rename event with no name, and palette saves not syncing). <a href="https://github.com/BloomBooks/BloomDesktop/pull/9323/commits" target="_blank" rel="noopener">Commits</a>.</p>
 </div>
 
 <div class="card">
 <h2>Reviewer outcomes</h2>
 <table>
 <tr><td>Local review (light sub-agent pass)</td><td>clean — no findings.</td></tr>
-<tr><td>Walkaround</td><td>/simplify ran; one test now does a real RobustFile save and one test's paths became locals. Two proposals went to the decisions. The later null-guard fix needed no /simplify.</td></tr>
-<tr><td>Devin</td><td>complete. One bug (a rename event with no name would crash the watcher), <a href="https://github.com/BloomBooks/BloomDesktop/pull/9323#discussion_r4979793627" target="_blank" rel="noopener">fixed and resolved</a>; the re-review marks it resolved. One informational note.</td></tr>
-<tr><td>Greptile</td><td>reviewed <code>be73553</code>: no actionable issues. It has not reviewed the current code (the 2-file null-guard fix); you stopped the wait.</td></tr>
+<tr><td>Walkaround</td><td>/simplify ran over the decision changes. That run made the collection-file check a name-only test, shared the folder list with the sync, and narrowed the upload lock to the swap. The palette fix after it was too small to need /simplify.</td></tr>
+<tr><td>Devin</td><td>complete at HEAD. Two bugs, both fixed and resolved: <a href="https://github.com/BloomBooks/BloomDesktop/pull/9323#discussion_r4979793627" target="_blank" rel="noopener">rename with no name</a>, <a href="https://github.com/BloomBooks/BloomDesktop/pull/9323#discussion_r4980213813" target="_blank" rel="noopener">palette sync</a>. Two informational notes.</td></tr>
+<tr><td>Greptile</td><td>reviewed the first head (<code>be73553</code>), no actionable issues. It has not reviewed the current code.</td></tr>
 <tr><td>CI</td><td>pr-automation passes; the dependency check is skipped by its workflow.</td></tr>
 </table>
 </div>
@@ -101,7 +98,8 @@ th{font-weight:600;font-size:13px;color:#5c564b}
 <h2>Worth knowing</h2>
 <ul>
 <li><code>build/check-dependency-versions.ps1</code> was not run locally (it needs the installer build); TeamCity runs it.</li>
-<li>A save interrupted at the wrong moment can now leave a <code>&lt;name&gt;.&lt;pid&gt;.&lt;guid&gt;.tmp</code> file beside the real one. It is harmless, and nothing cleans it up.</li>
+<li>A save interrupted at the wrong moment can leave a <code>&lt;name&gt;.&lt;pid&gt;.&lt;guid&gt;.tmp</code> file beside the real one, and an AI Image Editor upload whose swap fails keeps its temp on purpose. Nothing cleans these up.</li>
+<li>The Team Collection watcher now ignores changes to root files outside the sync's lists; a collection file missing from those lists would not sync live.</li>
 </ul>
 </div>
 </div>
@@ -109,35 +107,7 @@ th{font-weight:600;font-size:13px;color:#5c564b}
 <div>
 <div class="card">
 <h2>Open decisions</h2>
-<p class="meta">Answer these in the form in your Claude chat.</p>
-
-<section data-decision>
-<h3>Close the Greenhouse bot's older draft PR #9291 in favor of #9323?</h3>
-<p><a href="https://github.com/BloomBooks/BloomDesktop/pull/9291" target="_blank" rel="noopener">#9291</a> writes <code>appearance.json</code> through its own temp file. You asked for the fix at the root, which is #9323. #9291 is still an open draft, and two Bot comments on the card link it.</p>
-<div class="opt rec"><b>Close #9291 and repoint the card</b> (recommended) — risk low; no code.</div>
-<div class="opt">Leave as is: #9291 stays open as a draft and the card keeps linking it.</div>
-</section>
-
-<section data-decision>
-<h3>Merge on libpalaso 20.1.0-beta0002, or wait for a stable 20.1.0?</h3>
-<p>The beta is built from the merge commit of #1581; no stable 20.1.0 is published. Master already used a beta of L10NSharp until this PR.</p>
-<div class="opt rec"><b>Merge on the beta; bump when the stable is out</b> (recommended) — risk low; no code now.</div>
-<div class="opt"><b>Wait for the stable 20.1.0</b> — risk low (the nightly keeps failing until then); 12 lines.</div>
-</section>
-
-<section data-decision>
-<h3>Should the Team Collection watcher react only to the files a sync copies, instead of skipping <code>.tmp</code> by name?</h3>
-<p>Two /simplify reviewers suggested replacing the name-based skips with the list that the sync already uses. That would no longer depend on libpalaso's temp-file naming, and it would stop the watcher waking for every new file in a book folder.</p>
-<div class="opt"><b>React only to the files a sync copies</b> — risk medium (a missed file stops syncing silently); about 30 lines.</div>
-<div class="opt rec">Leave as is (recommended): the current check is short and tested against a real save, and it matches the repo-side watcher.</div>
-</section>
-
-<section data-decision>
-<h3>Should the AI Image Editor's upload save use libpalaso's new public temp-and-swap helpers?</h3>
-<p><code>WriteRequestBodyToFile</code> streams to <code>&lt;file&gt;.tmp</code> and swaps it in itself, with a flag, a lock and a long comment. libpalaso#1581 made <code>AtomicFileReplacement</code> public for exactly this case.</p>
-<div class="opt"><b>Switch it to AtomicFileReplacement</b> — risk medium (its concurrency tests may need rework); about 35 lines, mostly removed.</div>
-<div class="opt">Leave as is: it keeps its own temp file, which works and is tested.</div>
-</section>
+<p>None. Your answers to the four earlier questions are carried out.</p>
 </div>
 </div>
 </div>
