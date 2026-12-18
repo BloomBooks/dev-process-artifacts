@@ -37,12 +37,12 @@ code{font-family:ui-monospace,Consolas,monospace;font-size:.88em;background:#f4f
 <body>
 <header>
 <h1>Preflight: Copy PalasoImage into Bloom as BloomImage (BL-15892)</h1>
-<p>Run of 2026-12-18 on <code>StephenMcConnel/BL-15892-copy-palasoimage</code> at <a target="_blank" rel="noopener" href="https://github.com/BloomBooks/BloomDesktop/commit/4c124cadb096561687f36e1351583465c783c1ac"><code>4c124cadb0</code></a>: gates green, reviewers finished, two decisions waiting on you.</p>
+<p>Run of 2026-12-18 on <code>StephenMcConnel/BL-15892-copy-palasoimage</code> at <a target="_blank" rel="noopener" href="https://github.com/BloomBooks/BloomDesktop/commit/460a50d136b3f06f30e1fdb2c28a0b756bdb2821"><code>460a50d136</code></a>: gates green, reviewers finished, one decision waiting on you.</p>
 <div class="chips">
 <!-- pr-state:begin --><span class="chip" data-pr-state="draft"><a target="_blank" rel="noopener" href="https://github.com/BloomBooks/BloomDesktop/pull/9313">Draft PR</a></span><!-- pr-state:end -->
 <span class="chip ok">Mergeable (clean)</span>
-<span class="chip ok">Bot comments resolved</span>
-<span class="chip warn">2 decisions for you</span>
+<span class="chip warn">3 Devin threads open for your decision</span>
+<span class="chip warn">1 decision for you</span>
 </div>
 <div class="chips links">
 <a class="chip" target="_blank" rel="noopener" href="https://github.com/BloomBooks/BloomDesktop/pull/9313">PR #9313</a>
@@ -58,13 +58,14 @@ code{font-family:ui-monospace,Consolas,monospace;font-size:.88em;background:#f4f
 <section class="card">
 <h2>What this PR is about</h2>
 <h3>Purpose</h3>
-<p>Bloom is moving off Windows Forms and System.Drawing so that it can run on Linux and macOS (<a target="_blank" rel="noopener" href="https://github.com/BloomBooks/BloomDesktop/blob/master/docs/winforms-dependencies/PLAN.md">the plan</a>). The picture class that all of Bloom's image code passes around, libpalaso's <code>PalasoImage</code>, lives in SIL.Windows.Forms, so Bloom cannot change what is inside it. This PR is step 1: it brings that class, and the clipboard picture code built on it, into Bloom unchanged, so the later steps can replace System.Drawing inside it.</p>
+<p>Bloom is moving off Windows Forms and System.Drawing so that it can run on Linux and macOS (<a target="_blank" rel="noopener" href="https://github.com/BloomBooks/BloomDesktop/blob/master/docs/winforms-dependencies/PLAN.md">the plan</a>). The picture class that all of Bloom's image code passes around, libpalaso's <code>PalasoImage</code>, lives in SIL.Windows.Forms, so Bloom cannot change what is inside it. This PR is step 1: it brings that class, and the clipboard picture code built on it, into Bloom, so the later steps can replace System.Drawing inside it. It changes one behavior on the way: pasting a picture from a copied file path no longer leaves that file locked.</p>
 <h3>What the PR does</h3>
 <ul>
-<li><strong>The picture class is Bloom's own.</strong> On master, Bloom uses libpalaso 18.0.0's <code>PalasoImage</code>. With this PR it uses <a target="_blank" rel="noopener" href="https://github.com/BloomBooks/BloomDesktop/blob/4c124cadb096561687f36e1351583465c783c1ac/src/BloomExe/ImageProcessing/BloomImage.cs"><code>BloomImage</code></a>, that class renamed, minus five members nothing in Bloom used, with its two always-equal path fields merged and its disposal flattened.</li>
+<li><strong>The picture class is Bloom's own.</strong> On master, Bloom uses libpalaso 18.0.0's <code>PalasoImage</code>. With this PR it uses <a target="_blank" rel="noopener" href="https://github.com/BloomBooks/BloomDesktop/blob/460a50d136b3f06f30e1fdb2c28a0b756bdb2821/src/BloomExe/ImageProcessing/BloomImage.cs"><code>BloomImage</code></a>, that class renamed, minus five members nothing in Bloom used, with its two always-equal path fields merged and its disposal flattened.</li>
 <li><strong>Leak reports stay quiet.</strong> On master the class's asserts never run, because the NuGet package is a Release build. With this PR they report with <code>Debug.WriteLine</code>, so a Debug build behaves as before instead of crashing the test host or blocking Bloom's finalizer thread behind an assert dialog.</li>
 <li><strong>File access goes through Bloom's robust helpers.</strong> On master <code>PalasoImage</code> uses plain <code>File</code> calls and <code>Metadata.FromFile</code>. With this PR <code>BloomImage</code> uses <code>RobustFile</code> and a new <code>RobustFileIO.MetadataFromFileAsNamed</code>, as the commit hook requires; both only add retries for a locked file.</li>
 <li><strong>Clipboard pictures are handled in Bloom.</strong> On master <code>BloomClipboard</code> reaches the clipboard's pictures through libpalaso's <code>PortableClipboard</code>. With this PR the same code lives inside <code>BloomClipboard</code>; text still goes through <code>PortableClipboard</code>.</li>
+<li><strong>Pasting from a copied path no longer locks the file.</strong> On master, pasting the text of a picture file's path opens the file through a stream that is never closed, so the file stays locked. With this PR that paste loads the file the way a copied file is loaded, so the file is left free and its credits and license come with it.</li>
 <li><strong>Every caller and test uses <code>BloomImage</code></strong>: 13 BloomExe files and 10 test files, renamed with no other change, except that two <code>ImageUtilsTests</code> tests now dispose the image they made.</li>
 </ul>
 </section>
@@ -74,18 +75,18 @@ code{font-family:ui-monospace,Consolas,monospace;font-size:.88em;background:#f4f
 <div class="tw"><table>
 <tr><th>Check</th><th>Result</th></tr>
 <tr><td>C# build (BloomExe, BloomTests)</td><td class="pass">pass</td></tr>
-<tr><td>C# tests related to the change (<code>dotnet test</code> via agent-dotnet)</td><td><span class="pass">pass</span> <span class="numeral">602 passed · 1 skipped</span> at the merged HEAD's code; the full BloomTests suite (<span class="numeral">4463 passed · 2 skipped</span>) ran before review fixes</td></tr>
-<tr><td>C# <code>[Explicit]</code> Windows clipboard tests</td><td><span class="pass">pass</span> <span class="numeral">3 passed</span>, run by name</td></tr>
+<tr><td>C# tests related to the change (<code>dotnet test</code> via agent-dotnet)</td><td><span class="pass">pass</span> <span class="numeral">617 passed · 1 skipped</span> at <code>7f5780db2b</code>'s code; the commit after it changed only one clipboard test</td></tr>
+<tr><td>C# <code>[Explicit]</code> Windows clipboard tests</td><td><span class="pass">pass</span> <span class="numeral">5 passed</span> at HEAD, run by name; the copied-path test fails on master's code</td></tr>
 <tr><td>Commit hooks (robust file calls, CSharpier, others)</td><td class="pass">pass</td></tr>
 <tr><td>TypeScript typecheck, lint, vitest</td><td class="na">not run — no front-end files in the diff</td></tr>
 <tr><td>E2E specs at the nightly's window size (repo check)</td><td class="na">did not apply — no <code>src/BloomE2E/tests/*.spec.ts</code> changed</td></tr>
-<tr><td>Merge with master</td><td class="pass">clean (merged in <a target="_blank" rel="noopener" href="https://github.com/BloomBooks/BloomDesktop/commit/d66d333b62c1514cdc2e5dd2c991f14e6b97f26b"><code>d66d333b62</code></a>)</td></tr>
+<tr><td>Merge with master</td><td class="pass">already up to date</td></tr>
 </table></div>
 </section>
 
 <section class="card">
 <h2>What changed this run</h2>
-<p>This run committed the step-1 work, after the walkaround trimmed unused members and simplified the copy, merged master, and then fixed Devin's sideways-import finding and Greptile's missing method comments. <a target="_blank" rel="noopener" href="https://github.com/BloomBooks/BloomDesktop/pull/9313/commits">Commits</a>.</p>
+<p>Carried out your two answers: the copied-path paste fix with its tests, and the mislabeled-JPEG note in the plan. <a target="_blank" rel="noopener" href="https://github.com/BloomBooks/BloomDesktop/pull/9313/commits">Commits</a>.</p>
 </section>
 
 <section class="card">
@@ -93,9 +94,9 @@ code{font-family:ui-monospace,Consolas,monospace;font-size:.88em;background:#f4f
 <div class="tw"><table>
 <tr><th>Reviewer</th><th>Outcome</th></tr>
 <tr><td>Local review (light sub-agent pass)</td><td>Clean: no findings.</td></tr>
-<tr><td>Walkaround (with <code>/simplify</code>)</td><td>Thirteen behavior-neutral changes (unused members out, merged path fields, sealed class, quieter leak reports, flatter clipboard copy). Two proposals that would change behavior went to the decisions.</td></tr>
-<tr><td>Devin</td><td>Complete for <code>4c124cadb0</code>. It found two bugs: <a target="_blank" rel="noopener" href="https://github.com/BloomBooks/BloomDesktop/pull/9313#discussion_r4971006017">sideways imports</a>, which this PR introduced and fixed, and <a target="_blank" rel="noopener" href="https://github.com/BloomBooks/BloomDesktop/pull/9313#discussion_r4971024750">mislabeled CMYK JPEGs</a>, which master shares and is open for your decision.</td></tr>
-<tr><td>Greptile</td><td>Reviewed the first push only. Its one finding (<a target="_blank" rel="noopener" href="https://github.com/BloomBooks/BloomDesktop/pull/9313#discussion_r4970981685">missing public method comments</a>) is fixed. It has not reviewed the current code, whose later changes only answer the two reviewers' findings.</td></tr>
+<tr><td>Walkaround (with <code>/simplify</code>)</td><td>Two changes: the copied-path test uses <code>TempFile</code>, and the paste comment is shorter. Nothing for you to decide.</td></tr>
+<tr><td>Devin</td><td>Complete for <code>460a50d136</code>. Three new findings about the copied-path paste, all of which master already has for pasted copied files, are open for your decision: <a target="_blank" rel="noopener" href="https://github.com/BloomBooks/BloomDesktop/pull/9313#discussion_r4971221833">BMP/TIFF temp file</a>, <a target="_blank" rel="noopener" href="https://github.com/BloomBooks/BloomDesktop/pull/9313#discussion_r4971222013">reused shrunken copy</a>, <a target="_blank" rel="noopener" href="https://github.com/BloomBooks/BloomDesktop/pull/9313#discussion_r4971222173">placeholder.png</a>.</td></tr>
+<tr><td>Greptile</td><td>Has not reviewed the current code; it last reviewed <code>d66d333b62</code>, and its one finding is fixed.</td></tr>
 <tr><td>CodeRabbit</td><td>Did not review: no check or comment on this PR.</td></tr>
 <tr><td>CI</td><td>Complete: <code>pr-automation</code> passed; <code>no-dependency-changes</code> skipped.</td></tr>
 </table></div>
@@ -104,7 +105,7 @@ code{font-family:ui-monospace,Consolas,monospace;font-size:.88em;background:#f4f
 <section class="card">
 <h2>Worth knowing</h2>
 <ul>
-<li>No one has run Bloom with this change. Pasting pictures is the path most worth a look, since that code now lives in Bloom; the card's <a target="_blank" rel="noopener" href="https://issues.bloomlibrary.org/youtrack/issue/BL-15892">test ideas for this PR</a> list what to try.</li>
+<li>No one has run Bloom with this change. Pasting pictures is the path most worth a look; the card's <a target="_blank" rel="noopener" href="https://issues.bloomlibrary.org/youtrack/issue/BL-15892">test ideas for this PR</a> list what to try.</li>
 <li>The <code>[Explicit]</code> <code>BloomClipboardWindowsTests</code> overwrite the Windows clipboard, so they run only by name, after changing <code>BloomClipboard</code>'s picture code.</li>
 </ul>
 </section>
@@ -116,19 +117,11 @@ code{font-family:ui-monospace,Consolas,monospace;font-size:.88em;background:#f4f
 <p>Answer these in your Claude chat for this worktree.</p>
 
 <section data-decision class="card">
-<h3>Should pasting a picture from a copied file path stop leaving that file locked, in this PR?</h3>
-<p>When the clipboard holds the text of a picture file's path (and no picture), <code>BloomClipboard.GetImageFromWindowsClipboard</code> loads it through a <code>FileStream</code> that is never closed. After the paste, the user can't rename, move or delete that file until the picture is released, and the picture's credits are not read. This is libpalaso 18.0.0's code; master behaves the same. Your libpalaso branch <code>fix-clipboard-path-file-lock</code> fixes it there by loading through <code>FromFileRobustly</code>, with a test.</p>
-<div class="opt rec"><strong>Fix it here, as on your libpalaso branch</strong> (recommended)<br>Recommended because you have already written and tested this fix, Bloom no longer gets this code from libpalaso, and the paste then picks up the picture's credits.<div class="meta">Risk: low — only the text-path paste changes. Code: about 45 lines in 2 files (3 product lines, plus the ported test).</div></div>
-<div class="opt"><strong>Fix it in a later step of the plan</strong><br>Keeps step 1 a pure copy; the fix goes in with later clipboard work.<div class="meta">Risk: low — the lock stays until then. Code: none now.</div></div>
-<p class="meta">Leave as is: pasting from a copied path keeps the file locked, as on master.</p>
-</section>
-
-<section data-decision class="card">
-<h3>What should happen to a JPEG whose name or header BloomImage misreads, such as a CMYK JPEG from Adobe software named .png?</h3>
-<p><code>BloomImage</code> names its temporary copy by a header check that knows only JPEGs starting with APP0 or APP1, then reads the metadata trusting that name, so such a file fails to load and Copy Image does nothing (<a target="_blank" rel="noopener" href="https://github.com/BloomBooks/BloomDesktop/pull/9313#discussion_r4971024750">Devin's thread</a>). Master does the same. <code>ImageUtils.GetImageFileFormat</code> would recognize it, but Devin's <a target="_blank" rel="noopener" href="https://github.com/BloomBooks/BloomDesktop/pull/9313#discussion_r4971006017">other finding</a> shows that once such a file loads, an import that copies the pixels unchanged can lose its rotation.</p>
-<div class="opt rec"><strong>Leave it for the step that reworks BloomImage's loading</strong> (recommended)<br>Recommended because the fix pulls in the rotation question, which needs its own investigation and test, and step 3 of the plan replaces this loading code anyway.<div class="meta">Risk: low — these files still fail to load, as on master. Code: none now (a line in the plan).</div></div>
-<div class="opt"><strong>Fix it in this PR, with the rotation case</strong><br>Mislabeled JPEGs load and copy, and no photo lands sideways; but the PR then changes the loading path every picture uses.<div class="meta">Risk: medium — shared loading path and new rotation logic. Code: about 80 lines in 2–3 files.</div></div>
-<p class="meta">Leave as is: such a JPEG fails to load, as on master.</p>
+<h3>What should happen to the three paste quirks that a copied-path paste now shares with pasting a copied file?</h3>
+<p>A pasted picture now keeps the path of the file it came from, whether the file was copied in File Explorer (as on master) or its path was copied as text (new with your fix). Devin found three places where Bloom's paste and import code then goes wrong, each of which master already has for copied files: pasting a BMP or TIFF deletes a same-named PNG in Windows Temp (<a target="_blank" rel="noopener" href="https://github.com/BloomBooks/BloomDesktop/pull/9313#discussion_r4971221833">thread</a>); pasting the same PNG again after it was edited can reuse Bloom's shrunken copy of the earlier version (<a target="_blank" rel="noopener" href="https://github.com/BloomBooks/BloomDesktop/pull/9313#discussion_r4971222013">thread</a>); a file named <code>placeholder.png</code> is not copied into the book (<a target="_blank" rel="noopener" href="https://github.com/BloomBooks/BloomDesktop/pull/9313#discussion_r4971222173">thread</a>).</p>
+<div class="opt rec"><strong>Leave them for a card of their own</strong> (recommended)<br>Recommended because all three already happen on master for copied files, they are rare, and their fixes are in the import code rather than the code this PR copies.<div class="meta">Risk: low — the quirks stay, as on master, and now also apply to copied paths. Code: none in this PR.</div></div>
+<div class="opt"><strong>Fix all three in this PR</strong><br>Pasting behaves correctly for copied files and copied paths alike, but the PR then changes the shared import path.<div class="meta">Risk: medium — the resize-tracking change touches the import code every picture uses. Code: about 90 lines in 3 files.</div></div>
+<p class="meta">Leave as is: the three quirks stay, with no card.</p>
 </section>
 </section>
 </div>
