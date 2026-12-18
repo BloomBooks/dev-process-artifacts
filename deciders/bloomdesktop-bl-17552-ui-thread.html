@@ -23,12 +23,12 @@ th{font-weight:600;border-top:0}.numeral{font-family:ui-monospace,Consolas,monos
 </style></head><body>
 <header>
 <h1>Preflight report: Bloom's calls to the UI thread behind one interface (BL-17552)</h1>
-<p>Preflight ran on branch <code>BL-17552-ui-thread</code> at commit <code>d655b44435</code>. The checks and reviewers are done; six decisions are open.</p>
+<p>Preflight ran on branch <code>BL-17552-ui-thread</code> at commit <code>d655b44435</code>. The checks and reviewers are done. Five of the six decisions are answered; one is being discussed.</p>
 <div class="chips">
 <!-- pr-state:begin --><span class="chip" data-pr-state="draft">Draft PR</span><!-- pr-state:end -->
 <span class="chip">Mergeable, no conflicts</span>
 <span class="chip">Bots quiet</span>
-<span class="chip"><span class="numeral">6</span> decisions waiting on the developer</span>
+<span class="chip"><span class="numeral">1</span> decision waiting on the developer</span>
 </div>
 <div class="chips">
 <span class="chip"><a href="https://github.com/BloomBooks/BloomDesktop/pull/9318" target="_blank" rel="noopener">PR #9318</a></span>
@@ -93,37 +93,7 @@ th{font-weight:600;border-top:0}.numeral{font-family:ui-monospace,Consolas,monos
 </div>
 <div>
 <h2>Open decisions</h2>
-<p>These are answered in the developer's Claude chat, where the same questions are shown as a form. This page has nothing to fill in.</p>
-<section class="decision" data-decision>
-<h3>Four converted timers have no automated test of their tick. May they go without one?</h3>
-<p>Every behavior that this PR changes has a test, except the tick of four timers that moved from the WinForms <code>Timer</code> to <code>IUiTimer</code>. In each, the conversion is a change of the timer's type and nothing else.</p>
-<ul><li><code>BookCollection._folderChangeDebounceTimer</code>: it is only created when a real <code>Shell</code> window is open.</li><li><code>CollectionApi._clickTimer</code>: its tick only sends an event through the real web socket server, which a test cannot substitute.</li><li><code>CommonApi.jsErrorTimer</code>: it only starts when a form is open, and its tick shows a problem report.</li><li><code>AudioRecording._startRecordingTimer</code>: it needs a microphone. The test ideas on the card ask the tester to record.</li></ul>
-<p>The e2e suite clicks books and makes books appear in collections all the time, so the first two run in every nightly, though no test asserts on them by name. The timer itself is tested in <code>WinFormsUiThreadTests</code>.</p>
-<ol class="options">
-<li><strong>Leave these four without a test of their own</strong> <span class="rec">recommended</span>
-<p>Recommended because each conversion is a one-line change of timer type, the timer is tested on its own, and reaching each tick from a unit test means adding a seam to product code that exists only for that test.</p>
-<p class="meta">Risk: low (a wrong interval or a missing Start in one of the four would show only in use or in an e2e test). Code: about <span class="numeral">0</span> lines (none).</p></li>
-<li><strong>Add seams and unit-test the three that need no microphone</strong>
-<p>Every changed line then has a test that fails without it. The recording timer still goes to the tester.</p>
-<p class="meta">Risk: low (the seams are small, but they add test-only entry points to three product classes). Code: about <span class="numeral">150</span> lines (about 6 files: 3 product (one internal seam each), 3 test).</p></li>
-</ol>
-
-</section>
-<section class="decision" data-decision>
-<h3>Some converted code still asks WinForms whether a window is open, or still takes a Control it only checks. When should that go?</h3>
-<p>The point of this card is that only the implementation of <code>IUiThread</code> should change at the move to Electron. The review found places that would still have to change then, because they ask about forms or controls for a reason that is really "does Bloom have a UI":</p>
-<ul><li><code>TeamCollection.OnChanged</code> only syncs collection files when <code>Shell.GetShellOrOtherOpenForm()</code> is not null.</li><li><code>CommonApi.HandlePreliminaryJavascriptError</code> drops the report when no form is open.</li><li><code>AudioRecording.Recorder</code> refuses to make a recorder when no form is open.</li><li><code>BookCollection.DebounceFolderChanged</code> and <code>ExternalApi.InvokeOnUiThread</code> look up the Shell only to pass or check it.</li><li><code>SafeInvoke</code> still takes a <code>Control</code>, which it now only checks for being alive, and <code>PdfMaker.MakePdf</code> takes a <code>Control owner</code> that is only checked for null (null means console mode).</li></ul>
-<p>Removing these changes what Bloom does today when no window is open (unit tests, and the moments while a collection reopens), so I kept them out of a PR that is meant to change no behavior.</p>
-<ol class="options">
-<li><strong>A follow-up PR on this card, after this one merges</strong> <span class="rec">recommended</span>
-<p>Recommended because it keeps PR 9318 a like-for-like conversion that is easy to review, and puts each behavior change, with its own test, in a small PR of its own.</p>
-<p class="meta">Risk: low (until it lands, these sites keep working exactly as on master). Code: about <span class="numeral">120</span> lines (about 10 files: 7 product, 3 test, in a second PR).</p></li>
-<li><strong>Do it in PR 9318</strong>
-<p>One PR finishes the job, and the reviewer sees the whole design at once. The PR stops being a pure conversion, and it grows by about ten files.</p>
-<p class="meta">Risk: medium (behavior changes when no window is open get reviewed inside a 60-file mechanical diff). Code: about <span class="numeral">120</span> lines (about 10 files: 7 product, 3 test, added to PR 9318).</p></li>
-</ol>
-<p class="meta">Leave as is: These sites keep their form and Control checks until the Electron work reaches them.</p>
-</section>
+<p>This one is being talked through in the developer's Claude chat. The other five were answered on 2026-12-18 and are recorded in the PR description and on the cards. This page has nothing to fill in.</p>
 <section class="decision" data-decision>
 <h3>After a Team Collection check-in, Bloom skips reloading the book from disk whenever no Bloom window is the active one. Fix it?</h3>
 <p><code>TeamCollectionApi.UpdateUiForBook(reloadFromDisk, renamedTo)</code> runs after a check-in, a check-out and a forced unlock. On master and in this PR alike, it starts with: if <code>Form.ActiveForm</code> is null and a Shell is open, announce the selection change and return. That early return skips <code>CurrentSelection.ReloadFromDisk(renamedTo)</code> even when the caller asked for it.</p>
@@ -137,49 +107,6 @@ th{font-weight:600;border-top:0}.numeral{font-family:ui-monospace,Consolas,monos
 <p class="meta">Risk: low (the reload stays skipped until someone takes the card). Code: about <span class="numeral">0</span> lines (none).</p></li>
 </ol>
 <p class="meta">Leave as is: UpdateUiForBook keeps skipping the reload when no Bloom window is active.</p>
-</section>
-<section class="decision" data-decision>
-<h3>Two places stayed on WinForms because each has a bug of its own on master. Fix them?</h3>
-<p>Converting either of these would have changed a bug into a different bug, so both still use WinForms directly.</p>
-<ul><li><strong><code>IndicatorInfoApi</code></strong> (the indicator on a book's button that reports its theme and problem CSS files). When the book's appearance settings are not ready, the handler subscribes a retry to <code>Application.Idle</code>. The endpoint runs on a server thread, which has no message loop, so that retry never fires on master: the indicator stays empty until something else refreshes it. Routed through the interface it would fire, and could then loop, with one round trip to the front end per idle.</li><li><strong><code>RecordVideoWindow._preventSleepTimer</code></strong>. <code>RunFfmpeg</code> makes a new timer on each call and never disposes the previous one, and some calls come from a worker thread, where a WinForms timer never ticks. Routed through the interface, each of those would tick forever and keep the computer awake until Bloom exits.</li></ul>
-<ol class="options">
-<li><strong>Fix both now, in the follow-up PR</strong> <span class="rec">recommended</span>
-<p>Recommended because both are small, both are understood, and fixing them removes the last two WinForms uses that this card was meant to cover.</p>
-<p class="meta">Risk: medium (the indicator retry needs a bound so that it cannot loop; video recording needs a real run to check that sleep is still prevented). Code: about <span class="numeral">90</span> lines (4 files: IndicatorInfoApi.cs, RecordVideoWindow.cs, 2 test).</p></li>
-<li><strong>File a card for each</strong>
-<p>Neither was caused by this work, and video recording deserves a tester's eye.</p>
-<p class="meta">Risk: low (two WinForms uses stay, and the indicator retry stays dead). Code: about <span class="numeral">0</span> lines (none).</p></li>
-</ol>
-<p class="meta">Leave as is: Both sites keep using WinForms directly, with their bugs.</p>
-</section>
-<section class="decision" data-decision>
-<h3>The unit test SafeXmlTests.Xml_DoesNotProvide_ThreadSafety hung a full test run for 44 minutes. Fix the test?</h3>
-<p>This test is on master and this PR does not touch it. It has three threads use one <code>XmlDocument</code> with no locking and expects one of them to throw. In my run, the unsynchronized writes corrupted the document so that one thread spun forever inside .NET's <code>XmlLoader.RemoveDuplicateNamespace</code>. The test's ten-second limit is only checked between operations, so a thread that never returns from an operation is never stopped, and <code>Task.WaitAll</code> waited until I killed the test host.</p>
-<p>The test's history has "Try to make Xml_DoesNotProvide_ThreadSafety more robust" and "Skip flaky test for now". A hang like this in the nightly would stall the whole C# job. The stacks are saved in <code>%TEMP%\bl17552\hang-stacks.txt</code> on this machine.</p>
-<ol class="options">
-<li><strong>Fix it now, on its own test-only branch</strong> <span class="rec">recommended</span>
-<p>Recommended because the cause is known and the fix is small: run the three loops on background threads, wait with a deadline, and count a thread that never returns as the proof of unsafety that the test is looking for.</p>
-<p class="meta">Risk: low (test code only; a stuck background thread is abandoned when the test host exits). Code: about <span class="numeral">40</span> lines (1 test file: src/BloomTests/SafeXml/SafeXmlTests.cs).</p></li>
-<li><strong>File a card tagged Nightly Failure</strong>
-<p>It keeps this session on BL-17552, and the nightly triage will pick the card up.</p>
-<p class="meta">Risk: low (the next hang stalls a nightly or someone's local run). Code: about <span class="numeral">0</span> lines (none).</p></li>
-</ol>
-
-</section>
-<section class="decision" data-decision>
-<h3>Three existing e2e tests failed during my sanity runs, each from a race that this PR's code is not on. Chase them now?</h3>
-<p>I ran eight existing e2e specs against the final code. Three tests failed in one run:</p>
-<ul><li><code>change-zoom-level.spec.ts</code>, "Bloom keeps the zoom after it is closed and opened again". After a restart, Bloom's window comes up in one of two sizes (2546 or 2550 CSS pixels wide, about 11 taller or shorter), and the test compares the panes with their size before the restart. It failed 2 of 2 times on the branch and 1 of 2 on a build of master, with the same message.</li><li><code>collection-chooser-recent-collections.spec.ts</code>: 13 would-be dialogs while switching collections, "Cannot Find API Endpoint" and a null reference in <code>getCurrentEditableCollectionName</code>, an endpoint that runs on the server thread. It failed 1 of 5 runs on the branch. BL-17083, closed, describes the same message.</li><li><code>copy-page.spec.ts</code>: a pasted page's video file was missing from the destination book. It failed 1 of 5 runs on the branch.</li></ul>
-<p>I did not run the last two on master, so I have not shown that they fail there.</p>
-<ol class="options">
-<li><strong>Investigate all three now, on a separate branch</strong> <span class="rec">recommended</span>
-<p>Recommended because a test that fails with no code change to explain it is reporting a real race, and two of these could be races that a user can hit while switching collections or pasting a page.</p>
-<p class="meta">Risk: low (it takes a session of its own; nothing in PR 9318 changes). Code: about <span class="numeral">0</span> lines (unknown until the causes are found).</p></li>
-<li><strong>File cards tagged Nightly Failure</strong>
-<p>The nightly triage keeps such cards and adds each new failure to them.</p>
-<p class="meta">Risk: low (the races stay until someone takes the cards). Code: about <span class="numeral">0</span> lines (none).</p></li>
-</ol>
-
 </section>
 </div>
 </main>
