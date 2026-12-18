@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preflight: BL-17559 Expect the rounded picture size in the BloomPUB resolution test</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#faf7f2;color:#2b2b2b;font:15px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif;padding:24px}
+h1,h2,h3{font-family:Georgia,"Times New Roman",serif;font-weight:600}
+h1{font-size:22px;margin-bottom:8px}h2{font-size:18px;margin-bottom:10px}h3{font-size:15px;margin:12px 0 4px}
+a{color:#2e6b3a}
+.grid{display:grid;grid-template-columns:2fr 1fr;gap:18px;margin-top:16px}
+.grid>*{min-width:0}
+@media(max-width:900px){.grid{grid-template-columns:1fr}}
+.card{background:#fff;border:1px solid #e3ddd2;border-radius:8px;padding:16px;margin-bottom:16px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0}
+.chip{display:inline-block;border:1px solid #d8d0c2;border-radius:14px;padding:2px 10px;font-size:13px;background:#fff}
+.ok{border-color:#9cc8a4;background:#eef7ef}
+table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid #eee5d8;padding:6px 8px;text-align:left;vertical-align:top}
+.numeral{font-family:ui-monospace,Consolas,monospace;font-variant-numeric:tabular-nums}
+ul{margin-left:20px}p{margin:6px 0}
+</style>
+</head>
+<body>
+<h1>BL-17559: Expect the rounded picture size in the BloomPUB resolution test</h1>
+<p>Preflight ran on a test-only change. Every gate and reviewer is clean, and nothing waits on a person.</p>
+<div class="chips">
+<!-- pr-state:begin --><span class="chip" data-pr-state="ready">Ready for review</span><!-- pr-state:end -->
+<span class="chip ok">Mergeable</span><span class="chip ok">Bots quiet</span><span class="chip ok">0 decisions waiting</span>
+</div>
+<div class="chips">
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9328" target="_blank" rel="noopener">PR #9328</a>
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9328/files" target="_blank" rel="noopener">Files changed</a>
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9328/commits" target="_blank" rel="noopener">Commits</a>
+<a class="chip" href="https://issues.bloomlibrary.org/youtrack/issue/BL-17559" target="_blank" rel="noopener">BL-17559</a>
+<a class="chip" href="https://devinreview.com/BloomBooks/BloomDesktop/pull/9328" target="_blank" rel="noopener">Devin review</a>
+</div>
+<div class="grid">
+<div>
+<div class="card">
+<h2>What this PR is about</h2>
+<p><strong>This PR changes only tests.</strong> The fault was in the test, not in Bloom.</p>
+<h3>Problem</h3>
+<p>The nightly of 2026-12-18 (<a href="https://github.com/BloomBooks/BloomDesktop/actions/runs/50218921586" target="_blank" rel="noopener">run 50218921586</a>) failed <code>bloompub-image-resolution.spec.ts</code>: the test found its 3992x2242 picture at 3840x2157 in the book, and expected at most 3840x2156.</p>
+<h3>Cause</h3>
+<p><a href="https://github.com/BloomBooks/BloomDesktop/pull/8340" target="_blank" rel="noopener">PR 8340</a> (BL-16829) made Bloom round the side of a reduced picture that does not fill the box (2156.6 → 2157) instead of truncating it, and made GraphicsMagick produce exactly that size. So 3840x2157 is what Bloom is meant to give now; the test was written against the old truncation and allowed two pixels short to cover it.</p>
+<h3>What the PR does</h3>
+<ul>
+<li>On master, the test expects 3840x2156 in the book, with up to two pixels short allowed. With this PR, it expects exactly 3840x2157, and each picture's size in the book must be exactly its expected size.</li>
+<li>On master, a published picture may be up to two pixels under the fractional fit. With this PR, each side must be the fit rounded down or up to a whole pixel; the separate box checks went, since the rounded-up fit always fits the box.</li>
+<li>The comments that described BL-16829's rounding now describe the rounding that Bloom does.</li>
+</ul>
+</div>
+<div class="card">
+<h2>Quality gate</h2>
+<table>
+<tr><th>Check</th><th>Result</th></tr>
+<tr><td>Typecheck (BloomE2E, tsc)</td><td>passed</td></tr>
+<tr><td>Prettier</td><td>passed</td></tr>
+<tr><td>checkTimeouts</td><td>no finding in this file (it fails on master for other specs)</td></tr>
+<tr><td>Merge with master</td><td>already up to date</td></tr>
+<tr><td>E2E: bloompub-image-resolution.spec.ts at the nightly's window size (repo check)</td><td><span class="numeral">5 passed</span>, three runs on <span class="numeral">e5a803cdbe</span>; failed on master <span class="numeral">60721319eb</span></td></tr>
+<tr><td>C# tests</td><td>not run — no C# in the diff</td></tr>
+<tr><td>Front-end unit tests (vitest)</td><td>not run — no front-end code in the diff</td></tr>
+</table>
+</div>
+<div class="card">
+<h2>What changed this run</h2>
+<p>Updated the spec's expected size and removed its rounding allowance, then opened the PR. <a href="https://github.com/BloomBooks/BloomDesktop/pull/9328/commits" target="_blank" rel="noopener">Commits</a></p>
+</div>
+<div class="card">
+<h2>Reviewer outcomes</h2>
+<table>
+<tr><td>Local review (light sub-agent pass)</td><td>clean — no findings</td></tr>
+<tr><td>Walkaround</td><td>3 changes (/simplify ran), 0 proposals</td></tr>
+<tr><td><a href="https://devinreview.com/BloomBooks/BloomDesktop/pull/9328" target="_blank" rel="noopener">Devin</a></td><td>complete — no bugs, no flags to investigate, 1 informational note</td></tr>
+<tr><td>Greptile</td><td>complete — "appears safe to merge", no comments</td></tr>
+<tr><td>CI</td><td>complete — pr-automation passed</td></tr>
+</table>
+</div>
+<div class="card">
+<h2>Worth knowing</h2>
+<ul><li><code>large-image-import.spec.ts</code> and <code>large-image-paste.spec.ts</code> still allow a pixel or two short for the old truncation. They pass, so this PR leaves them alone.</li></ul>
+</div>
+</div>
+<div>
+<div class="card">
+<h2>Open decisions</h2>
+<p>None.</p>
+</div>
+</div>
+</div>
+</body>
+</html>
