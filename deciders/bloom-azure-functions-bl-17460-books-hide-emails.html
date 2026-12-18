@@ -34,11 +34,11 @@ th{font-weight:600}
 <body>
 <div class="wrap">
 <h1>Books API hides uploader emails (BL-17460)</h1>
-<p>Preflight ran on branch <code>BL-17460-books-hide-emails</code> of bloom-azure-functions and ended on commit <span class="numeral">8706d50</span>. The gate, CI and Devin are clean; nothing waits on a decision.</p>
+<p>Preflight ran on branch <code>BL-17460-books-hide-emails</code> of bloom-azure-functions and ended on commit <span class="numeral">c754e54</span>. The gate, CI, Devin and Greptile are clean; nothing waits on a decision.</p>
 <div class="chips">
 <!-- pr-state:begin --><span class="chip" data-pr-state="draft">Draft PR</span><!-- pr-state:end -->
 <span class="chip">Mergeable, up to date with master</span>
-<span class="chip">Devin and CI quiet; Greptile reviewed the first commit only</span>
+<span class="chip">Bots quiet</span>
 <span class="chip">0 decisions waiting</span>
 </div>
 <div class="chips">
@@ -59,9 +59,12 @@ th{font-weight:600}
 <ul>
 <li><strong>Other people's emails are masked.</strong> On master, <code>uploader.email</code> is always the full address. With this PR, it will be the masked form <code>name@...</code>, unless the request's <code>Authentication-Token</code> belongs to the book's uploader.</li>
 <li><strong>The user's own books keep the full email.</strong> The Bloom editor (6.0 and later) finds the user's own copy of a book by its full email, so a signed-in user still gets their own address, and every record still has its <code>uploader</code> object.</li>
-<li><strong>A bad token is not an error.</strong> On master, queries ignore the token. With this PR, a query with a missing, invalid or expired token will get status 200 with every email masked.</li>
+<li><strong>No token means masked, not an error.</strong> On master, queries ignore the token. With this PR, a query with no token, and any <code>GET</code> whose token Parse refuses, will get status 200 with every email masked.</li>
+<li><strong>A refused token on a <code>POST</code> query is reported.</strong> New: a <code>POST</code> query that finds books with a token that Parse refuses will get the 400 "Unable to validate user…", on which Bloom master signs the user out. Otherwise the editor would take its user's own books for someone else's.</li>
+<li><strong>A failed check of the token fails the query.</strong> New: only Parse's refusal counts as "not signed in". A timeout (10 seconds) or another Parse failure will give a 500.</li>
 <li><strong>Few extra requests to Parse.</strong> New: no token is validated when the query finds no books, and a valid token is remembered for five minutes.</li>
 <li><strong>The <code>uploader</code> filter is limited to the user's own email.</strong> On master, it takes any list of addresses. With this PR, any value but the signed-in user's own email will get 403. No installed client uses it.</li>
+<li><strong>The unit-test environment.</strong> With this PR, a failed login of the unit-test user will give masked emails where it would have failed the query, and that user is remembered like any other.</li>
 </ul>
 </div>
 
@@ -70,39 +73,40 @@ th{font-weight:600}
 <table>
 <tr><th>Check</th><th>Result</th></tr>
 <tr><td>Typecheck (<code>tsc --noEmit</code>)</td><td><span class="ok">Pass</span></td></tr>
-<tr><td>Lint (eslint, <code>books</code>)</td><td><span class="ok">Pass</span>, <span class="numeral">0</span> errors, <span class="numeral">4</span> warnings that master already has</td></tr>
+<tr><td>Lint (eslint, <code>books</code> and <code>common</code>)</td><td><span class="ok">Pass</span>, <span class="numeral">0</span> errors</td></tr>
 <tr><td>Merge with master</td><td><span class="ok">Already up to date</span></td></tr>
-<tr><td>TypeScript tests (jest), the four <code>books</code> test files</td><td><span class="numeral">30 passed, 3 failed</span>. <span class="warn">The 3 failures are on master too</span> and are not caused by this PR (see Worth knowing). All <span class="numeral">8</span> tests of <code>books/index.test.ts</code> pass.</td></tr>
-<tr><td>CI <code>build</code> (runs <code>test:ci</code>)</td><td><span class="ok">Pass</span> on <span class="numeral">8706d50</span></td></tr>
-<tr><td>Other stacks</td><td>N/A: this repo has only TypeScript. The rest of the jest suite was not run locally, because it calls live Parse and S3 and the diff does not reach it.</td></tr>
+<tr><td>TypeScript tests (jest), the four <code>books</code> test files</td><td><span class="numeral">34 passed, 3 failed</span>. <span class="warn">The 3 failures are on master too</span> and are not caused by this PR (see Worth knowing). All <span class="numeral">12</span> tests of <code>books/index.test.ts</code> pass.</td></tr>
+<tr><td>CI <code>build</code> (runs <code>test:ci</code>)</td><td><span class="ok">Pass</span> on <span class="numeral">c754e54</span></td></tr>
+<tr><td>Other stacks</td><td>N/A: this repo has only TypeScript. The rest of the jest suite was not run locally, because it calls live Parse and S3. <code>common/BloomParseServer.test.ts</code>, which calls the changed token check against the unit-test Parse server, is skipped by CI and was not run.</td></tr>
 </table>
 </div>
 
 <div class="card">
 <h2>What changed this run</h2>
-<p>This was the first run. It committed the masking change with its tests, opened the draft PR, and added one fix for Devin's finding: a count-only language query with an <code>uploader</code> now goes through the uploader check. <a href="https://github.com/BloomBooks/bloom-azure-functions/pull/93/commits" target="_blank" rel="noopener">Commits</a>.</p>
+<p>This run added one commit, <a href="https://github.com/BloomBooks/bloom-azure-functions/pull/93/commits/c754e54d3a99f258d09a47ca3ac4af9602db5989" target="_blank" rel="noopener"><span class="numeral">c754e54</span></a>, for two findings of the Desktop audit and one decision that followed it: a failed token check no longer counts as signed out, a refused token on a <code>POST</code> lookup gets a 400, and the unit-test environment survives a failed login. It also refreshed the PR description and the tester notes on the card.</p>
 </div>
 
 <div class="card">
 <h2>Reviewer outcomes</h2>
 <table>
 <tr><th>Reviewer</th><th>Outcome</th></tr>
-<tr><td>Local review</td><td>Light sub-agent pass: clean, no findings.</td></tr>
-<tr><td>Walkaround</td><td>Ran with <code>/simplify</code>: 5 small changes kept (one user lookup per query, simpler tests), no proposals. Run again after the Devin fix: nothing to change.</td></tr>
-<tr><td>Devin</td><td>Complete on <span class="numeral">8706d50</span>. Its first review raised one bug, which is fixed; <a href="https://github.com/BloomBooks/bloom-azure-functions/pull/93#discussion_r4980129935" target="_blank" rel="noopener">its thread</a> is resolved. The re-review marks it resolved and raises nothing new.</td></tr>
-<tr><td>Greptile</td><td>Complete on the first commit (<span class="numeral">8a36520</span>): "appears safe to merge", no comments. It has not reviewed the one-line fix in <span class="numeral">8706d50</span>, and it was not re-triggered for a fix that small.</td></tr>
-<tr><td>CI</td><td>Complete: <code>build</code> passed on <span class="numeral">8706d50</span>.</td></tr>
+<tr><td>Local review</td><td>Light sub-agent pass over this run's changes, in two parts: clean, no findings.</td></tr>
+<tr><td>Walkaround</td><td>Ran with <code>/simplify</code>: 1 change kept (the token lookup now reports a refusal itself, so <code>findBooks</code> no longer works it out again), no proposals.</td></tr>
+<tr><td>Devin</td><td>Complete on <span class="numeral">c754e54</span>: no bugs, nothing to investigate. Its one earlier bug stays resolved (<a href="https://github.com/BloomBooks/bloom-azure-functions/pull/93#discussion_r4980129935" target="_blank" rel="noopener">thread</a>).</td></tr>
+<tr><td>Greptile</td><td>Complete on <span class="numeral">c754e54</span> (re-triggered): "appears safe to merge; no actionable new issues".</td></tr>
+<tr><td>CI</td><td>Complete: <code>build</code> passed on <span class="numeral">c754e54</span>.</td></tr>
 </table>
 </div>
 
 <div class="card">
 <h2>Worth knowing</h2>
 <ul>
-<li><strong>Not checked live:</strong> a signed-in uploader getting their own full email from a real Parse server. No develop account's credentials were available to the agent, so only the unit tests (with Parse replaced) cover it. That path is what the Bloom editor's bulk upload depends on; the tester notes on the card ask for it once the change is on a server.</li>
-<li><strong>Emails are still exposed in two places that this PR leaves alone:</strong> <code>baseUrl</code> of books last uploaded by Bloom 5.x or earlier holds the uploader's email in its path, and Parse lets anyone read <code>_User.username</code>.</li>
-<li><strong>The Supabase port of the books function</strong> (<a href="https://github.com/BloomBooks/bloom-core-supabase/pull/21" target="_blank" rel="noopener">bloom-core-supabase PR 21</a>) copies the Azure code and needs the same change before production moves to it.</li>
-<li><strong>Collection editors and moderators</strong> will see <code>name@...</code> in the editor's upload collision dialog, where they used to see the other uploader's full address.</li>
-<li><strong>Three tests in <code>books/parseAdapters.test.ts</code> fail on master</strong> (the "handles empty query", "handles offset" and "handles count as false" cases expect no default limit). CI skips that file, so nothing flags them.</li>
+<li><strong>A Bloom 6.0 to 6.5 that holds an expired token</strong> will show no badges and "Unable to look up book records" until the user signs in again; Bloom master signs the user out and asks. On deployed master those queries succeed. The owner chose this over bulk upload reporting the user's own books as collisions.</li>
+<li><strong>Not checked live:</strong> a signed-in uploader getting their own full email from a real Parse server, because no develop account's credentials were available to the agent. Checked live against develop Parse: masked emails with no token, the 400 for a token that Parse refused, and the 403 for the <code>uploader</code> filter.</li>
+<li><strong>A <code>POST</code> with <code>uploader=</code> and a refused token</strong> still gets the 403 of the uploader filter, not the 400. No Bloom editor sends that parameter.</li>
+<li><strong>The unit-test user's login has no timeout</strong>, so a unit-test Parse server that accepts the connection and never answers would still hold a query open. A login that fails is handled.</li>
+<li><strong>Emails are still exposed in two places that this PR leaves alone:</strong> <code>baseUrl</code> of books last uploaded by Bloom 5.x or earlier, and Parse's <code>_User.username</code>. The Supabase port (<a href="https://github.com/BloomBooks/bloom-core-supabase/pull/21" target="_blank" rel="noopener">bloom-core-supabase PR 21</a>) needs the same change.</li>
+<li><strong>Three tests in <code>books/parseAdapters.test.ts</code> fail on master</strong> (they expect no default limit). CI skips that file, so nothing flags them.</li>
 </ul>
 </div>
 </div>
