@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preflight report: Books API hides uploader emails (BL-17460, PR 93)</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#faf7f2;color:#26221d;font:16px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif;padding:28px 20px}
+h1,h2,h3{font-family:Georgia,"Times New Roman",serif;font-weight:600;line-height:1.25}
+h1{font-size:1.7rem;margin-bottom:8px}
+h2{font-size:1.2rem;margin-bottom:10px}
+h3{font-size:1rem;margin:14px 0 4px}
+p{margin:0 0 10px}
+ul{margin:0 0 10px 20px}
+li{margin-bottom:6px}
+a{color:#1d5f8a}
+code{font-family:ui-monospace,Consolas,monospace;font-size:.9em;background:#f1ece3;padding:1px 4px;border-radius:3px}
+.wrap{max-width:1180px;margin:0 auto}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.chip{border:1px solid #d9d2c5;background:#fff;border-radius:999px;padding:3px 12px;font-size:.88rem}
+.chip a{text-decoration:none}
+.grid{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:20px;margin-top:18px}
+.grid>*{min-width:0}
+.card{background:#fff;border:1px solid #e2dbce;border-radius:8px;padding:18px 20px;margin-bottom:18px}
+table{width:100%;border-collapse:collapse;font-size:.94rem}
+th,td{text-align:left;vertical-align:top;padding:7px 8px;border-bottom:1px solid #eee7da}
+th{font-weight:600}
+.numeral{font-family:ui-monospace,Consolas,monospace;font-variant-numeric:tabular-nums}
+.ok{color:#2c6e3f;font-weight:600}.warn{color:#9a5b00;font-weight:600}
+@media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Books API hides uploader emails (BL-17460)</h1>
+<p>Preflight ran on branch <code>BL-17460-books-hide-emails</code> of bloom-azure-functions and ended on commit <span class="numeral">8706d50</span>. The gate, CI and Devin are clean; nothing waits on a decision.</p>
+<div class="chips">
+<!-- pr-state:begin --><span class="chip" data-pr-state="draft">Draft PR</span><!-- pr-state:end -->
+<span class="chip">Mergeable, up to date with master</span>
+<span class="chip">Devin and CI quiet; Greptile reviewed the first commit only</span>
+<span class="chip">0 decisions waiting</span>
+</div>
+<div class="chips">
+<span class="chip"><a href="https://github.com/BloomBooks/bloom-azure-functions/pull/93" target="_blank" rel="noopener">PR #93</a></span>
+<span class="chip"><a href="https://github.com/BloomBooks/bloom-azure-functions/pull/93/files" target="_blank" rel="noopener">Files changed</a></span>
+<span class="chip"><a href="https://github.com/BloomBooks/bloom-azure-functions/pull/93/commits" target="_blank" rel="noopener">Commits</a></span>
+<span class="chip"><a href="https://issues.bloomlibrary.org/youtrack/issue/BL-17460" target="_blank" rel="noopener">BL-17460</a></span>
+<span class="chip"><a href="https://devinreview.com/BloomBooks/bloom-azure-functions/pull/93" target="_blank" rel="noopener">Devin review</a></span>
+</div>
+
+<div class="grid">
+<div>
+<div class="card">
+<h2>What this PR is about</h2>
+<h3>Problem</h3>
+<p>The Books API gives out the email address of every book's uploader. <code>POST /v1/books</code> (which the Bloom editor uses for its Bloom Library status badges and before an upload), <code>GET /v1/books</code> and <code>GET /v1/books/{id}</code> all return the full address in <code>uploader.email</code>, to anyone, with no sign-in. The <code>uploader</code> query parameter also lets anyone ask which books go with an email address.</p>
+<h3>What the PR does</h3>
+<ul>
+<li><strong>Other people's emails are masked.</strong> On master, <code>uploader.email</code> is always the full address. With this PR, it will be the masked form <code>name@...</code>, unless the request's <code>Authentication-Token</code> belongs to the book's uploader.</li>
+<li><strong>The user's own books keep the full email.</strong> The Bloom editor (6.0 and later) finds the user's own copy of a book by its full email, so a signed-in user still gets their own address, and every record still has its <code>uploader</code> object.</li>
+<li><strong>A bad token is not an error.</strong> On master, queries ignore the token. With this PR, a query with a missing, invalid or expired token will get status 200 with every email masked.</li>
+<li><strong>Few extra requests to Parse.</strong> New: no token is validated when the query finds no books, and a valid token is remembered for five minutes.</li>
+<li><strong>The <code>uploader</code> filter is limited to the user's own email.</strong> On master, it takes any list of addresses. With this PR, any value but the signed-in user's own email will get 403. No installed client uses it.</li>
+</ul>
+</div>
+
+<div class="card">
+<h2>Quality gate</h2>
+<table>
+<tr><th>Check</th><th>Result</th></tr>
+<tr><td>Typecheck (<code>tsc --noEmit</code>)</td><td><span class="ok">Pass</span></td></tr>
+<tr><td>Lint (eslint, <code>books</code>)</td><td><span class="ok">Pass</span>, <span class="numeral">0</span> errors, <span class="numeral">4</span> warnings that master already has</td></tr>
+<tr><td>Merge with master</td><td><span class="ok">Already up to date</span></td></tr>
+<tr><td>TypeScript tests (jest), the four <code>books</code> test files</td><td><span class="numeral">30 passed, 3 failed</span>. <span class="warn">The 3 failures are on master too</span> and are not caused by this PR (see Worth knowing). All <span class="numeral">8</span> tests of <code>books/index.test.ts</code> pass.</td></tr>
+<tr><td>CI <code>build</code> (runs <code>test:ci</code>)</td><td><span class="ok">Pass</span> on <span class="numeral">8706d50</span></td></tr>
+<tr><td>Other stacks</td><td>N/A: this repo has only TypeScript. The rest of the jest suite was not run locally, because it calls live Parse and S3 and the diff does not reach it.</td></tr>
+</table>
+</div>
+
+<div class="card">
+<h2>What changed this run</h2>
+<p>This was the first run. It committed the masking change with its tests, opened the draft PR, and added one fix for Devin's finding: a count-only language query with an <code>uploader</code> now goes through the uploader check. <a href="https://github.com/BloomBooks/bloom-azure-functions/pull/93/commits" target="_blank" rel="noopener">Commits</a>.</p>
+</div>
+
+<div class="card">
+<h2>Reviewer outcomes</h2>
+<table>
+<tr><th>Reviewer</th><th>Outcome</th></tr>
+<tr><td>Local review</td><td>Light sub-agent pass: clean, no findings.</td></tr>
+<tr><td>Walkaround</td><td>Ran with <code>/simplify</code>: 5 small changes kept (one user lookup per query, simpler tests), no proposals. Run again after the Devin fix: nothing to change.</td></tr>
+<tr><td>Devin</td><td>Complete on <span class="numeral">8706d50</span>. Its first review raised one bug, which is fixed; <a href="https://github.com/BloomBooks/bloom-azure-functions/pull/93#discussion_r4980129935" target="_blank" rel="noopener">its thread</a> is resolved. The re-review marks it resolved and raises nothing new.</td></tr>
+<tr><td>Greptile</td><td>Complete on the first commit (<span class="numeral">8a36520</span>): "appears safe to merge", no comments. It has not reviewed the one-line fix in <span class="numeral">8706d50</span>, and it was not re-triggered for a fix that small.</td></tr>
+<tr><td>CI</td><td>Complete: <code>build</code> passed on <span class="numeral">8706d50</span>.</td></tr>
+</table>
+</div>
+
+<div class="card">
+<h2>Worth knowing</h2>
+<ul>
+<li><strong>Not checked live:</strong> a signed-in uploader getting their own full email from a real Parse server. No develop account's credentials were available to the agent, so only the unit tests (with Parse replaced) cover it. That path is what the Bloom editor's bulk upload depends on; the tester notes on the card ask for it once the change is on a server.</li>
+<li><strong>Emails are still exposed in two places that this PR leaves alone:</strong> <code>baseUrl</code> of books last uploaded by Bloom 5.x or earlier holds the uploader's email in its path, and Parse lets anyone read <code>_User.username</code>.</li>
+<li><strong>The Supabase port of the books function</strong> (<a href="https://github.com/BloomBooks/bloom-core-supabase/pull/21" target="_blank" rel="noopener">bloom-core-supabase PR 21</a>) copies the Azure code and needs the same change before production moves to it.</li>
+<li><strong>Collection editors and moderators</strong> will see <code>name@...</code> in the editor's upload collision dialog, where they used to see the other uploader's full address.</li>
+<li><strong>Three tests in <code>books/parseAdapters.test.ts</code> fail on master</strong> (the "handles empty query", "handles offset" and "handles count as false" cases expect no default limit). CI skips that file, so nothing flags them.</li>
+</ul>
+</div>
+</div>
+
+<div>
+<div class="card">
+<h2>Open decisions</h2>
+<p>None. The PR is a draft, ready for the developer's own review.</p>
+</div>
+</div>
+</div>
+</div>
+</body>
+</html>
