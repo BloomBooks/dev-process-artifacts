@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Preflight: sillsdev/solid PR 45, large records display quickly</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#faf8f3;color:#2a2722;font:15px/1.55 -apple-system,"Segoe UI",Roboto,sans-serif;padding:24px}
+h1,h2,h3{font-family:Georgia,"Times New Roman",serif;font-weight:600}
+h1{font-size:22px;margin-bottom:6px}
+h2{font-size:18px;margin-bottom:10px}
+h3{font-size:15px;margin:12px 0 4px}
+p,ul{margin-bottom:8px}
+ul{padding-left:20px}
+a{color:#1f5f8b}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.chip{border:1px solid #d8d2c4;background:#fff;border-radius:12px;padding:2px 10px;font-size:13px}
+.grid{display:grid;grid-template-columns:3fr 2fr;gap:20px;margin-top:16px}
+.grid>div{min-width:0}
+.card{background:#fff;border:1px solid #e2dccf;border-radius:8px;padding:16px;margin-bottom:16px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+td,th{border-bottom:1px solid #eee7da;padding:6px 8px;text-align:left;vertical-align:top}
+.numeral{font-family:Consolas,monospace;font-variant-numeric:tabular-nums}
+.rec{font-weight:600;color:#1f5f8b}
+@media (max-width:900px){.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<h1>Large records display quickly (issue 44)</h1>
+<p>Preflight run on branch <code>issue-44-slow-record-display</code> at <span class="numeral">290436f</span>: gates green, Devin and CI clean, three decisions waiting.</p>
+<div class="chips">
+<!-- pr-state:begin --><span class="chip" data-pr-state="draft">Draft PR</span><!-- pr-state:end -->
+<span class="chip">Mergeable</span>
+<span class="chip">Bots quiet</span>
+<span class="chip">3 decisions waiting</span>
+</div>
+<div class="chips">
+<a class="chip" href="https://github.com/sillsdev/solid/pull/45" target="_blank" rel="noopener">PR #45</a>
+<a class="chip" href="https://github.com/sillsdev/solid/pull/45/files" target="_blank" rel="noopener">Files changed</a>
+<a class="chip" href="https://github.com/sillsdev/solid/pull/45/commits" target="_blank" rel="noopener">Commits</a>
+<a class="chip" href="https://github.com/sillsdev/solid/issues/44" target="_blank" rel="noopener">Issue #44</a>
+<a class="chip" href="https://devinreview.com/sillsdev/solid/pull/45" target="_blank" rel="noopener">Devin review</a>
+</div>
+
+<div class="grid">
+<div>
+<div class="card">
+<h2>What this PR is about</h2>
+<h3>Problem</h3>
+<p>Solid could take 30 seconds or more to draw a record on a large file, when the file opened, when the filter changed and when a search moved to a record, because each of those redraws the record in the editor pane.</p>
+<h3>Cause</h3>
+<p>On main, <code>RecordFormatter.FormatRich</code> fills a RichTextBox with several <code>AppendText</code> calls per field, and each call costs time proportional to the text already in the box. So a record's display time grows with the square of its length: 501 fields took 0.4 s, 5,001 took 7.4 s, and 10,000 took 26.6 s. The number of markers, the number of records, the marker list, filtering and search were all measured and are not slow.</p>
+<h3>What the PR does</h3>
+<ul>
+<li>On main, <code>FormatRich</code> appends each run of text to the box. With this PR, it builds the record as one RTF document in memory with the new <a href="https://github.com/sillsdev/solid/blob/290436f292218c9cdcdbb41f2ee8869b450e5904/src/SolidGui/Model/RtfBuilder.cs#L14" target="_blank" rel="noopener"><code>RtfBuilder</code></a> and assigns it once; a 10,000-field record will display in about a quarter of a second.</li>
+<li>On main, <code>FormatRich</code> looks up a marker's font once per field. With this PR, it looks it up once per marker for each display.</li>
+<li>On main, the editor renders into a hidden second box and copies its RTF into the visible one. With this PR, the hidden box is gone and <code>FormatRich</code> renders straight into the visible box.</li>
+<li>On main, the tab stop comes from a static field that the previous display set, so the first record after switching between tree and flat view gets the other view's tab stop. With this PR, the tab stop always matches the current view.</li>
+<li>New: <code>AGENTS.md</code> declares the repository's GitHub issues as its tracker.</li>
+</ul>
+</div>
+
+<div class="card">
+<h2>Quality gate</h2>
+<table>
+<tr><th>Check</th><th>Result</th></tr>
+<tr><td>Build (.NET 8)</td><td>passed</td></tr>
+<tr><td>C# tests related to the change (NUnit)</td><td><span class="numeral">7 passed · 0 failed</span>, at HEAD</td></tr>
+<tr><td>C# whole suite</td><td>not run by preflight. An earlier run in this session gave <span class="numeral">240 passed · 2 failed · 7 skipped</span>; the 2 failures are <code>ExportLiftTests</code> writing-system tests that fail the same way on main. CI's test job passed.</td></tr>
+<tr><td>Lint, typecheck (TypeScript)</td><td>N/A: no TypeScript in this repo</td></tr>
+<tr><td>Merge with main</td><td>already up to date</td></tr>
+</table>
+</div>
+
+<div class="card">
+<h2>What changed this run</h2>
+<p>Committed the fix with its tests, applied the walkaround's simplifications (removed the hidden buffer box, the static tab position and an unused font, and made the RTF leaner), added a test of the tab stop per view, opened the draft PR and posted test ideas on the issue. See the <a href="https://github.com/sillsdev/solid/pull/45/commits" target="_blank" rel="noopener">commit list</a>.</p>
+</div>
+
+<div class="card">
+<h2>Reviewer outcomes</h2>
+<table>
+<tr><td>Local review (light sub-agent pass)</td><td>clean, no findings</td></tr>
+<tr><td>Walkaround and /simplify</td><td>6 changes kept (the hidden buffer box, the static tab position and the unused <code>_underlined</code> font removed; the RTF builder writes no empty groups and builds each run's format once; a history comment in a test rewritten); 1 proposal, in the decisions</td></tr>
+<tr><td><a href="https://devinreview.com/sillsdev/solid/pull/45" target="_blank" rel="noopener">Devin</a></td><td>complete at <span class="numeral">290436f</span>: no bugs, nothing to investigate, one informational note</td></tr>
+<tr><td>CI</td><td>complete: 2 of 2 checks pass</td></tr>
+<tr><td>Other review bots</td><td>none on this repository</td></tr>
+</table>
+</div>
+
+<div class="card">
+<h2>Worth knowing</h2>
+<ul>
+<li>The fix has not been tried on the reporter's own file, which nobody has shared; the slowness was reproduced with generated files of large records.</li>
+</ul>
+</div>
+</div>
+
+<div>
+<div class="card">
+<h2>Open decisions</h2>
+<p>Answer these in the Claude chat for this session.</p>
+
+<section data-decision class="card">
+<h3>Cache fonts inside <code>SfmEditorPM.FontForMarker</code>?</h3>
+<p><a href="https://github.com/sillsdev/solid/blob/290436f292218c9cdcdbb41f2ee8869b450e5904/src/SolidGui/SfmEditorPM.cs#L206" target="_blank" rel="noopener"><code>FontForMarker</code></a> creates a new <code>Font</code> on every call and never disposes it. This PR calls it once per marker per display instead of once per field, but each display still leaks one Font per marker. Caching inside <code>FontForMarker</code> would stop the leak, but the cache must be cleared whenever a marker's writing system or font settings change.</p>
+<ul>
+<li><span class="rec">Recommended: a separate issue.</span> The leak was there before this PR and this PR makes it smaller; the cache's clearing rules deserve their own review. About 20 lines.</li>
+<li>Do it in this PR. Risk: a stale font after the user changes a marker's writing system, if a clearing point is missed.</li>
+</ul>
+</section>
+
+<section data-decision class="card">
+<h3>Keep <code>AGENTS.md</code> in this PR?</h3>
+<p>The new <code>AGENTS.md</code> declares the repository's GitHub issues as its tracker, which preflight needs. The altitude reviewer pointed out that it is unrelated to the speed fix.</p>
+<ul>
+<li><span class="rec">Recommended: keep it here.</span> It is 12 lines that touch no code, and the commit message names it.</li>
+<li>Move it to its own PR.</li>
+</ul>
+</section>
+
+<section data-decision class="card">
+<h3>File an issue for the first record getting record id 0?</h3>
+<p><a href="https://github.com/sillsdev/solid/blob/290436f292218c9cdcdbb41f2ee8869b450e5904/src/SolidGui/Model/SfmDictionary.cs#L247" target="_blank" rel="noopener"><code>SfmLexEntry.ResetCounter()</code></a> sets the counter to 0, so the first record of a file gets record id 0. If that record has any warning, the guard in <a href="https://github.com/sillsdev/solid/blob/290436f292218c9cdcdbb41f2ee8869b450e5904/src/SolidGui/Engine/ReportEntry.cs#L26" target="_blank" rel="noopener"><code>ReportEntry</code></a> throws, and the file opens with no records and no error shown. This was found while reproducing issue 44 and is not fixed by this PR.</p>
+<ul>
+<li><span class="rec">Recommended: file a GitHub issue</span> with the steps, so it can be fixed separately.</li>
+<li>Fix it in this PR.</li>
+<li>Do nothing.</li>
+</ul>
+</section>
+</div>
+</div>
+</div>
+</body>
+</html>
