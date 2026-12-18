@@ -35,13 +35,13 @@ th { border-top: none; font-weight: 600; }
 </head>
 <body>
 <header>
-<h1>Preflight report: Draw the launcher icons and the QR code with SkiaSharp (BL-15892)</h1>
-<p>The run carried out the developer's answer on the picture replies, and every gate and reviewer is clean at <code>e679314baa</code>. One question waits for the developer: master's new plan picks Magick.NET, not SkiaSharp, for Bloom's image work.</p>
+<h1>Preflight report: Take the JPEG line-art check out of its dialog, and send picture replies as exact bytes (BL-15892)</h1>
+<p>The run carried out the developer's answer: SkiaSharp is out of the PR, and what is left needs no image library. Every gate and reviewer is clean at <code>e85029182e</code>, and nothing waits for the developer.</p>
 <div class="chips">
 <!-- pr-state:begin --><span class="chip" data-pr-state="draft">Draft PR</span><!-- pr-state:end -->
 <span class="chip">Mergeable, no conflicts</span>
 <span class="chip">Bots quiet</span>
-<span class="chip wait">1 decision waiting</span>
+<span class="chip">No decisions waiting</span>
 </div>
 <div class="chips">
 <span class="chip"><a href="https://github.com/BloomBooks/BloomDesktop/pull/9310" target="_blank" rel="noopener">PR #9310</a></span>
@@ -57,18 +57,14 @@ th { border-top: none; font-weight: 600; }
 <section class="card">
 <h2>What this PR is about</h2>
 <h3>Purpose</h3>
-<p>Bloom is to run on Linux and macOS as well as Windows. System.Drawing (GDI+) works only on Windows, so Bloom's own picture code has to stop using it. This PR is the first slice of that work: it moves two small pieces of pixel work to SkiaSharp, which runs on all three systems, and it gives a third piece, the check behind the JPEG Warning box, a class and tests of its own.</p>
-<p>Nothing that a user does changes. Two pictures that Bloom makes come out slightly different: the badge's QR code has smooth-edged dots, and the launcher icons lose a partly transparent fringe.</p>
+<p>Bloom is to run on Linux and macOS as well as Windows, so its own picture code has to stop depending on System.Drawing and Windows Forms. The team's plan on master (<code>docs/winforms-dependencies/PLAN.md</code>) does that with Magick.NET. This PR makes the small changes that help whichever library Bloom ends up using: it takes the check behind the JPEG Warning box out of its Windows Forms dialog, it makes Bloom's picture replies send exactly the bytes they are given, and it keeps the language page's address in one place.</p>
+<p>Nothing that a user does changes, apart from the QR code reply no longer carrying 2 MB of zeros.</p>
 <h3>What the PR does</h3>
 <ul>
-<li><strong>Reading App Builder launcher icons.</strong> On master, GDI+ decodes the chosen icon and draws its seven sizes. With this PR, Skia does both. A file that is not a picture will still stop the build with the error that names the file (BL-16467).</li>
-<li><strong>The QR code of the "Made with Bloom" badge.</strong> On master, QRCoder's System.Drawing renderer draws the code, and Bloom then paints the red finder centers and the logo onto that bitmap. With this PR, the new <code>LanguageQrCode</code> draws QRCoder's module matrix itself with Skia, in the same style. The drawing code moves out of <code>BookStorage</code>.</li>
-<li><strong>The check behind the JPEG Warning box.</strong> On master, <code>JpegWarningDialog</code>, a Windows Forms dialog, holds the code that samples three rows of the loaded picture to decide whether a JPEG looks like line art. With this PR, that code is in the new <code>JpegLineArtDetector</code>, which has tests. It samples the same rows of the same System.Drawing bitmap with the same thresholds, so it gives the same answers. It is not on Skia yet: both callers hold the picture that libpalaso decoded and turned upright, and reading the JPEG's file again with Skia was slower and had to rebuild that picture (commit <a href="https://github.com/BloomBooks/BloomDesktop/commit/008db4a832" target="_blank" rel="noopener"><code>008db4a832</code></a> has that version). The check will move to Skia in the later slice in which Bloom's own code loads pictures.</li>
-<li><strong>Replies made of a picture's bytes.</strong> On master, <code>RequestInfo.ReplyWithStreamContent</code> takes a stream and a length, reads the stream once into a buffer of that length and sends the whole buffer, so the <code>collection/qrCode</code> endpoint, whose overload gave 2 MB, replies with the PNG followed by zeros. With this PR, <code>ReplyWithBytes(byte[], string)</code> replaces it and sends exactly the bytes that it is given. Its five callers pass the bytes that they already hold, and the stream overloads are gone.</li>
-<li><strong>The language page's address.</strong> On master, the QR code, the badge link and the Reading App Builder project each build <code>https://bloomlibrary.org/language:&lt;code&gt;</code> themselves. With this PR, all three get it from the new <code>BloomLibraryUrls.LanguagePageUrl</code>. The address is the same.</li>
-<li><strong>New: <code>SkiaUtils</code></strong>, with the decode, resize and PNG-encode helpers that the icon and QR code ports share.</li>
-<li><strong>The installer leaves out native libraries' symbol files.</strong> On master, <code>build/Bloom.proj</code> copies everything under the two <code>runtimes</code> folders into the installer. SkiaSharp ships a 101 MB <code>libSkiaSharp.pdb</code>, so with this PR those file lists exclude <code>*.pdb</code>.</li>
-<li><strong>Not in this PR: font lookups.</strong> Skia reports typographic family names where GDI+ reports the legacy ones (90 of 534 font files differ on the development machine). So the font lookups stay on GDI+ and WPF in this PR, and will be a slice of their own under BL-15892, with its own PR, that keeps today's family names.</li>
+<li><strong>The check behind the JPEG Warning box.</strong> On master, <code>JpegWarningDialog</code>, a Windows Forms dialog, holds the code that samples three rows of the loaded picture to decide whether a JPEG looks like line art. With this PR, that code is in the new <code>JpegLineArtDetector</code>, which has tests. It gives the same answers from the same System.Drawing bitmap, and the dialog only shows the box.</li>
+<li><strong>Replies made of a picture's bytes.</strong> On master, <code>RequestInfo.ReplyWithStreamContent</code> takes a stream and a length and sends a whole buffer of that length, so the <code>collection/qrCode</code> endpoint replies with the PNG followed by zeros up to 2 MB. With this PR, <code>ReplyWithBytes(byte[], string)</code> replaces it and sends exactly the bytes that it is given; the four callers that hold a GDI+ picture go through the new <code>ApiRequest.ReplyWithPng</code>.</li>
+<li><strong>The language page's address.</strong> On master, the badge's QR code, the badge's link and the Reading App Builder About text each build <code>https://bloomlibrary.org/language:&lt;code&gt;</code> themselves. With this PR, all three get it from the new <code>BloomLibraryUrls.LanguagePageUrl</code>. The address is the same.</li>
+<li><strong>Not in this PR: the launcher icons, the QR code drawing and the font lookups.</strong> They stay on master's GDI+ code; the icons and QR code will move with Magick.NET, and the font lookups will be a slice of their own under BL-15892 that keeps today's family names.</li>
 </ul>
 </section>
 
@@ -78,64 +74,36 @@ th { border-top: none; font-weight: 600; }
 <tr><th>Check</th><th>Result</th></tr>
 <tr><td>C# build (the compiler is the type check)</td><td><span class="pass">pass</span>, <span class="numeral">0 errors, 0 warnings</span></td></tr>
 <tr><td>C# formatting (csharpier, also run by the commit hook)</td><td><span class="pass">pass</span></td></tr>
-<tr><td>Merge with master</td><td><span class="pass">mergeable, no conflicts</span>. Master was merged in again during this run, and the branch is not behind it.</td></tr>
-<tr><td>C# tests related to the change (<code>dotnet test</code> with a filter, at <code>e679314baa</code>)</td><td><span class="pass">pass</span>, <span class="numeral">1267 passed · 0 failed · 0 skipped</span>, including the opt-in real Reading App Builder build. The whole C# suite was not run; the nightly runs it.</td></tr>
-<tr><td>Repo check: e2e specs at the nightly's window size</td><td><span class="pass">pass</span>, <span class="numeral">4 passed</span> in <code>jpg-line-drawing-warning.spec.ts</code> and <code>add-jpg-photograph.spec.ts</code>, headless, at <code>e679314baa</code>.</td></tr>
+<tr><td>Merge with master</td><td><span class="pass">mergeable, no conflicts</span>. The branch is not behind master.</td></tr>
+<tr><td>C# tests related to the change (<code>dotnet test</code> with a filter)</td><td><span class="pass">pass</span>, <span class="numeral">915 passed · 0 failed · 0 skipped</span> at <code>e85029182e</code>. Before the walkaround's cleanups, which touched no Reading App Builder code, a wider run passed <span class="numeral">1156</span>, including the opt-in real Reading App Builder build. The whole C# suite was not run; the nightly runs it.</td></tr>
+<tr><td>Repo check: e2e specs at the nightly's window size</td><td><span class="pass">pass</span>, <span class="numeral">4 passed</span> in <code>jpg-line-drawing-warning.spec.ts</code> and <code>add-jpg-photograph.spec.ts</code>, headless, at <code>e85029182e</code>.</td></tr>
 <tr><td>TypeScript type check, lint and tests (vitest)</td><td>not run: the only TypeScript in the diff is three comments in e2e files, and those files ran in the check above.</td></tr>
 </table>
 </section>
 
 <section class="card">
 <h2>What changed this run</h2>
-<p>This run replaced <code>ReplyWithStreamContent</code> with <code>ReplyWithBytes</code>, as the developer chose, moved the language page's address into <code>BloomLibraryUrls</code>, and merged master. See the <a href="https://github.com/BloomBooks/BloomDesktop/pull/9310/commits" target="_blank" rel="noopener">commit list</a>.</p>
+<p>This run took SkiaSharp out, as the developer chose: the launcher icons and the QR code are back on master's code, and the line-art tests draw with System.Drawing. The walkaround then added <code>ApiRequest.ReplyWithPng</code>, kept the line-art check's rows as ARGB ints, and moved <code>ApiTest.GetBytes</code> onto <code>WebClientWithTimeout</code>. The card's test-ideas comment now says there is nothing new to test. See the <a href="https://github.com/BloomBooks/BloomDesktop/pull/9310/commits" target="_blank" rel="noopener">commit list</a>.</p>
 </section>
 
 <section class="card">
 <h2>Reviewer outcomes</h2>
 <table>
 <tr><th>Reviewer</th><th>Outcome</th></tr>
-<tr><td>Local review</td><td>Light sub-agent pass over the <code>ReplyWithBytes</code> change: clean, no findings.</td></tr>
-<tr><td>Walkaround with <code>/simplify</code></td><td>3 changes, 0 proposals: an unused <code>using</code> removed, a <code>ReplyWithPng</code> helper for the three collection replies, and the language page's address moved to <code>BloomLibraryUrls</code>. Skipped: merging <code>ReplyWithBytes</code> into <code>RequestInfo</code>'s private <code>WriteOutput</code>, because that would change how every API text reply is sent, which is outside this PR.</td></tr>
-<tr><td>Devin</td><td>Complete. Its review of <code>e679314baa</code> raises nothing new and keeps its two earlier bugs, both fixed, marked as resolved (<a href="https://github.com/BloomBooks/BloomDesktop/pull/9310#issuecomment-7823897039" target="_blank" rel="noopener">log</a>).</td></tr>
-<tr><td>Greptile</td><td>Complete for <code>e679314baa</code>: no new findings (<a href="https://github.com/BloomBooks/BloomDesktop/pull/9310#issuecomment-7822217099" target="_blank" rel="noopener">summary</a>).</td></tr>
-<tr><td>CI</td><td>Complete: <code>pr-automation</code> and the Greptile Review check passed. This repository runs no build or test check on a PR.</td></tr>
+<tr><td>Local review</td><td>Light sub-agent pass over the SkiaSharp removal: clean, no findings.</td></tr>
+<tr><td>Walkaround with <code>/simplify</code></td><td>4 changes, 0 proposals: <code>ApiRequest.ReplyWithPng</code> shared by both controllers, ARGB-int rows in the line-art check (a wide photo's rows stay off the large object heap), a stale comment there corrected, and <code>ApiTest.GetBytes</code> on <code>WebClientWithTimeout</code>. Skipped: dropping the QR endpoint test's sanity checks, inlining a request-test helper, deleting a commented-out line that predates the PR, a <code>utmSource</code> parameter, and a two-color gradient in the line-art test, which gave too few colors and failed.</td></tr>
+<tr><td>Devin</td><td>Complete. Its full re-review of <code>e85029182e</code> raises nothing new and keeps its two earlier bugs, both fixed, marked as resolved (<a href="https://github.com/BloomBooks/BloomDesktop/pull/9310#issuecomment-7823897039" target="_blank" rel="noopener">log</a>).</td></tr>
+<tr><td>Greptile</td><td>Complete for <code>e85029182e</code>, after an attributed re-trigger: no new findings (<a href="https://github.com/BloomBooks/BloomDesktop/pull/9310#issuecomment-7822217099" target="_blank" rel="noopener">summary</a>).</td></tr>
+<tr><td>CI</td><td>Complete: <code>pr-automation</code> passed. This repository runs no build or test check on a PR.</td></tr>
 <tr><td>Reviewable</td><td>No discussion waits on the agent; the files wait for a human reviewer.</td></tr>
 </table>
-</section>
-
-<section class="card">
-<h2>Worth knowing</h2>
-<ul>
-<li>No installer build was made. A release build for <code>win-x64</code> succeeds, and the exclusion of <code>libSkiaSharp.pdb</code> was checked in a scratch MSBuild project. The installer will grow by about 13 MB for each architecture.</li>
-<li>The first book selection of a session now loads <code>libSkiaSharp.dll</code>, because bringing a book up to date writes its QR code. The cost on a slow machine has not been measured.</li>
-<li>How the QR code and the launcher icons look is for a person to judge; the PR description has the before and after pictures, and the card has the test ideas.</li>
-</ul>
 </section>
 </div>
 
 <div>
 <section class="card">
 <h2>Open decisions</h2>
-<p>This is answered in the developer's Claude chat, where the same question is shown as a form. This page has nothing to fill in.</p>
-</section>
-<section data-decision class="card decision">
-<h3>Master's new plan says Bloom will use Magick.NET alone for image work. What should happen to this PR's SkiaSharp code?</h3>
-<p>John Hatton's <code>docs/winforms-dependencies/PLAN.md</code>, merged into master on 2026-12-17, ran 19 images through today's code, Magick.NET and SkiaSharp. It concludes: &quot;So Bloom uses Magick.NET alone.&quot; Magick.NET matches <code>gm.exe</code>'s output, keeps 4-bit and 8-bit PNG palettes, keeps a JPEG's quality settings, and reads TIFF; SkiaSharp does none of these. Its suggested order is Magick.NET for all image work, then a Bloom copy of PalasoImage called <code>BloomImage</code>. It notes that Magick.NET's native DLL carries eleven LGPL libraries, so Bloom must ship its notices and make their source available.</p>
-<p>This PR adds SkiaSharp 4.159.0 and uses it in two places: the Reading App Builder launcher icons (<code>RabProjectService</code>) and the badge's QR code (<code>LanguageQrCode</code>), through <code>SkiaUtils</code>. Neither needs anything that the plan found missing in SkiaSharp: the icons are PNGs, and the QR code is drawn from nothing. However, two libraries means two sets of differences from today's output, which the plan wants to avoid.</p>
-<p>The rest of the PR needs no image library: the JPEG check moved into <code>JpegLineArtDetector</code> with tests, <code>ReplyWithBytes</code>, the language page's address in <code>BloomLibraryUrls</code>, and the installer's <code>*.pdb</code> exclusion. Magick.NET is not yet a dependency on master.</p>
-<ul class="options">
-<li><strong>Keep only the parts that need no library</strong> <span class="rec">recommended</span>
-<div>Recommended because those parts help whichever library Bloom uses, and the launcher icons and QR code can then move to Magick.NET in the PR that brings Magick.NET in with its licence notices, as the plan's first step. The SkiaSharp ports stay in the branch history for reference.</div>
-<div class="meta">Risk: low (the launcher icons and the QR code go back to master's GDI+ code, which is known to work; the gap is that those two stay Windows-only for now). Code: about <span class="numeral">550</span> lines (mostly removal: SkiaUtils, LanguageQrCode, their tests and the SkiaSharp reference go (about 500 lines); RabProjectService, BookStorage, RabLauncherIconTests and build/Bloom.proj go back to master's versions, keeping BloomLibraryUrls.LanguagePageUrl).</div></li>
-<li><strong>Port the two to Magick.NET, in this PR</strong>
-<div>The icons and the QR code would leave System.Drawing now, with the library that the plan chose, and this PR would bring Magick.NET into Bloom.</div>
-<div class="meta">Risk: medium (first use of Magick.NET in Bloom: the installer must ship its native DLL, its Notice.txt and the LGPL source offer, and the QR code's drawing would be written a second time). Code: about <span class="numeral">400</span> lines (SkiaUtils, LanguageQrCode and RabProjectService rewritten for Magick.NET, their tests adjusted, BloomExe.csproj and build/Bloom.proj changed for the new package and its notices).</div></li>
-<li><strong>Keep SkiaSharp; raise it with John</strong>
-<div>The two ports work and are tested, and neither needs what SkiaSharp lacks. You would ask John whether a second library is acceptable for drawing, as opposed to re-saving users' pictures.</div>
-<div class="meta">Risk: low (no code changes; the gap is that the PR goes against the plan as written until John agrees). Code: about <span class="numeral">0</span> lines (none).</div></li>
-<li><strong>Leave as is</strong>
-<div>The PR keeps SkiaSharp for the launcher icons and the QR code, and its description keeps saying that the choice of library is open.</div></li>
-</ul>
+<p>None. The PR is a draft, ready for the developer's own review.</p>
 </section>
 </div>
 </main>
