@@ -28,12 +28,12 @@ td,th{border-bottom:1px solid #eee7da;padding:6px 8px;text-align:left;vertical-a
 </head>
 <body>
 <h1>Large records display quickly (issue 44)</h1>
-<p>Preflight run on branch <code>issue-44-slow-record-display</code> at <span class="numeral">290436f</span>: gates green, Devin and CI clean, three decisions waiting.</p>
+<p>Preflight run on branch <code>issue-44-slow-record-display</code> at <span class="numeral">6f00365</span>: gates green, CI passes, Devin's one finding fixed for reopening a dictionary, four decisions waiting.</p>
 <div class="chips">
 <!-- pr-state:begin --><span class="chip" data-pr-state="draft">Draft PR</span><!-- pr-state:end -->
 <span class="chip">Mergeable</span>
 <span class="chip">Bots quiet</span>
-<span class="chip">3 decisions waiting</span>
+<span class="chip">4 decisions waiting</span>
 </div>
 <div class="chips">
 <a class="chip" href="https://github.com/sillsdev/solid/pull/45" target="_blank" rel="noopener">PR #45</a>
@@ -48,15 +48,14 @@ td,th{border-bottom:1px solid #eee7da;padding:6px 8px;text-align:left;vertical-a
 <div class="card">
 <h2>What this PR is about</h2>
 <h3>Problem</h3>
-<p>Solid could take 30 seconds or more to draw a record on a large file, when the file opened, when the filter changed and when a search moved to a record, because each of those redraws the record in the editor pane.</p>
+<p>Solid could take 30 seconds or more to show a record: on opening the file, on changing the filter and on moving to another record. Opening the reporter's file also spent 32 seconds building the marker list.</p>
 <h3>Cause</h3>
-<p>On main, <code>RecordFormatter.FormatRich</code> fills a RichTextBox with several <code>AppendText</code> calls per field, and each call costs time proportional to the text already in the box. So a record's display time grows with the square of its length: 501 fields took 0.4 s, 5,001 took 7.4 s, and 10,000 took 26.6 s. The number of markers, the number of records, the marker list, filtering and search were all measured and are not slow.</p>
+<p>Two separate costs. First, Solid looks up the writing system of each marker for its font and for the marker list, and every lookup in SIL's <code>GlobalWritingSystemRepository</code> lists and checks every <code>.ldml</code> file in the shared writing system folder; the reporter has 280 there, so each lookup took 330&ndash;700 ms and each record 7&ndash;13 s (her <a href="https://github.com/sillsdev/solid/pull/46" target="_blank" rel="noopener">timing log</a>). Second, <code>FormatRich</code> filled the box with one <code>AppendText</code> per piece of text, which takes time proportional to the square of a record's length: 10,000 fields took 26.6 s.</p>
 <h3>What the PR does</h3>
 <ul>
-<li>On main, <code>FormatRich</code> appends each run of text to the box. With this PR, it builds the record as one RTF document in memory with the new <a href="https://github.com/sillsdev/solid/blob/290436f292218c9cdcdbb41f2ee8869b450e5904/src/SolidGui/Model/RtfBuilder.cs#L14" target="_blank" rel="noopener"><code>RtfBuilder</code></a> and assigns it once; a 10,000-field record will display in about a quarter of a second.</li>
-<li>On main, <code>FormatRich</code> looks up a marker's font once per field. With this PR, it looks it up once per marker for each display.</li>
-<li>On main, the editor renders into a hidden second box and copies its RTF into the visible one. With this PR, the hidden box is gone and <code>FormatRich</code> renders straight into the visible box.</li>
-<li>On main, the tab stop comes from a static field that the previous display set, so the first record after switching between tree and flat view gets the other view's tab stop. With this PR, the tab stop always matches the current view.</li>
+<li>On main, every font and marker-list label asks the repository. With this PR, the new <code>AppWritingSystems.Lookup</code> asks once per writing system id and remembers the answer; it is cleared when a dictionary opens and after Solid's writing system setup dialogs close.</li>
+<li>On main, <code>FormatRich</code> appends each run of text to the box. With this PR, it builds the record as one RTF document with the new <code>RtfBuilder</code> and assigns it once; a 10,000-field record will display in about a quarter of a second.</li>
+<li>On main, the editor renders into a hidden second box and copies it; with this PR it renders straight into the visible box. The tab stop now always matches the current view.</li>
 <li>New: <code>AGENTS.md</code> declares the repository's GitHub issues as its tracker.</li>
 </ul>
 </div>
@@ -66,7 +65,7 @@ td,th{border-bottom:1px solid #eee7da;padding:6px 8px;text-align:left;vertical-a
 <table>
 <tr><th>Check</th><th>Result</th></tr>
 <tr><td>Build (.NET 8)</td><td>passed</td></tr>
-<tr><td>C# tests related to the change (NUnit)</td><td><span class="numeral">7 passed · 0 failed</span>, at HEAD</td></tr>
+<tr><td>C# tests related to the change (NUnit)</td><td><span class="numeral">18 passed · 1 skipped · 0 failed</span>, at HEAD</td></tr>
 <tr><td>C# whole suite</td><td>not run by preflight. An earlier run in this session gave <span class="numeral">240 passed · 2 failed · 7 skipped</span>; the 2 failures are <code>ExportLiftTests</code> writing-system tests that fail the same way on main. CI's test job passed.</td></tr>
 <tr><td>Lint, typecheck (TypeScript)</td><td>N/A: no TypeScript in this repo</td></tr>
 <tr><td>Merge with main</td><td>already up to date</td></tr>
@@ -75,15 +74,15 @@ td,th{border-bottom:1px solid #eee7da;padding:6px 8px;text-align:left;vertical-a
 
 <div class="card">
 <h2>What changed this run</h2>
-<p>Committed the fix with its tests, applied the walkaround's simplifications (removed the hidden buffer box, the static tab position and an unused font, and made the RTF leaner), added a test of the tab stop per view, opened the draft PR and posted test ideas on the issue. See the <a href="https://github.com/sillsdev/solid/pull/45/commits" target="_blank" rel="noopener">commit list</a>.</p>
+<p>Added the writing system lookup cache after Beth's timing log showed the lookups were her slowness, cleared it on opening a dictionary after Devin's finding, updated the PR description and the test ideas on the issue. See the <a href="https://github.com/sillsdev/solid/pull/45/commits" target="_blank" rel="noopener">commit list</a>.</p>
 </div>
 
 <div class="card">
 <h2>Reviewer outcomes</h2>
 <table>
 <tr><td>Local review (light sub-agent pass)</td><td>clean, no findings</td></tr>
-<tr><td>Walkaround and /simplify</td><td>6 changes kept (the hidden buffer box, the static tab position and the unused <code>_underlined</code> font removed; the RTF builder writes no empty groups and builds each run's format once; a history comment in a test rewritten); 1 proposal, in the decisions</td></tr>
-<tr><td><a href="https://devinreview.com/sillsdev/solid/pull/45" target="_blank" rel="noopener">Devin</a></td><td>complete at <span class="numeral">290436f</span>: no bugs, nothing to investigate, one informational note</td></tr>
+<tr><td>Walkaround and /simplify</td><td>This run: one <code>TryGet</code> call in place of <code>Contains</code> then <code>Get</code>, and the file's line endings kept. Earlier run: 6 changes kept (the hidden buffer box, the static tab position and the unused <code>_underlined</code> font removed; the RTF builder writes no empty groups and builds each run's format once; a history comment in a test rewritten); 1 proposal, in the decisions</td></tr>
+<tr><td><a href="https://devinreview.com/sillsdev/solid/pull/45" target="_blank" rel="noopener">Devin</a></td><td>complete at <span class="numeral">6f00365</span>: one bug, stale fonts after another program edits the shared folder; the reopen case is fixed, the rest is a decision (<a href="https://github.com/sillsdev/solid/pull/45#discussion_r4990435983" target="_blank" rel="noopener">thread</a>)</td></tr>
 <tr><td>CI</td><td>complete: 2 of 2 checks pass</td></tr>
 <tr><td>Other review bots</td><td>none on this repository</td></tr>
 </table>
@@ -92,7 +91,7 @@ td,th{border-bottom:1px solid #eee7da;padding:6px 8px;text-align:left;vertical-a
 <div class="card">
 <h2>Worth knowing</h2>
 <ul>
-<li>The fix has not been tried on the reporter's own file, which nobody has shared; the slowness was reproduced with generated files of large records.</li>
+<li>The writing system fix has not run on Beth's computer yet; it rests on her timing log and on the repository's code. A new installer is built: <a href="https://github.com/sillsdev/solid/actions/runs/50553384269/artifacts/17335892155" target="_blank" rel="noopener">Installer-unsigned</a>.</li>
 </ul>
 </div>
 </div>
@@ -101,6 +100,15 @@ td,th{border-bottom:1px solid #eee7da;padding:6px 8px;text-align:left;vertical-a
 <div class="card">
 <h2>Open decisions</h2>
 <p>Answer these in the Claude chat for this session.</p>
+
+<section data-decision class="card">
+<h3>Should Solid notice writing system changes made while a dictionary is open?</h3>
+<p>Devin pointed out that the new cache means a writing system that FLEx or another Solid changes in the shared folder shows in this Solid only after the dictionary is opened again (or a setup dialog closes). Before, every lookup rescanned the folder. Beth says her team never changes writing systems in Solid.</p>
+<ul>
+<li><span class="rec">Recommended: leave as is.</span> Reopening picks the change up; watching the folder adds a background event source for a case nobody reported.</li>
+<li>Watch the shared folder (FileSystemWatcher) and clear the cache on any change. About 25 lines; risk: events from a busy folder arrive on another thread.</li>
+</ul>
+</section>
 
 <section data-decision class="card">
 <h3>Cache fonts inside <code>SfmEditorPM.FontForMarker</code>?</h3>
