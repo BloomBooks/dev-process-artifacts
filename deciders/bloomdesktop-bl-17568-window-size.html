@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preflight: BL-17568 headless Bloom window size (PR #9384)</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#faf8f3;color:#2b2a27;font:15px/1.55 -apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;padding:24px}
+h1,h2,h3{font-family:Georgia,"Times New Roman",serif;font-weight:600;color:#1f1e1b}
+h1{font-size:22px;margin-bottom:6px}
+h2{font-size:18px;margin-bottom:10px}
+h3{font-size:15px;margin:12px 0 4px}
+p,li{margin-bottom:6px}
+ul{padding-left:20px}
+a{color:#1d5f8a}
+.wrap{max-width:1200px;margin:0 auto}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.chip{display:inline-block;border:1px solid #d8d3c7;background:#fff;border-radius:999px;padding:2px 10px;font-size:13px}
+.chip.ok{border-color:#8fbf9a;background:#eef7f0}
+.grid{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:20px;margin-top:16px}
+.grid>div{min-width:0}
+.card{background:#fff;border:1px solid #e2ddd1;border-radius:8px;padding:16px 18px;margin-bottom:16px}
+table{border-collapse:collapse;width:100%}
+td,th{border-bottom:1px solid #eee8dc;padding:6px 8px;text-align:left;vertical-align:top}
+th{font-weight:600}
+.numeral{font-family:Consolas,Menlo,monospace;font-variant-numeric:tabular-nums}
+code{font-family:Consolas,Menlo,monospace;font-size:13px;background:#f3f0e8;padding:0 3px;border-radius:3px}
+@media (max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Preflight report: BL-17568, the headless Bloom window's size</h1>
+<p>Preflight is clean: local review, walkaround, Devin, CI and the repo check finished, with nothing left for a person to decide.</p>
+<div class="chips">
+<!-- pr-state:begin --><span class="chip" data-pr-state="draft"><a href="https://github.com/BloomBooks/BloomDesktop/pull/9384" target="_blank" rel="noopener">Draft PR</a></span><!-- pr-state:end -->
+<span class="chip ok">Mergeable</span>
+<span class="chip ok">Bots quiet</span>
+<span class="chip ok">0 decisions waiting</span>
+</div>
+<div class="chips">
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9384" target="_blank" rel="noopener">PR #9384</a>
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9384/files" target="_blank" rel="noopener">Files changed</a>
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9384/commits" target="_blank" rel="noopener">Commits</a>
+<a class="chip" href="https://issues.bloomlibrary.org/youtrack/issue/BL-17568" target="_blank" rel="noopener">BL-17568</a>
+<a class="chip" href="https://devinreview.com/BloomBooks/BloomDesktop/pull/9384" target="_blank" rel="noopener">Devin review</a>
+</div>
+
+<div class="grid">
+<div>
+<div class="card">
+<h2>What this PR is about</h2>
+<h3>Problem</h3>
+<p>On a machine whose monitors run at different scale factors, <code>change-zoom-level.spec.ts</code> ("Bloom keeps the zoom after it is closed and opened again") failed some of the time: in a headless run, Bloom's window came back after a restart a few pixels wider or taller than before. It was seen on Hatton's machine and never in the nightly, whose runner has one monitor.</p>
+<h3>Cause</h3>
+<p>The mouse pointer decided the size. Bloom's main window was created centred on the monitor under the pointer, at that monitor's scale factor, and only then moved off screen under the primary. The move did not change the scale factor again, so the window frame kept the other monitor's thickness and the client area came out a different size (2542×1333 vs 2544×1341 device pixels on this machine).</p>
+<h3>What the PR does</h3>
+<ul>
+<li>On master, the headless main window is created on the pointer's monitor. With this PR, the <a href="https://github.com/BloomBooks/BloomDesktop/blob/f530380e4120501a7a985457d5a991c1859e3995/src/BloomExe/Shell.cs#L145" target="_blank" rel="noopener">Shell constructor</a> gives it its off-screen position before the window handle exists, so it is created under the primary at the primary's scale. <a href="https://github.com/BloomBooks/BloomDesktop/blob/f530380e4120501a7a985457d5a991c1859e3995/src/BloomExe/Shell.cs#L487" target="_blank" rel="noopener">Shell_Load</a> still sets the size, as on master.</li>
+<li>New: <code>off-screen-window-size.spec.ts</code> restarts Bloom with the pointer on monitors of two scale factors and checks that the window is the same size, and nearly as wide as the primary; <code>helpers/mousePointer.ts</code> lists monitors and moves the pointer.</li>
+<li>The "headless or 0" check of <code>BLOOM_AUTOMATION_MONITOR</code> is now <code>isOffEveryMonitor</code> in <code>launchBloom.ts</code>, shared by the fixture and the spec.</li>
+</ul>
+</div>
+
+<div class="card">
+<h2>Quality gate</h2>
+<table>
+<tr><th>Check</th><th>Result</th></tr>
+<tr><td>TypeScript typecheck (BloomE2E <code>tsc --noEmit</code>)</td><td>passed</td></tr>
+<tr><td>Formatting (prettier, CSharpier)</td><td>passed</td></tr>
+<tr><td>C# build (<code>dotnet build</code> BloomExe)</td><td>passed</td></tr>
+<tr><td>C# unit tests</td><td>not run: no unit test reaches Shell's window placement</td></tr>
+<tr><td>E2E: <code>off-screen-window-size.spec.ts</code>, <code>change-zoom-level.spec.ts</code></td><td><span class="numeral">12 passed</span> at f530380e41 (headless, pointer moved); the new spec failed on master's Shell.cs</td></tr>
+<tr><td>Repo check: changed specs at the nightly window size</td><td>passed (the new spec skips under <code>BLOOM_E2E_VIEWPORT</code>, by design)</td></tr>
+<tr><td>Merge with master</td><td>clean</td></tr>
+</table>
+</div>
+
+<div class="card">
+<h2>What changed this run</h2>
+<p>Wrote the fix and its test, merged master, and opened the PR. Greptile's finding (emulated sizes hid the fault) made the test skip under <code>BLOOM_E2E_VIEWPORT</code>, and a second look at the walkaround's tidy-up showed that Shell_Load's size line was needed, so it is back and the test now checks the window's width. <a href="https://github.com/BloomBooks/BloomDesktop/pull/9384/commits" target="_blank" rel="noopener">Commits</a>.</p>
+</div>
+
+<div class="card">
+<h2>Reviewer outcomes</h2>
+<table>
+<tr><th>Reviewer</th><th>Outcome</th></tr>
+<tr><td>Local review (light sub-agent pass)</td><td>Clean: no findings.</td></tr>
+<tr><td>Walkaround and /simplify</td><td>Two passes: reused the shared PowerShell runner, the existing window-size helper and one headless check; made the test skip before launching Bloom where it cannot run. Nothing left for a person.</td></tr>
+<tr><td>Devin</td><td>Complete on f530380e41: no bugs, no Investigate flags, one Informational note.</td></tr>
+<tr><td>Greptile</td><td>Reviewed the first commit and raised one finding, <a href="https://github.com/BloomBooks/BloomDesktop/pull/9384#discussion_r4991530483" target="_blank" rel="noopener">fixed and resolved</a>; has not reviewed the current code.</td></tr>
+<tr><td>CI</td><td>Complete: pr-automation passed; no other checks run on this PR.</td></tr>
+</table>
+</div>
+
+<div class="card">
+<h2>Worth knowing</h2>
+<ul>
+<li>CI cannot run the new spec: its runner has one monitor, so the spec skips there. It runs on a developer machine with monitors at two scale factors and <code>BLOOM_E2E_DONT_DISTURB=0</code>.</li>
+<li>At the emulated nightly size, <code>change-zoom-level.spec.ts</code> sometimes fails on master too, with a sub-pixel difference in its first test; it is not caused by this PR.</li>
+</ul>
+</div>
+</div>
+
+<div>
+<div class="card">
+<h2>Open decisions</h2>
+<p>None: nothing in this run needs a person's decision.</p>
+</div>
+</div>
+</div>
+</div>
+</body>
+</html>
