@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preflight report: BL-17614 hover again when the screen moves (PR 9445)</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#faf8f4;color:#2a2a2a;font:15px/1.55 -apple-system,"Segoe UI",Roboto,sans-serif;padding:24px}
+h1,h2,h3{font-family:Georgia,"Times New Roman",serif;font-weight:600}
+h1{font-size:24px;margin-bottom:6px}
+h2{font-size:18px;margin-bottom:10px}
+h3{font-size:15px;margin:12px 0 4px}
+p,li{margin-bottom:6px}
+ul{padding-left:20px}
+a{color:#1d6b6b}
+.grid{display:grid;grid-template-columns:3fr 2fr;gap:20px;margin-top:16px}
+.grid>*{min-width:0}
+@media (max-width:900px){.grid{grid-template-columns:1fr}}
+.card{background:#fff;border:1px solid #e3ded4;border-radius:8px;padding:16px 18px;margin-bottom:16px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.chip{display:inline-block;border:1px solid #d6d0c4;border-radius:999px;padding:2px 10px;font-size:13px;background:#fff;text-decoration:none;color:#2a2a2a}
+.ok{border-color:#9bc5a3;background:#eef7ef}
+table{border-collapse:collapse;width:100%}
+td,th{border-bottom:1px solid #eee;padding:6px 8px;text-align:left;vertical-align:top}
+.numeral{font-family:Consolas,monospace;font-variant-numeric:tabular-nums}
+code{font-family:Consolas,monospace;font-size:13px;background:#f3f0ea;padding:0 3px;border-radius:3px}
+</style>
+</head>
+<body>
+<h1>BL-17614: hover again when the screen moves before a tooltip shows</h1>
+<p>Preflight ran clean on a test-only change: the fast gate, the related specs, Devin, Greptile and CI all passed, with nothing left for a person to decide.</p>
+<div class="chips">
+<!-- pr-state:begin --><span class="chip" data-pr-state="draft">Draft PR</span><!-- pr-state:end -->
+<span class="chip ok">Mergeable</span>
+<span class="chip ok">Bots quiet</span>
+<span class="chip ok">0 decisions waiting</span>
+</div>
+<div class="chips">
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9445" target="_blank" rel="noopener">PR #9445</a>
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9445/files" target="_blank" rel="noopener">Files changed</a>
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9445/commits" target="_blank" rel="noopener">Commits</a>
+<a class="chip" href="https://issues.bloomlibrary.org/youtrack/issue/BL-17614" target="_blank" rel="noopener">BL-17614</a>
+<a class="chip" href="https://devinreview.com/BloomBooks/BloomDesktop/pull/9445" target="_blank" rel="noopener">Devin review</a>
+</div>
+
+<div class="grid">
+<div>
+<div class="card">
+<h2>What this PR is about</h2>
+<p><strong>This PR changes only tests.</strong></p>
+<h3>Problem</h3>
+<p>The nightly test "deleting the book's only video unchecks and disables Sign Language on the Web screen [Test Case ID 591]" failed on its first try in <a href="https://github.com/BloomBooks/BloomDesktop/actions/runs/51148340641" target="_blank" rel="noopener">run 51148340641</a> and passed on its retry. It hovered the Sign Language row on Publish &gt; Web and timed out waiting for a link in the tooltip, because the tooltip that showed was the Game row's, which has no link.</p>
+<h3>Cause</h3>
+<p>The pointer landed on Sign Language while the banner still showed its untranslated subtitle, which wraps onto two lines. A moment later the translated subtitle arrived, fit on one line, and the Features list moved up about 18 px under a pointer that stayed put, so Chromium opened the Game tooltip. Bloom does nothing wrong: a pointer over Game rightly shows Game's tooltip.</p>
+<h3>What the PR does</h3>
+<ul>
+<li>On master, <a href="https://github.com/BloomBooks/BloomDesktop/blob/6fcf3e91b0a5e09b831699f404d7e12602c55ddc/src/BloomE2E/helpers/publish.ts#L783" target="_blank" rel="noopener"><code>hoverForTooltip</code></a> hovers its target once and returns the first tooltip that shows. With this PR, it checks that the target is still under the pointer once a tooltip shows, and hovers again when it is not, within a 30-second limit whose attempts are short enough that two fit within a caller's own 30-second poll.</li>
+<li>Two doc comments that repeated the helper's reasoning now point to it.</li>
+</ul>
+</div>
+
+<div class="card">
+<h2>Quality gate</h2>
+<table>
+<tr><th>Check</th><th>Result</th></tr>
+<tr><td>TypeScript (<code>tsc --noEmit</code>, src/BloomE2E)</td><td>passed</td></tr>
+<tr><td>Prettier</td><td>passed</td></tr>
+<tr><td><code>checkTimeouts.mjs</code></td><td><span class="numeral">26</span> bare deadlines on master, none in the changed file; not from this PR</td></tr>
+<tr><td>Merge with master</td><td>already up to date</td></tr>
+<tr><td>BloomE2E specs (Playwright)</td><td>TC 591 spec passed <span class="numeral">10/10</span> in a row, and the related specs that read tooltips passed on the final commit (<span class="numeral">20</span> tests); two other specs fail on this machine with and without the change and pass in the nightly (see the PR description)</td></tr>
+<tr><td>Front-end unit tests (vitest)</td><td>not run — no front-end code in the diff</td></tr>
+<tr><td>C# tests (<code>dotnet test</code>)</td><td>not run — no C# in the diff</td></tr>
+<tr><td>Repo check: e2e specs at the nightly window size</td><td>did not apply — the diff changes no <code>tests/*.spec.ts</code></td></tr>
+</table>
+</div>
+
+<div class="card">
+<h2>What changed this run</h2>
+<p>Wrote the fix, shortened each attempt's waits after the local review found that one attempt could outlast the retry limit, and tidied two doc comments from the walkaround. One commit: <a href="https://github.com/BloomBooks/BloomDesktop/commit/6fcf3e91b0a5e09b831699f404d7e12602c55ddc" target="_blank" rel="noopener">6fcf3e91b0</a>.</p>
+</div>
+
+<div class="card">
+<h2>Reviewer outcomes</h2>
+<table>
+<tr><td>Local review (light sub-agent pass)</td><td>1 finding (an attempt could outlast the retry limit), fixed.</td></tr>
+<tr><td>Walkaround</td><td>/simplify ran: 4 changes (shorter waits, <code>toHaveCount</code>, two doc comments), 0 proposals.</td></tr>
+<tr><td><a href="https://devinreview.com/BloomBooks/BloomDesktop/pull/9445" target="_blank" rel="noopener">Devin</a></td><td>Complete on 6fcf3e91b0: no bugs, no flags.</td></tr>
+<tr><td>Greptile</td><td>Complete on 6fcf3e91b0: no actionable issues.</td></tr>
+<tr><td>CI</td><td>pr-automation passed; no-dependency-changes skipped.</td></tr>
+</table>
+</div>
+</div>
+
+<div>
+<div class="card">
+<h2>Open decisions</h2>
+<p>None. As a test-only change that cleared preflight, the Greenhouse Worker merges it under the "Fix nightly test failures" order.</p>
+</div>
+</div>
+</div>
+</body>
+</html>
