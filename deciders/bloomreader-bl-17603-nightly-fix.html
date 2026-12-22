@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preflight report: PR 341, Bloom Reader nightly reads bloom-player's version</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#faf8f3;color:#2b2a27;font:15px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif;padding:28px}
+h1,h2,h3{font-family:Georgia,"Times New Roman",serif;font-weight:600}
+h1{font-size:24px;margin-bottom:8px}
+h2{font-size:18px;margin-bottom:10px}
+h3{font-size:15px;margin:12px 0 4px}
+p,ul{margin-bottom:8px}
+ul{padding-left:20px}
+a{color:#1f5f8b}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.chip{border:1px solid #d6d1c4;background:#fff;border-radius:999px;padding:3px 11px;font-size:13px}
+.grid{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:20px;margin-top:18px}
+.grid>div{min-width:0}
+.card{background:#fff;border:1px solid #e2ddd0;border-radius:8px;padding:16px 18px;margin-bottom:16px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+td,th{border-top:1px solid #eee8da;padding:6px 8px;text-align:left;vertical-align:top}
+.numeral{font-variant-numeric:tabular-nums;font-family:ui-monospace,Consolas,monospace;font-size:13px}
+.ok{color:#2e7d32;font-weight:600}
+@media (max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<h1>Preflight report: the Bloom Reader nightly reads bloom-player's version without going through its exports</h1>
+<p>Preflight is clean, and the whole workflow passed twice on this branch. The pull request changes CI, so it waits for a person's review. It is still a draft with two commits, because pushing the squashed branch was refused on this machine; the work item asks a person about that.</p>
+<div class="chips">
+<!-- pr-state:begin --><span class="chip" data-pr-state="draft">Draft</span><!-- pr-state:end -->
+<span class="chip">Mergeable</span><span class="chip">Bots quiet</span><span class="chip">1 decision waiting (in the Greenhouse)</span>
+</div>
+<div class="chips"><a class="chip" href="https://github.com/BloomBooks/BloomReader/pull/341" target="_blank" rel="noopener">PR #341</a><a class="chip" href="https://github.com/BloomBooks/BloomReader/pull/341/files" target="_blank" rel="noopener">Files changed</a><a class="chip" href="https://github.com/BloomBooks/BloomReader/pull/341/commits" target="_blank" rel="noopener">Commits</a><a class="chip" href="https://issues.bloomlibrary.org/youtrack/issue/BL-17603" target="_blank" rel="noopener">BL-17603</a><a class="chip" href="https://app.devin.ai/review/BloomBooks/BloomReader/pull/341" target="_blank" rel="noopener">Devin review</a></div>
+<div class="grid"><div>
+<div class="card"><h2>What this PR is about</h2>
+<h3>Problem</h3><p>The first nightly run of Bloom Reader's tests (<a href="https://github.com/BloomBooks/BloomReader/actions/runs/51124596218" target="_blank" rel="noopener">run 51124596218</a>) stopped in "Install the latest bloom-player alpha", so nothing was built or tested. <code>node -p "require('bloom-player/package.json').version"</code> failed with <code>ERR_PACKAGE_PATH_NOT_EXPORTED</code>.</p>
+<h3>Cause</h3><p>bloom-player's <code>package.json</code> has an <code>exports</code> field that lists only <code>.</code>, so Node refuses any other path into the package through <code>require('bloom-player/…')</code>, <code>./package.json</code> included.</p>
+<h3>Fix</h3><ul><li>On master, the nightly reads bloom-player's version with <code>require('bloom-player/package.json')</code>, which fails. With this PR, it requires <code>./node_modules/bloom-player/package.json</code>, a relative path that Node loads as a file without consulting <code>exports</code>.</li></ul></div>
+<div class="card"><h2>Quality gate</h2><table><tr><th>Check</th><th>Result</th></tr>
+<tr><td><a href="https://github.com/BloomBooks/BloomReader/actions/runs/51126294439" target="_blank" rel="noopener">Nightly on this branch</a> (78ec507)</td><td class="ok">every step passed: build, unit 24/24, instrumented 11 (10 passed, 1 skipped)</td></tr>
+<tr><td><a href="https://github.com/BloomBooks/BloomReader/actions/runs/51127047549" target="_blank" rel="noopener">Nightly on this branch</a> (ec9a381, the PR's tree)</td><td class="ok">every step passed: build, unit 24/24, instrumented 11 (10 passed, 1 skipped)</td></tr>
+<tr><td>The step's script, run locally in bash with bloom-player 2.23.0-alpha.9</td><td class="ok">wrote version=2.23.0-alpha.9; the old line failed with ERR_PACKAGE_PATH_NOT_EXPORTED</td></tr>
+<tr><td>scripts/nightly-report.test.mjs</td><td class="ok">14/14 passed</td></tr>
+<tr><td>Android app tests (Gradle)</td><td>ran only in the workflow runs above: the diff touches no app code</td></tr>
+</table></div>
+<div class="card"><h2>Reviewer outcomes</h2><table>
+<tr><td>Local review (light sub-agent pass)</td><td>Clean.</td></tr>
+<tr><td>Walkaround</td><td>/simplify ran: 1 change kept (a relative require in place of reading the file with fs), 0 proposals.</td></tr>
+<tr><td>Devin</td><td>Complete on ec9a381: no bugs, no Investigate flags.</td></tr>
+<tr><td>Greptile</td><td>Complete on ec9a381: no findings.</td></tr>
+<tr><td>CI</td><td>Greptile Review passed; the PR has no other checks.</td></tr>
+</table></div>
+</div><div><div class="card"><h2>Open decisions</h2><p>One, asked in the Bloom dashboard: the branch has two commits because the squashed push (<code>git push --force-with-lease</code>) was refused by this machine's permission rules. A person either adds an allow rule, so that a worker can squash it, or lets the PR go to review with its two commits.</p></div></div></div>
+</body></html>
