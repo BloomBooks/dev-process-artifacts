@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preflight report: PR 9413, table controls under Bloom's menus and dialogs</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#faf8f3;color:#2b2a27;font:15px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif;padding:28px}
+h1,h2,h3{font-family:Georgia,"Times New Roman",serif;font-weight:600}
+h1{font-size:24px;margin-bottom:8px}
+h2{font-size:18px;margin-bottom:10px}
+h3{font-size:15px;margin:12px 0 4px}
+p,ul{margin-bottom:8px}
+ul{padding-left:20px}
+a{color:#1f5f8b}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.chip{border:1px solid #d6d1c4;background:#fff;border-radius:999px;padding:3px 11px;font-size:13px}
+.grid{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:20px;margin-top:18px}
+.grid>div{min-width:0}
+.card{background:#fff;border:1px solid #e2ddd0;border-radius:8px;padding:16px 18px;margin-bottom:16px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+td,th{border-top:1px solid #eee8da;padding:6px 8px;text-align:left;vertical-align:top}
+.numeral{font-variant-numeric:tabular-nums;font-family:ui-monospace,Consolas,monospace;font-size:13px}
+.ok{color:#2e7d32;font-weight:600}
+@media (max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<h1>Preflight report: a table's controls no longer cover Bloom's menus, dialogs and toolbars</h1>
+<p>Preflight is clean: the local review, the walkaround, Devin, Greptile and the tests leave nothing open. The pull request waits for a person's review because it changes product code.</p>
+<div class="chips"><!-- pr-state:begin --><span class="chip" data-pr-state="ready">Ready for review</span><!-- pr-state:end -->
+<span class="chip">Mergeable</span><span class="chip">Bots quiet</span><span class="chip">0 decisions waiting</span></div>
+<div class="chips"><a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9413" target="_blank" rel="noopener">PR #9413</a><a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9413/files" target="_blank" rel="noopener">Files changed</a><a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9413/commits" target="_blank" rel="noopener">Commits</a><a class="chip" href="https://issues.bloomlibrary.org/youtrack/issue/BL-17579" target="_blank" rel="noopener">BL-17579</a><a class="chip" href="https://issues.bloomlibrary.org/youtrack/issue/BL-17576" target="_blank" rel="noopener">BL-17576</a><a class="chip" href="https://issues.bloomlibrary.org/youtrack/issue/BL-17577" target="_blank" rel="noopener">BL-17577</a><a class="chip" href="https://github.com/BloomBooks/bloom-table/pull/23" target="_blank" rel="noopener">bloom-table PR 23</a><a class="chip" href="https://devinreview.com/BloomBooks/BloomDesktop/pull/9413" target="_blank" rel="noopener">Devin review</a></div>
+<div class="grid"><div>
+<div class="card"><h2>What this PR is about</h2>
+<h3>Problem</h3><p>On master, a table's own controls (the "..." pills, the "+" buttons, the handles and the highlight lines) are drawn on top of Bloom's own UI on the Edit tab. They show through the Format dialog (<a href="https://issues.bloomlibrary.org/youtrack/issue/BL-17576" target="_blank" rel="noopener">BL-17576</a>), cover the first three buttons of the toolbar of a picture in the table's bottom row (<a href="https://issues.bloomlibrary.org/youtrack/issue/BL-17577" target="_blank" rel="noopener">BL-17577</a>), and cover the commands of the "..." menu of a picture or text box in a cell (<a href="https://issues.bloomlibrary.org/youtrack/issue/BL-17579" target="_blank" rel="noopener">BL-17579</a>).</p>
+<h3>Cause</h3><p>The bloom-table library put its controls on the page's body with the largest z-index there is (2147483647). Bloom's dialogs, menus and toolbars sit on the same body with far smaller values, so the table's controls always won.</p>
+<h3>What the PR does</h3><ul>
+<li>On master, Bloom uses bloom-table <code>dist-v0.1.17</code>, whose controls have a fixed z-index of 2147483647. With this PR, Bloom uses <code>dist-v0.1.18</code> (<a href="https://github.com/BloomBooks/bloom-table/pull/23" target="_blank" rel="noopener">bloom-table PR 23</a>), whose controls take their z-index from <code>--btable-overlay-z-index</code>, which Bloom sets to 1200: above the page's content, below Bloom's menus and dialogs. The table's own menus still show above everything.</li>
+<li>On master, the toolbar of a selected picture, text box or inline image has no z-index of its own. With this PR, it gets 1250, above the table's controls.</li>
+<li>On master, the toolbar of a picture or inline image in a table's bottom row starts inside the band below the table where the table draws its "Table menu" and "Add row" buttons. With this PR, the toolbar goes below that band whenever it would overlap it, so both the toolbar's buttons and the table's take a press.</li></ul>
+<p>It replaces PR 9411 and PR 9409, whose tests it brings in.</p></div>
+<div class="card"><h2>Quality gate</h2><table><tr><th>Check</th><th>Result</th></tr>
+<tr><td>Three e2e specs at the nightly's window size (repo check)</td><td class="ok"><span class="numeral">3 of 3 passed</span> on 5446f5bc37</td></tr>
+<tr><td>Positive control: bundle without the variable</td><td class="ok">the menu and Format dialog specs failed (6 and 5 table controls on top)</td></tr>
+<tr><td>Placement unit tests (vitest)</td><td class="ok"><span class="numeral">19 of 19 passed</span>; the new inline test fails without the fix</td></tr>
+<tr><td>Front-end typecheck, eslint, prettier</td><td class="ok">passed</td></tr>
+<tr><td>E2E typecheck</td><td>no type errors; its extra timeout check lists bare timeouts in files that this PR does not change</td></tr>
+<tr><td>C# tests</td><td>not run: no C# in the diff</td></tr>
+</table></div>
+<div class="card"><h2>What changed this run</h2><p>This run moved Bloom to bloom-table <code>dist-v0.1.18</code>, shared the e2e measurement between the specs, kept an inline picture's toolbar clear of the table's buttons (Devin's finding), and squashed the branch to one commit.</p></div>
+<div class="card"><h2>Reviewer outcomes</h2><table>
+<tr><td>Local review (light sub-agent pass)</td><td>Clean: no findings.</td></tr>
+<tr><td>Walkaround</td><td>/simplify ran twice: 6 changes, then 3 changes; 0 proposals.</td></tr>
+<tr><td>Devin</td><td>Complete on 5446f5bc37, whose files are the same as the squashed commit's: no open bugs. Its finding on 498d520b41, that an inline picture's toolbar would cover "Add row", was <a href="https://github.com/BloomBooks/BloomDesktop/pull/9413#discussion_r5022065513" target="_blank" rel="noopener">fixed</a>.</td></tr>
+<tr><td>Greptile</td><td>One finding on 498d520b41 (the same inline toolbar), fixed and resolved. Its fresh check on the squashed commit: see the PR.</td></tr>
+<tr><td>CI</td><td>pr-automation passed. No test suite runs on this PR.</td></tr>
+</table></div>
+<div class="card"><h2>Worth knowing</h2><ul>
+<li>A speech bubble or a nested table in a cell, and an inline image in a bottom-row cell, are covered by unit tests and the CSS rule only: the e2e helpers cannot yet put them in a cell where the fault shows.</li></ul></div>
+</div><div><div class="card"><h2>Open decisions</h2><p>None. The pull request waits for a person's review.</p></div></div></div>
+</body></html>
