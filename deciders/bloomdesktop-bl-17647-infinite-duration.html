@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preflight report: BloomDesktop PR 9468, a recording length that is not a number of seconds</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#faf8f3;color:#2b2a27;font:15px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif;padding:28px}
+h1,h2,h3{font-family:Georgia,"Times New Roman",serif;font-weight:600}
+h1{font-size:24px;margin-bottom:8px}
+h2{font-size:18px;margin-bottom:10px}
+h3{font-size:15px;margin:12px 0 4px}
+p,ul{margin-bottom:8px}
+ul{padding-left:20px}
+a{color:#1f5f8b}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.chip{border:1px solid #d6d1c4;background:#fff;border-radius:999px;padding:3px 11px;font-size:13px}
+.grid{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:20px;margin-top:18px}
+.grid>div{min-width:0}
+.card{background:#fff;border:1px solid #e2ddd0;border-radius:8px;padding:16px 18px;margin-bottom:16px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+td,th{border-top:1px solid #eee8da;padding:6px 8px;text-align:left;vertical-align:top}
+.numeral{font-variant-numeric:tabular-nums;font-family:ui-monospace,Consolas,monospace;font-size:13px}
+.ok{color:#2e7d32;font-weight:600}
+@media (max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<h1>Preflight report: a recording length that is not a number of seconds is treated as missing</h1>
+<p>Preflight is clean. The pull request changes product code, so it waits for a person's review.</p>
+<div class="chips">
+<!-- pr-state:begin --><span class="chip" data-pr-state="ready">Ready for review</span><!-- pr-state:end -->
+<span class="chip">Mergeable</span><span class="chip">Bots quiet</span><span class="chip">0 decisions waiting</span>
+</div>
+<div class="chips"><a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9468" target="_blank" rel="noopener">PR #9468</a><a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9468/files" target="_blank" rel="noopener">Files changed</a><a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9468/commits" target="_blank" rel="noopener">Commits</a><a class="chip" href="https://issues.bloomlibrary.org/youtrack/issue/BL-17647" target="_blank" rel="noopener">BL-17647</a><a class="chip" href="https://devinreview.com/BloomBooks/BloomDesktop/pull/9468" target="_blank" rel="noopener">Devin review</a></div>
+<div class="grid"><div>
+<div class="card"><h2>What this PR is about</h2>
+<h3>Problem</h3><p>Some books have recordings whose stored length is <code>data-duration="Infinity"</code>: the Talking Book tool wrote it when the browser could not tell how long a recording was. On master, making an ePUB of such a book fails with an error (<code>TimeSpan overflowed because the duration is too long</code>; <code>NaN</code> gives a similar error). A motion book is hurt too: its page time adds up Infinity or NaN.</p>
+<h3>What the PR does</h3><ul>
+<li><b>A shared reader.</b> On master, each place parses <code>data-duration</code> its own way. With this PR, <a href="https://github.com/BloomBooks/BloomDesktop/blob/c9f7a6a4807d/src/BloomExe/Book/HtmlDom.cs" target="_blank" rel="noopener">HtmlDom.TryGetAudioDurationSeconds</a> reads a length only when it is a finite number of seconds that is not negative, and treats anything else as missing.</li>
+<li><b>The ePUB.</b> On master, <a href="https://github.com/BloomBooks/BloomDesktop/blob/c9f7a6a4807d/src/BloomExe/Publish/Epub/EpubMaker.cs" target="_blank" rel="noopener">EpubMaker</a> passes the stored length straight to <code>TimeSpan.FromSeconds</code>. With this PR, it measures the recording when the stored length is not usable, and an on-page image description recorded as a whole text box keeps its narration even when it has no length.</li>
+<li><b>Saving repairs books.</b> On master, <a href="https://github.com/BloomBooks/BloomDesktop/blob/c9f7a6a4807d/src/BloomExe/Book/Book.cs" target="_blank" rel="noopener">Book.AddMissingAudioDurations</a> measures only a recording that has no length. With this PR, it also measures one whose length is not usable, and removes such a length when the recording cannot be measured.</li>
+<li><b>Motion timing.</b> On master, a motion page's time adds up <code>Infinity</code> or <code>NaN</code>. With this PR, it skips a length that is not usable.</li>
+<li><b>The Talking Book tool stops writing them.</b> On master, a new recording writes whatever length the browser reports. With this PR, a new recording whose length the browser cannot tell, or an imported one, leaves the sentence with no length, so the length of the recording it replaced does not stay.</li>
+</ul></div>
+<div class="card"><h2>Quality gate</h2><table><tr><th>Check</th><th>Result</th></tr>
+<tr><td>TypeScript typecheck (src/BloomBrowserUI)</td><td class="ok">passed</td></tr>
+<tr><td>ESLint on the changed files</td><td class="ok"><span class="numeral">0 errors</span></td></tr>
+<tr><td>TypeScript tests (vitest, Talking Book tool)</td><td class="ok"><span class="numeral">351 passed</span></td></tr>
+<tr><td>C# related tests (ExportEpubTests, BookTests, HtmlDomTests, BloomPubMakerTests)</td><td class="ok"><span class="numeral">603 passed</span></td></tr>
+<tr><td>CSharpier (pre-commit)</td><td class="ok">passed</td></tr>
+<tr><td>E2E specs at the nightly window size (repo check)</td><td class="ok">did not apply: no e2e spec in the diff</td></tr>
+<tr><td>Merge with master</td><td class="ok">master is in the branch</td></tr>
+</table></div>
+<div class="card"><h2>What changed this run</h2><p>First run: the fix and its tests, two fixes after the light review, and two after Devin (an imported recording clears the old length; an ePUB image description keeps its narration without a length). The branch was squashed to one commit, <a href="https://github.com/BloomBooks/BloomDesktop/pull/9468/commits" target="_blank" rel="noopener">see commits</a>.</p></div>
+<div class="card"><h2>Reviewer outcomes</h2><table>
+<tr><td>Local review (light sub-agent pass)</td><td>2 findings fixed: a new recording with an unknown length kept a stale length, and the ePUB test did not reach the EpubMaker fault.</td></tr>
+<tr><td>Walkaround</td><td>/simplify ran twice. The first pass made 5 changes. The second made 2: the browser's unknown length is now handled in one place, and the import tests restore their spies after each test. No proposals.</td></tr>
+<tr><td>Devin</td><td>Complete on 615ab70133, which has the same tree as the squashed commit c9f7a6a480. It found no new problems. Its two findings on the first commit were fixed: an imported recording kept the old length, and an ePUB image description lost its narration without a length. Both threads are answered and resolved: <a href="https://github.com/BloomBooks/BloomDesktop/pull/9468#discussion_r5055925119" target="_blank" rel="noopener">import</a>, <a href="https://github.com/BloomBooks/BloomDesktop/pull/9468#discussion_r5055926738" target="_blank" rel="noopener">image description</a>.</td></tr>
+<tr><td>Greptile</td><td>Complete on c9f7a6a480: no actionable issues found.</td></tr>
+<tr><td>CI</td><td>pr-automation passed; no build or test checks run on this PR.</td></tr>
+</table></div>
+<div class="card"><h2>Worth knowing</h2><ul><li>An Ogg recording named <code>.mp3</code> (the kind found in the card's book) is measured by NAudio as about 0.024 s, so it will get a length that is far too short in place of <code>Infinity</code>. That is <a href="https://issues.bloomlibrary.org/youtrack/issue/BL-17651" target="_blank" rel="noopener">BL-17651</a>, filed by this work.</li><li>Nothing was checked in a running Bloom; the ePUB tests make real ePUBs with EpubMaker.</li></ul></div>
+</div><div><div class="card"><h2>Open decisions</h2><p>None.</p></div></div></div>
+</body></html>
