@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preflight: BL-17658 keep a selection made while CKEditor loads (PR 9496)</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#faf7f2;color:#222;font:15px/1.55 -apple-system,"Segoe UI",Roboto,sans-serif;padding:24px}
+h1,h2,h3{font-family:Georgia,"Times New Roman",serif;font-weight:600}
+h1{font-size:22px;margin-bottom:8px}h2{font-size:18px;margin-bottom:10px}h3{font-size:15px;margin:12px 0 4px}
+p,li{margin-bottom:6px}ul{padding-left:20px}
+a{color:#2e6b3a}
+.grid{display:grid;grid-template-columns:2fr 1fr;gap:20px;margin-top:16px}
+.grid>*{min-width:0}
+@media(max-width:900px){.grid{grid-template-columns:1fr}}
+.card{background:#fff;border:1px solid #e3ddd2;border-radius:8px;padding:16px 18px;margin-bottom:16px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.chip{display:inline-block;border:1px solid #cfc7b8;border-radius:12px;padding:2px 10px;font-size:13px;background:#fff}
+.ok{border-color:#8cbf95;background:#eef7ef}
+table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid #eee;padding:6px 8px;text-align:left;vertical-align:top}
+.numeral{font-family:Consolas,monospace;font-variant-numeric:tabular-nums}
+</style>
+</head>
+<body>
+<h1>Preflight: BL-17658, keep a selection made while CKEditor loads</h1>
+<p>Preflight is clean: every gate passed, every reviewer finished, and no decision is open.</p>
+<div class="chips">
+<!-- pr-state:begin --><span class="chip" data-pr-state="draft">Draft PR</span><!-- pr-state:end -->
+<span class="chip ok">Mergeable</span><span class="chip ok">Bots quiet</span><span class="chip ok">0 decisions waiting</span>
+</div>
+<div class="chips">
+<a class="chip" target="_blank" rel="noopener" href="https://github.com/BloomBooks/BloomDesktop/pull/9496">PR #9496</a>
+<a class="chip" target="_blank" rel="noopener" href="https://github.com/BloomBooks/BloomDesktop/pull/9496/files">Files changed</a>
+<a class="chip" target="_blank" rel="noopener" href="https://github.com/BloomBooks/BloomDesktop/pull/9496/commits">Commits</a>
+<a class="chip" target="_blank" rel="noopener" href="https://issues.bloomlibrary.org/youtrack/issue/BL-17658">BL-17658</a>
+<a class="chip" target="_blank" rel="noopener" href="https://devinreview.com/BloomBooks/BloomDesktop/pull/9496">Devin review</a>
+</div>
+<div class="grid">
+<div>
+<div class="card">
+<h2>What this PR is about</h2>
+<h3>Problem</h3>
+<p>In nightly run <a target="_blank" rel="noopener" href="https://github.com/BloomBooks/BloomDesktop/actions/runs/52052000152">52052000152</a>, <code>corrupt-book-html-and-css.spec.ts</code> typed a new cover title with <code>typeInGroup</code> (click, Ctrl+A, Delete, type) right after Bloom restarted, and the box read "Book that stays good, editedook that stays good": Delete removed only the first letter, and the new text went in before the rest. A person who selects a box's text on a page that has just opened, and types over it, can lose their selection the same way.</p>
+<h3>Cause</h3>
+<p>Text boxes appear before CKEditor has finished loading on them; when it finishes, it rewrites the box. <code>keepTypingWhenCkEditorLoads</code> carried typed text and a collapsed caret across that rewrite, but not a selection, so Ctrl+A's selection shrank to a caret at the start of the box.</p>
+<h3>What the PR does</h3>
+<ul>
+<li>On master, only a caret is marked. With this PR, each end of a selection gets a hidden marker, and the text between them is selected again once the editor is ready.</li>
+<li>New: a selection end that sits directly in the box between paragraphs (as Ctrl+A's can) moves into the nearest paragraph inside the selection first.</li>
+<li>New: a selection made from right to left is put back right to left, so Shift and an arrow key move the same end.</li>
+</ul>
+</div>
+<div class="card">
+<h2>Quality gate</h2>
+<table>
+<tr><th>Check</th><th>Result</th></tr>
+<tr><td>Typecheck (BloomBrowserUI, BloomE2E)</td><td>passed</td></tr>
+<tr><td>Lint (eslint, prettier)</td><td>passed</td></tr>
+<tr><td>TypeScript tests (vitest related to the changed file)</td><td><span class="numeral">79 files · 1233 passed</span></td></tr>
+<tr><td>Repo check: changed e2e spec at the nightly window size, headless</td><td><span class="numeral">2 passed</span> on 2b6e67d9c2</td></tr>
+<tr><td>C# tests</td><td>not run: no C# in the diff</td></tr>
+<tr><td>Merge with master</td><td>clean</td></tr>
+</table>
+</div>
+<div class="card">
+<h2>What changed this run</h2>
+<p>Wrote the fix and its unit and e2e tests, opened the draft PR, merged master, and answered Greptile's finding about backward selections (<a target="_blank" rel="noopener" href="https://github.com/BloomBooks/BloomDesktop/pull/9496/commits">commits</a>).</p>
+</div>
+<div class="card">
+<h2>Reviewer outcomes</h2>
+<table>
+<tr><td>Local review (light sub-agent pass)</td><td>One edge case (a selection of only whitespace between paragraphs) fixed; otherwise clean.</td></tr>
+<tr><td>Walkaround</td><td>Two passes, both with /simplify: tidied names, merged duplicate tests, reused existing helpers. Its proposals (caret between paragraphs going to the nearest paragraph; refactoring the older BL-17022 test) were left out as beyond the card.</td></tr>
+<tr><td>Do we need this?</td><td>Did not apply: a bug fix that adds no new mechanism.</td></tr>
+<tr><td>Devin</td><td>Complete on 2b6e67d9c2: no bugs, 2 informational notes.</td></tr>
+<tr><td>Greptile</td><td>Complete on 2b6e67d9c2: no new issues. Its earlier finding was <a target="_blank" rel="noopener" href="https://github.com/BloomBooks/BloomDesktop/pull/9496#discussion_r5064898769">fixed and resolved</a>.</td></tr>
+<tr><td>CI</td><td>pr-automation passed; Greptile Review passed.</td></tr>
+</table>
+</div>
+<div class="card">
+<h2>Worth knowing</h2>
+<ul><li>Left as on master: a caret that sits directly in a box between two paragraphs still goes to the end of the box after the rewrite.</li></ul>
+</div>
+</div>
+<div>
+<div class="card">
+<h2>Open decisions</h2>
+<p>None.</p>
+</div>
+</div>
+</div>
+</body>
+</html>
