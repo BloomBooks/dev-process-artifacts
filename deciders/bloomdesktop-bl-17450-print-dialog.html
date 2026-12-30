@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preflight: BL-17450 Reload the PDF preview when its viewer never loads the PDF (PR 9512)</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#faf8f4;color:#2a2722;font:15px/1.55 -apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;padding:24px}
+h1,h2,h3{font-family:Georgia,"Times New Roman",serif;font-weight:600;color:#1f1c18}
+h1{font-size:22px;margin-bottom:8px}
+h2{font-size:18px;margin-bottom:10px}
+h3{font-size:15px;margin:12px 0 4px}
+p{margin:6px 0}
+ul{margin:6px 0 6px 20px}
+li{margin:3px 0}
+a{color:#2e6b3a}
+code{font-family:Consolas,Menlo,monospace;font-size:13px;background:#f1eee7;padding:0 3px;border-radius:3px}
+.numeral{font-family:Consolas,Menlo,monospace;font-variant-numeric:tabular-nums}
+header{max-width:1400px;margin:0 auto 18px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.chip{display:inline-block;border:1px solid #d8d2c4;background:#fff;border-radius:12px;padding:2px 10px;font-size:13px}
+.chip.warn{border-color:#d9a441;background:#fff7e6}
+.chip.ok{border-color:#7cb48a;background:#eef7f0}
+.links a{text-decoration:none}
+.grid{max-width:1400px;margin:0 auto;display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:18px}
+.grid>div{min-width:0}
+@media (max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+.card{background:#fff;border:1px solid #e2ddd2;border-radius:8px;padding:16px 18px;margin-bottom:16px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;vertical-align:top;border-top:1px solid #ece7dc;padding:6px 8px}
+th{font-weight:600;background:#f7f4ee}
+.pass{color:#2e6b3a;font-weight:600}
+.na{color:#7a7366}
+section[data-decision]{border-left:3px solid #2e6b3a;padding-left:12px;margin:14px 0}
+.opt{border:1px solid #ece7dc;border-radius:6px;padding:8px 10px;margin:8px 0}
+.rec{font-size:12px;background:#eef7f0;border:1px solid #7cb48a;border-radius:10px;padding:0 6px;margin-left:6px}
+.meta{font-size:13px;color:#5f584c}
+</style>
+</head>
+<body>
+<header>
+<h1>Preflight: BL-17450, reload the PDF preview when its viewer never loads the PDF</h1>
+<p>Run by the Greenhouse Worker (work item 1574) on branch <code>BL-17450-print-dialog</code>, ending at commit <a href="https://github.com/BloomBooks/BloomDesktop/commit/b8c559e88018e76bedcd9debf26d765da3416c4f" target="_blank" rel="noopener"><span class="numeral">b8c559e880</span></a>. The code is clean; two refactors that change nothing a user sees wait on a person's decision.</p>
+<div class="chips">
+<!-- pr-state:begin --><span class="chip" data-pr-state="draft"><a href="https://github.com/BloomBooks/BloomDesktop/pull/9512" target="_blank" rel="noopener">Draft PR</a></span><!-- pr-state:end -->
+<span class="chip ok">Mergeable, no conflict</span>
+<span class="chip ok">Bots quiet</span>
+<span class="chip warn">2 decisions waiting</span>
+</div>
+<div class="chips links">
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9512" target="_blank" rel="noopener">PR #9512</a>
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9512/files" target="_blank" rel="noopener">Files changed</a>
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9512/commits" target="_blank" rel="noopener">Commits</a>
+<a class="chip" href="https://issues.bloomlibrary.org/youtrack/issue/BL-17450" target="_blank" rel="noopener">BL-17450</a>
+<a class="chip" href="https://devinreview.com/BloomBooks/BloomDesktop/pull/9512" target="_blank" rel="noopener">Devin review</a>
+<a class="chip" href="https://github.com/BloomBooks/BloomDesktop/pull/9512#issuecomment-8213079729" target="_blank" rel="noopener">Greptile summary</a>
+</div>
+</header>
+
+<div class="grid">
+<div>
+
+<div class="card">
+<h2>What this PR is about</h2>
+<h3>Problem</h3>
+<p>In Publish &gt; PDF &amp; Print, clicking <b>Print...</b> sometimes opens no print dialog: the preview stays blank with "0 of 0" pages, and nothing happens. The 2026-12-30 nightly failed this way in <code>booklet-print-instructions.spec.ts</code> (<a href="https://github.com/BloomBooks/BloomDesktop/actions/runs/52672806368" target="_blank" rel="noopener">run 52672806368</a>), after <a href="https://github.com/BloomBooks/BloomDesktop/pull/9202" target="_blank" rel="noopener">PR 9202</a> had made Print wait for the PDF viewer.</p>
+<h3>Cause</h3>
+<p>Now and then WebView2's built-in PDF viewer never reads the PDF at all. In the failed nightly, Bloom served the 8.5 KB PDF in 6 ms, but the viewer showed a blank page at "0 of 0" for the whole time and never answered Bloom's <code>documentLoaded</code> question. Print turned on 10.0 s after the PDF arrived, which is PR 9202's fallback for a viewer that never answers, and <code>print()</code> on a preview with no PDF opens no dialog. A temporary probe on GitHub's runner saw the same hang once in 90 previews (as a rule the viewer answers in under a second), and setting the iframe's <code>src</code> again gave a viewer that answered 266 ms after the new load (<a href="https://github.com/BloomBooks/BloomDesktop/actions/runs/52693119106" target="_blank" rel="noopener">run 52693119106</a>).</p>
+<h3>What the PR does</h3>
+<ul>
+<li>On master, when the viewer has not answered 10 s after the preview's load event, Bloom stops waiting and turns Print on, and the click does nothing. With this PR, Bloom will load the preview's iframe again at that point, once, and turn Print on when the reloaded viewer says that it has loaded the PDF (<a href="https://github.com/BloomBooks/BloomDesktop/blob/b8c559e88018e76bedcd9debf26d765da3416c4f/src/BloomBrowserUI/publish/PDFPrintPublish/pdfViewerLoaded.ts#L24" target="_blank" rel="noopener">pdfViewerLoaded.ts:24</a>).</li>
+<li>On master, Print turns on without an answer after 10 s. With this PR, it will turn on without an answer only when the reloaded viewer has not answered within 10 s either (20 s in all), so that Print never stays off for good. A load that the viewer answers within 10 s behaves exactly as on master.</li>
+<li>An answer that the old viewer sends between the reload and the new load event is ignored, so it cannot turn Print on while the new viewer is still empty. The preview component ignores the reload's load events, which belong to the wait (<a href="https://github.com/BloomBooks/BloomDesktop/blob/b8c559e88018e76bedcd9debf26d765da3416c4f/src/BloomBrowserUI/publish/PDFPrintPublish/PDFPrintPublishScreen.tsx#L82" target="_blank" rel="noopener">PDFPrintPublishScreen.tsx:82</a>).</li>
+</ul>
+</div>
+
+<div class="card">
+<h2>Quality gate</h2>
+<table>
+<tr><th>Check</th><th>Result</th></tr>
+<tr><td>TypeScript typecheck</td><td class="pass">Passed: BloomBrowserUI <code>scripts/typecheck.js</code>; BloomE2E <code>tsc</code>, checkTimeouts, checkCpSync</td></tr>
+<tr><td>Lint</td><td class="pass">Passed: eslint on <code>publish/PDFPrintPublish</code>, <span class="numeral">0</span> errors (one warning already on master)</td></tr>
+<tr><td>TypeScript unit tests (vitest)</td><td class="pass"><span class="numeral">6 / 6</span> passed in <code>pdfViewerLoaded.spec.ts</code></td></tr>
+<tr><td>C# tests (dotnet test)</td><td class="na">Not run: no C# in the diff</td></tr>
+<tr><td>E2E repo check (specs at the nightly's window size)</td><td class="pass">Passed on this machine: <code>booklet-print-instructions</code> and <code>pdf-print-waits-for-preview</code> <span class="numeral">5 / 5</span> on 9676aacf35, then <code>pdf-print-waits-for-preview</code> <span class="numeral">2 / 2</span> on b8c559e880</td></tr>
+<tr><td>Both specs ×30 on GitHub's runner (bot-verify)</td><td class="pass">Passed: <span class="numeral">150 / 150</span> (5 tests ×30) on 9676aacf35, the final product code (<a href="https://github.com/BloomBooks/BloomDesktop/actions/runs/52699248773" target="_blank" rel="noopener">run 52699248773</a>); b8c559e880 only removed one assertion from the e2e test</td></tr>
+<tr><td>Merge with master</td><td class="pass">Up to date with master, mergeable</td></tr>
+</table>
+</div>
+
+<div class="card">
+<h2>What changed this run</h2>
+<p>This run made the whole PR: a temporary probe that showed the hang and the recovery on GitHub's runner, the fix with its unit and e2e tests, a change to a single reload after 10 s in answer to the local review, and a test fix in answer to Greptile. See the <a href="https://github.com/BloomBooks/BloomDesktop/pull/9512/commits" target="_blank" rel="noopener">commit list</a>.</p>
+</div>
+
+<div class="card">
+<h2>Reviewer outcomes</h2>
+<table>
+<tr><th>Reviewer</th><th>Outcome</th></tr>
+<tr><td>Local review (light sub-agent pass)</td><td>Complete: 2 findings, both fixed. A 4 s reload limit could restart a slow but working viewer, so the limit became 10 s with one reload; the e2e test could pass through the give-up, so it now checks that the reloaded viewer's answer turned Print on.</td></tr>
+<tr><td>Walkaround</td><td>Complete: 7 changes that keep behavior the same, with <code>/simplify</code>; 2 proposals go to the decisions on the right. A second pass after Greptile's fix found nothing to change.</td></tr>
+<tr><td>Do we need this?</td><td>Complete: the reload of a silent preview and the preview's first-load guard are both kept.</td></tr>
+<tr><td>Devin</td><td>Complete on b8c559e880: no bugs, no Investigate flags, one Informational item (<a href="https://github.com/BloomBooks/BloomDesktop/pull/9512#issuecomment-8213292009" target="_blank" rel="noopener">consultation log</a>).</td></tr>
+<tr><td>Greptile</td><td>Complete on 9676aacf35: one P2 finding, fixed in b8c559e880 (<a href="https://github.com/BloomBooks/BloomDesktop/pull/9512#discussion_r5095272943" target="_blank" rel="noopener">thread</a>). It has not reviewed b8c559e880, a test-only fix of its own finding.</td></tr>
+<tr><td>CI</td><td>Complete: <code>pr-automation</code> passed; <code>no-dependency-changes</code> skipped.</td></tr>
+<tr><td>Repo check: e2e specs at the nightly's window size</td><td>Passed (see the quality gate).</td></tr>
+<tr><td>Repo check: new for the Assistant?</td><td>Did not apply: nothing that a person can do has changed.</td></tr>
+</table>
+</div>
+
+<div class="card">
+<h2>Worth knowing</h2>
+<ul>
+<li>A real hang of WebView2's viewer cannot be caused on demand, so the e2e test silences a working viewer instead. The probe on GitHub's runner saw a real hang recover with the same reload.</li>
+</ul>
+</div>
+
+</div>
+<div>
+<div class="card">
+<h2>Open decisions</h2>
+<p class="meta">These are answered in the Bloom dashboard, where the Greenhouse shows this work item's questions.</p>
+
+<section data-decision>
+<h3>Should the wait for the PDF viewer watch every load of the preview itself, so that the preview component no longer needs its first-load guard?</h3>
+<p class="meta">Now, <code>whenPdfViewerHasLoaded</code> (pdfViewerLoaded.ts) is started by the preview iframe's first load event. Its reload fires the load event again, so <code>PdfPreview</code> ignores every load after the first, the helper's doc comment warns callers not to start a second wait, and the helper adds a one-time load listener for the reload. The walkaround proposed starting the wait once when the iframe mounts and having it keep one load listener for all loads. Behavior stays the same, but the wait would start at mount rather than at the first load, so the e2e specs would run again.</p>
+<div class="opt"><b>Make the wait watch every load</b><span class="rec">recommended</span><p>The helper would no longer depend on its caller ignoring later loads, which is easier to reason about. Risk low: moves where the wait starts; the e2e specs check it. About 30 lines in 3 files, 10 to 15 fewer in all.</p></div>
+<div class="opt"><b>Keep the first-load guard</b><p>The code works and is commented; the rule between the two files is written down where a reader meets it. Risk low: the caller must keep ignoring later loads. No code.</p></div>
+</section>
+
+<section data-decision>
+<h3>Should the two e2e helpers in pdf-print-waits-for-preview.spec.ts share their code that notes when Print turns on?</h3>
+<p class="meta">The new helper <code>silenceFirstPdfViewer</code> repeats about 7 lines of <code>startNotingWhenPrintTurnsOn</code> in the same file. Sharing them is awkward because Playwright sends a <code>page.evaluate</code>'s code to the page as text, and the other helper also asks the viewer whether it has loaded the PDF, which must not run in the silenced-viewer test.</p>
+<div class="opt"><b>Keep the two copies</b><span class="rec">recommended</span><p>The copy is small, both copies sit in one file, and sharing them through page.evaluate would make the helpers harder to read. Risk low. No code.</p></div>
+<div class="opt"><b>Share the code</b><p>One copy of the Print-button observer, at the cost of a split helper or a function passed into page.evaluate. Risk low: test-only. About 15 lines in 1 test file.</p></div>
+</section>
+</div>
+</div>
+</div>
+</body>
+</html>
