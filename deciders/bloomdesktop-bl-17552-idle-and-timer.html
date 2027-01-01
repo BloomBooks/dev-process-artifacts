@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preflight: BL-17552 follow-up</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#faf8f4;color:#1f1d1a;font:16px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif}
+h1,h2,h3{font-family:Georgia,"Times New Roman",serif;font-weight:600;line-height:1.25;margin:0 0 .5em}
+h1{font-size:1.7rem}h2{font-size:1.25rem}h3{font-size:1.05rem}
+a{color:#0b5c7a}code{font:0.9em ui-monospace,Consolas,monospace;background:#f1ede5;padding:0 .2em;border-radius:3px}
+header{padding:1.5rem 2rem 1rem;max-width:1500px;margin:0 auto}
+.chips{display:flex;flex-wrap:wrap;gap:.5rem;margin:.6rem 0}
+.chip{border:1px solid #d9d2c5;background:#fff;border-radius:999px;padding:.15rem .7rem;font-size:.9rem}
+.chip a{text-decoration:none}
+main{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:1.5rem;padding:0 2rem 3rem;max-width:1500px;margin:0 auto}
+main>div{min-width:0}
+@media (max-width:1000px){main{grid-template-columns:minmax(0,1fr)}}
+.card,.decision{background:#fff;border:1px solid #e2dbce;border-radius:8px;padding:1.1rem 1.25rem;margin-bottom:1rem}
+table{border-collapse:collapse;width:100%}th,td{text-align:left;vertical-align:top;padding:.4rem .6rem;border-top:1px solid #ece6da}
+th{font-weight:600;border-top:0}.numeral{font-family:ui-monospace,Consolas,monospace;font-variant-numeric:tabular-nums}
+.rec{background:#e3f1e6;border:1px solid #a9d1b2;border-radius:4px;font-size:.8rem;padding:0 .35rem}
+.meta{color:#5d574d;font-size:.92rem}.options li{margin-bottom:.6rem}ul,ol{padding-left:1.3rem}
+.tablewrap{overflow-x:auto}
+</style></head><body>
+<header><h1>Preflight: keep the computer awake for a whole recording, and drop a dead retry</h1>
+<p>Run on branch <code>BL-17552-idle-and-timer</code> at commit <code>9c3a0d3a55</code>. The checks and reviewers are done, and the PR is ready for the developer's own review.</p>
+<div class="chips">
+<!-- pr-state:begin --><span class="chip" data-pr-state="draft">Draft PR</span><!-- pr-state:end -->
+<span class="chip">Mergeable, no conflicts</span><span class="chip">Bots quiet</span><span class="chip">No open decisions</span>
+</div><div class="chips">
+<span class="chip"><a href="https://github.com/BloomBooks/BloomDesktop/pull/9534" target="_blank" rel="noopener">PR #9534</a></span><span class="chip"><a href="https://github.com/BloomBooks/BloomDesktop/pull/9534/files" target="_blank" rel="noopener">Files changed</a></span><span class="chip"><a href="https://github.com/BloomBooks/BloomDesktop/pull/9534/commits" target="_blank" rel="noopener">Commits</a></span><span class="chip"><a href="https://issues.bloomlibrary.org/youtrack/issue/BL-17552" target="_blank" rel="noopener">BL-17552</a></span><span class="chip"><a href="https://devinreview.com/BloomBooks/BloomDesktop/pull/9534" target="_blank" rel="noopener">Devin review</a></span>
+</div></header>
+<main><div>
+<section class="card"><h2>What this PR is about</h2>
+<p><a href="https://github.com/BloomBooks/BloomDesktop/pull/9318" target="_blank" rel="noopener">PR 9318</a>, now merged into <code>Version6.7</code>, left two old bugs alone because each needed a fix of its own. This PR, also based on <code>Version6.7</code>, fixes both.</p>
+<h3>The computer could go to sleep while Bloom made a video</h3>
+<p><strong>Problem.</strong> On <code>Version6.7</code>, Bloom does not keep the computer awake while it adds the sound to a video, or during most MP3 recordings. Timers can also be left running after the work is done, which keeps the computer awake until Bloom closes.</p>
+<p><strong>Cause.</strong> Each start of ffmpeg makes a new timer and forgets the last one. The merge starts its timer on a thread where it never ticks, and an MP3 recording starts none.</p>
+<p><strong>Fix.</strong> There is now only ever one timer. It ticks whichever thread starts it, resets Windows' idle clock as soon as it starts, and stops when ffmpeg exits. An MP3 recording has one too.</p>
+<h3>The book indicator's retry never ran</h3>
+<p><strong>Problem and cause.</strong> If the page asks about a book before its CSS files are checked, <code>IndicatorInfoApi</code> is meant to make it ask again. It waits for an event that never fires on a server thread.</p>
+<p><strong>Fix.</strong> The retry is deleted. The code that checks the files already tells the page to ask again, so users see no difference.</p></section>
+<section class="card"><h2>Quality gate</h2>
+<div class="tablewrap"><table><tr><td>Formatting and C# build</td><td>Passed</td></tr>
+<tr><td>C# tests related to the change</td><td>At the final commit: <span class="numeral">156 passed, 0 failed</span></td></tr>
+<tr><td>Whole C# suite</td><td><span class="numeral">5339 passed, 1 skipped</span>, before the MP3 change and the fix for Devin's finding</td></tr>
+<tr><td>Video recording e2e specs, on a GitHub Windows machine, at the final commit</td><td><span class="numeral">5 passed, 0 failed</span>. They record real videos in every format, and an MP3, from narrated books. <a href="https://github.com/BloomBooks/BloomDesktop/actions/runs/53186719331" target="_blank" rel="noopener">Run</a></td></tr>
+<tr><td>TypeScript tests</td><td>Not run: no TypeScript in the diff</td></tr>
+<tr><td>Merge with <code>Version6.7</code></td><td>Clean</td></tr></table></div></section>
+<section class="card"><h2>What changed this run</h2><p>This is the PR's first run. During it, MP3 recordings were given the timer, and the gap that Devin found between short batches of sound was closed.</p></section>
+<section class="card"><h2>Reviewer outcomes</h2>
+<div class="tablewrap"><table><tr><td>Local review (light sub-agent pass)</td><td>Clean.</td></tr>
+<tr><td>Walkaround</td><td>Complete, in three passes. It tidied comments and tests and made two proposals. The MP3 timer was carried out. Tying the timer to the ffmpeg process was not, because an MP3 recording needs the timer while no ffmpeg runs.</td></tr>
+<tr><td>Do we need this?</td><td>Did not apply: two bug fixes with no new mechanism.</td></tr>
+<tr><td>Devin</td><td>Complete for <code>9c3a0d3a55</code>. One bug, <a href="https://github.com/BloomBooks/BloomDesktop/pull/9534#discussion_r5118438425" target="_blank" rel="noopener">fixed</a>, which Devin confirms.</td></tr>
+<tr><td>Greptile</td><td>Found nothing to change in the first commit, <code>3680d450be</code>. It has not reviewed the small fix after it.</td></tr>
+<tr><td>CI</td><td>Passed on <code>9c3a0d3a55</code>.</td></tr></table></div></section>
+<section class="card"><h2>Worth knowing</h2><ul><li>Nobody has yet watched a computer stay awake through a long recording. That needs a person and Windows' sleep settings, so it is in the test ideas on the card.</li><li>The PR's base is <code>Version6.7</code>, so none of this reaches 6.6.</li></ul></section>
+</div><div><h2>Open decisions</h2><p>None.</p></div></main></body></html>
