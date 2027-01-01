@@ -43,7 +43,7 @@ section[data-decision]{border-left:3px solid #2e6b3a;padding-left:12px;margin:14
 <h1>Preflight: BL-17450, reload the PDF preview when its viewer never loads the PDF</h1>
 <p>Run by the Greenhouse Worker (work item 1574) on branch <code>BL-17450-print-dialog</code>, ending at commit <a href="https://github.com/BloomBooks/BloomDesktop/commit/b8c559e88018e76bedcd9debf26d765da3416c4f" target="_blank" rel="noopener"><span class="numeral">b8c559e880</span></a>. The code is clean; two refactors that change nothing a user sees wait on a person's decision.</p>
 <div class="chips">
-<!-- pr-state:begin --><span class="chip" data-pr-state="draft"><a href="https://github.com/BloomBooks/BloomDesktop/pull/9512" target="_blank" rel="noopener">Draft PR</a></span><!-- pr-state:end -->
+<!-- pr-state:begin --><span class="chip" data-pr-state="ready">Ready for review</span><!-- pr-state:end -->
 <span class="chip ok">Mergeable, no conflict</span>
 <span class="chip ok">Bots quiet</span>
 <span class="chip warn">2 decisions waiting</span>
@@ -71,7 +71,8 @@ section[data-decision]{border-left:3px solid #2e6b3a;padding-left:12px;margin:14
 <ul>
 <li>On master, when the viewer has not answered 10 s after the preview's load event, Bloom stops waiting and turns Print on, and the click does nothing. With this PR, Bloom will load the preview's iframe again at that point, once, and turn Print on when the reloaded viewer says that it has loaded the PDF (<a href="https://github.com/BloomBooks/BloomDesktop/blob/b8c559e88018e76bedcd9debf26d765da3416c4f/src/BloomBrowserUI/publish/PDFPrintPublish/pdfViewerLoaded.ts#L24" target="_blank" rel="noopener">pdfViewerLoaded.ts:24</a>).</li>
 <li>On master, Print turns on without an answer after 10 s. With this PR, it will turn on without an answer only when the reloaded viewer has not answered within 10 s either (20 s in all), so that Print never stays off for good. A load that the viewer answers within 10 s behaves exactly as on master.</li>
-<li>An answer that the old viewer sends between the reload and the new load event is ignored, so it cannot turn Print on while the new viewer is still empty. The preview component ignores the reload's load events, which belong to the wait (<a href="https://github.com/BloomBooks/BloomDesktop/blob/b8c559e88018e76bedcd9debf26d765da3416c4f/src/BloomBrowserUI/publish/PDFPrintPublish/PDFPrintPublishScreen.tsx#L82" target="_blank" rel="noopener">PDFPrintPublishScreen.tsx:82</a>).</li>
+<li>An answer that the old viewer sends between the reload and the new load event is ignored, so it cannot turn Print on while the new viewer is still empty.</li>
+<li>On master, the wait starts at the preview's first load event. With this PR, the wait will start as the preview mounts and watch the iframe's load events itself, the first load and its own reload, so the preview component no longer needs a guard against starting a second wait.</li>
 </ul>
 </div>
 
@@ -81,29 +82,29 @@ section[data-decision]{border-left:3px solid #2e6b3a;padding-left:12px;margin:14
 <tr><th>Check</th><th>Result</th></tr>
 <tr><td>TypeScript typecheck</td><td class="pass">Passed: BloomBrowserUI <code>scripts/typecheck.js</code>; BloomE2E <code>tsc</code>, checkTimeouts, checkCpSync</td></tr>
 <tr><td>Lint</td><td class="pass">Passed: eslint on <code>publish/PDFPrintPublish</code>, <span class="numeral">0</span> errors (one warning already on master)</td></tr>
-<tr><td>TypeScript unit tests (vitest)</td><td class="pass"><span class="numeral">6 / 6</span> passed in <code>pdfViewerLoaded.spec.ts</code></td></tr>
+<tr><td>TypeScript unit tests (vitest)</td><td class="pass">Passed: pdfViewerLoaded.spec.ts, 8 of 8 (two new tests: nothing asked and no answer counted before the first load; a load while asking does not start the wait over).</td></tr>
 <tr><td>C# tests (dotnet test)</td><td class="na">Not run: no C# in the diff</td></tr>
-<tr><td>E2E repo check (specs at the nightly's window size)</td><td class="pass">Passed on this machine: <code>booklet-print-instructions</code> and <code>pdf-print-waits-for-preview</code> <span class="numeral">5 / 5</span> on 9676aacf35, then <code>pdf-print-waits-for-preview</code> <span class="numeral">2 / 2</span> on b8c559e880</td></tr>
+<tr><td>E2E repo check (specs at the nightly's window size)</td><td class="pass">Passed on Andrew Polk's machine: pdf-print-waits-for-preview + booklet-print-instructions at the nightly size, 15 of 15 on 682077d0d7 and 10 of 10 after merging master (839320ed2c).</td></tr>
 <tr><td>Both specs ×30 on GitHub's runner (bot-verify)</td><td class="pass">Passed: <span class="numeral">150 / 150</span> (5 tests ×30) on 9676aacf35, the final product code (<a href="https://github.com/BloomBooks/BloomDesktop/actions/runs/52699248773" target="_blank" rel="noopener">run 52699248773</a>); b8c559e880 only removed one assertion from the e2e test</td></tr>
-<tr><td>Merge with master</td><td class="pass">Up to date with master, mergeable</td></tr>
+<tr><td>Merge with master</td><td class="pass">Merged master in 839320ed2c without conflicts; then squashed to one commit 906c4a48ee (same tree).</td></tr>
 </table>
 </div>
 
 <div class="card">
 <h2>What changed this run</h2>
-<p>This run made the whole PR: a temporary probe that showed the hang and the recovery on GitHub's runner, the fix with its unit and e2e tests, a change to a single reload after 10 s in answer to the local review, and a test fix in answer to Greptile. See the <a href="https://github.com/BloomBooks/BloomDesktop/pull/9512/commits" target="_blank" rel="noopener">commit list</a>.</p>
+<p>Andrew Polk answered the walkaround's two questions on 2027-01-01. The wait for the PDF viewer now starts as the preview mounts and watches every load of the iframe itself, and the preview's first-load guard is gone; the e2e helpers stay as they are. Master was merged, and the branch was squashed to one commit.</p>
 </div>
 
 <div class="card">
 <h2>Reviewer outcomes</h2>
 <table>
 <tr><th>Reviewer</th><th>Outcome</th></tr>
-<tr><td>Local review (light sub-agent pass)</td><td>Complete: 2 findings, both fixed. A 4 s reload limit could restart a slow but working viewer, so the limit became 10 s with one reload; the e2e test could pass through the give-up, so it now checks that the reloaded viewer's answer turned Print on.</td></tr>
-<tr><td>Walkaround</td><td>Complete: 7 changes that keep behavior the same, with <code>/simplify</code>; 2 proposals go to the decisions on the right. A second pass after Greptile's fix found nothing to change.</td></tr>
-<tr><td>Do we need this?</td><td>Complete: the reload of a silent preview and the preview's first-load guard are both kept.</td></tr>
-<tr><td>Devin</td><td>Complete on b8c559e880: no bugs, no Investigate flags, one Informational item (<a href="https://github.com/BloomBooks/BloomDesktop/pull/9512#issuecomment-8213292009" target="_blank" rel="noopener">consultation log</a>).</td></tr>
-<tr><td>Greptile</td><td>Complete on 9676aacf35: one P2 finding, fixed in b8c559e880 (<a href="https://github.com/BloomBooks/BloomDesktop/pull/9512#discussion_r5095272943" target="_blank" rel="noopener">thread</a>). It has not reviewed b8c559e880, a test-only fix of its own finding.</td></tr>
-<tr><td>CI</td><td>Complete: <code>pr-automation</code> passed; <code>no-dependency-changes</code> skipped.</td></tr>
+<tr><td>Local review (light sub-agent pass)</td><td>Complete on 50d8ab4d89 (this run's refactor): clean.</td></tr>
+<tr><td>Walkaround</td><td>Complete: 2 changes that keep behavior the same (the wait starts in a mount-only layout effect with useImperativeHandle, in place of a callback ref that forwarded the ref by hand; the unit test's finishLoad adds the embed itself). /simplify ran; skipped: retrying by remounting the preview (the person chose a wait that watches every load itself) and two changes to the e2e helpers (the person chose to leave them as they are).</td></tr>
+<tr><td>Do we need this?</td><td>Complete: the reload of a silent preview is kept; the preview's first-load guard is gone, as the person decided.</td></tr>
+<tr><td>Devin</td><td>Complete on 839320ed2c: no bugs, no Investigate flags, two Informational notes that ask for nothing. The squashed commit has the same tree.</td></tr>
+<tr><td>Greptile</td><td>Complete on 839320ed2c (re-triggered): no new issues. The squashed commit has the same tree.</td></tr>
+<tr><td>CI</td><td>Complete on 839320ed2c: pr-automation and Greptile Review passed.</td></tr>
 <tr><td>Repo check: e2e specs at the nightly's window size</td><td>Passed (see the quality gate).</td></tr>
 <tr><td>Repo check: new for the Assistant?</td><td>Did not apply: nothing that a person can do has changed.</td></tr>
 </table>
@@ -120,21 +121,7 @@ section[data-decision]{border-left:3px solid #2e6b3a;padding-left:12px;margin:14
 <div>
 <div class="card">
 <h2>Open decisions</h2>
-<p class="meta">These are answered in the Bloom dashboard, where the Greenhouse shows this work item's questions.</p>
-
-<section data-decision>
-<h3>Should the wait for the PDF viewer watch every load of the preview itself, so that the preview component no longer needs its first-load guard?</h3>
-<p class="meta">Now, <code>whenPdfViewerHasLoaded</code> (pdfViewerLoaded.ts) is started by the preview iframe's first load event. Its reload fires the load event again, so <code>PdfPreview</code> ignores every load after the first, the helper's doc comment warns callers not to start a second wait, and the helper adds a one-time load listener for the reload. The walkaround proposed starting the wait once when the iframe mounts and having it keep one load listener for all loads. Behavior stays the same, but the wait would start at mount rather than at the first load, so the e2e specs would run again.</p>
-<div class="opt"><b>Make the wait watch every load</b><span class="rec">recommended</span><p>The helper would no longer depend on its caller ignoring later loads, which is easier to reason about. Risk low: moves where the wait starts; the e2e specs check it. About 30 lines in 3 files, 10 to 15 fewer in all.</p></div>
-<div class="opt"><b>Keep the first-load guard</b><p>The code works and is commented; the rule between the two files is written down where a reader meets it. Risk low: the caller must keep ignoring later loads. No code.</p></div>
-</section>
-
-<section data-decision>
-<h3>Should the two e2e helpers in pdf-print-waits-for-preview.spec.ts share their code that notes when Print turns on?</h3>
-<p class="meta">The new helper <code>silenceFirstPdfViewer</code> repeats about 7 lines of <code>startNotingWhenPrintTurnsOn</code> in the same file. Sharing them is awkward because Playwright sends a <code>page.evaluate</code>'s code to the page as text, and the other helper also asks the viewer whether it has loaded the PDF, which must not run in the silenced-viewer test.</p>
-<div class="opt"><b>Keep the two copies</b><span class="rec">recommended</span><p>The copy is small, both copies sit in one file, and sharing them through page.evaluate would make the helpers harder to read. Risk low. No code.</p></div>
-<div class="opt"><b>Share the code</b><p>One copy of the Print-button observer, at the cost of a split helper or a function passed into page.evaluate. Risk low: test-only. About 15 lines in 1 test file.</p></div>
-</section>
+<p>None. Both questions of the last run were answered in the Greenhouse, and this run did what the answers said.</p>
 </div>
 </div>
 </div>
